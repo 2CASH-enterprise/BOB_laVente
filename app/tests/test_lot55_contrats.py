@@ -562,7 +562,7 @@ async def test_no_reminder_when_not_due_handled_disabled_paused_demo_or_night(db
     tenant.renewal_reminders_enabled, tenant.active = True, False  # boutique suspendue (lot 51)
     await db_session.commit()
     assert await ic.run_for_tenant(db_session, tenant, NOW, send_email, send_whatsapp) == {
-        "digest": 0, "whatsapp": 0, "email": 0, "call": 0, "failed": 0}
+        "digest": 0, "whatsapp": 0, "sms": 0, "email": 0, "call": 0, "failed": 0}
     tenant.active, tenant.paid_until = True, TODAY - timedelta(days=5)  # abonnement non renouvelé
     await db_session.commit()
     assert (await ic.run_for_tenant(db_session, tenant, NOW, send_email, send_whatsapp))["email"] == 0

@@ -202,6 +202,7 @@ async def checks(db, now: datetime | None = None) -> dict:
 
     out.extend(await photo_checks(db, now, settings))
     out.append(await naomy_check(db, now, settings))
+    out.append(await sms_check(db, now, settings))
     return {"checks": out, "tasks": tasks, "checked_at": now.isoformat()}
 
 
@@ -223,6 +224,29 @@ async def naomy_check(db, now: datetime, settings) -> dict:
     if late:
         return _check("naomy", name, "warn", f"{late} événement{'s' if late > 1 else ''} en attente de renvoi · {boutiques}")
     return _check("naomy", name, "ok" if linked else "idle", f"Configuré · {boutiques}")
+
+
+async def sms_check(db, now: datetime, settings) -> dict:
+    """Lot 135 — relais SMS (Orange) : configuré ou non, SMS du mois et plafond, dernier échec (jamais les clés)."""
+    from app.models.sms_message import SmsMessage
+    from app.services import sms_relay
+
+    name = "SMS (Orange)"
+    if not sms_relay.configured():
+        return _check("sms", name, "idle", "Non configuré : pas de relais SMS (WhatsApp, puis e-mail)")
+    switch = (settings.sms_relay or "").strip().lower()
+    if not switch or switch in ("off", "false", "0"):
+        return _check("sms", name, "idle", "Configuré · relais éteint (SMS_RELAY)")
+    used = await sms_relay.used_this_month(db, None, now)
+    cap = settings.sms_monthly_cap_total
+    failed = (await db.execute(select(SmsMessage).where(SmsMessage.status == "FAILED",
+                                                        SmsMessage.created_at >= now - timedelta(hours=24))
+                               .order_by(SmsMessage.created_at.desc()).limit(1))).scalars().first()
+    detail = f"{used} SMS ce mois-ci sur {cap}"
+    if failed is not None:
+        return _check("sms", name, "ko", f"Échec {_ago(monitoring._utc(failed.created_at), now)} : "
+                                         f"{monitoring.mask(failed.error or 'cause inconnue')[:90]} · {detail}")
+    return _check("sms", name, "warn" if used >= cap * 0.8 else "ok", detail)
 
 
 async def photo_checks(db, now: datetime, settings) -> list[dict]:

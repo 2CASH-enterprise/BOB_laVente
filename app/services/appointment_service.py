@@ -292,7 +292,8 @@ async def send_fixed_message(
 
 
 async def notify_customer(db: AsyncSession, tenant, conversation, customer, text: str, user_id: str,
-                          message_type: str, subject: str, send_email=None) -> tuple[bool, str | None, str | None]:
+                          message_type: str, subject: str, send_email=None,
+                          sms: tuple[str, str, dict] | None = None) -> tuple[bool, str | None, str | None]:
     """
     Lot 49 — prévenir le client : WhatsApp seulement dans les 20 h qui suivent son dernier message
     (send_fixed_message), sinon par email s'il a donné son adresse (message de service : pas besoin
@@ -304,6 +305,13 @@ async def notify_customer(db: AsyncSession, tenant, conversation, customer, text
         await send_fixed_message(db, tenant, conversation, customer, text, user_id, message_type)
     if sent:
         return True, None, "WHATSAPP"
+    if sms and customer is not None:  # lot 135 : SMS (kind, référence, valeurs) avant l'e-mail
+        from app.services import sms_relay
+
+        kind, ref, values = sms
+        if await sms_relay.to_customer(db, tenant, customer, kind, ref, conversation=conversation, respect_quiet=False,
+                                       **values):
+            return True, None, "SMS"
     if customer is not None and customer.email:
         from app.services.email_layout import customer_footer
 

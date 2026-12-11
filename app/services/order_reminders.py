@@ -5,6 +5,7 @@ Lot 63 — boutique en ligne : Bob relance les commandes restées non payées.
   commande, et au moins 12 h après la première). Passé 48 h sans première relance, ou 72 h sans la
   seconde, Bob ne relance plus : une vieille commande se traite à la main.
 - Canal : WhatsApp si le client a écrit dans les 20 dernières heures (règle unique du lot 49), sinon
+  SMS (lot 135, avec le lien de paiement), sinon
   email s'il est connu (message de service lié à SA commande : il part même sans accord pour les
   offres, toujours avec un lien de désinscription ; jamais après une désinscription), sinon rien —
   l'étape est comptée et la commande reste en attente dans « Commandes », marquée « à appeler ».
@@ -37,7 +38,7 @@ QUIET_AFTER_ORDER = timedelta(minutes=10)
 REMINDER_HOURS = range(9, 20)  # entre 9 h et 20 h, heure du pays
 MAX_STEPS = 2
 
-WHATSAPP, EMAIL, NONE = "WHATSAPP", "EMAIL", "NONE"
+WHATSAPP, SMS, EMAIL, NONE = "WHATSAPP", "SMS", "EMAIL", "NONE"
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -181,7 +182,7 @@ async def run_for_tenant(db, tenant, now: datetime | None = None, send_email=Non
     from app.services.local_time import tenant_zone
     from app.services.receipt_service import get_order_item_lines
 
-    report = {"whatsapp": 0, "email": 0, "none": 0, "failed": 0}
+    report = {"whatsapp": 0, "sms": 0, "email": 0, "none": 0, "failed": 0}
     now = now or datetime.now(timezone.utc)
     if not active(tenant, now) or now.astimezone(tenant_zone(tenant)).hour not in REMINDER_HOURS:
         return report
@@ -217,6 +218,13 @@ async def run_for_tenant(db, tenant, now: datetime | None = None, send_email=Non
                                      template_values(tenant, customer, order),
                                      button=await wa_templates.ensure_pay_code(db, order), message_type="order_reminder"):
                 channel = WHATSAPP  # lot 68 : fenêtre fermée, modèle approuvé avec le bouton « Payer ma commande »
+            if channel is None and customer.marketing_consent_withdrawn_at is None:  # lot 135 : SMS avant l'e-mail
+                from app.services import sms_relay
+
+                if await sms_relay.to_customer(db, tenant, customer, "payment", f"pay:{order.id}:{step}", now, conversation,
+                                               ref=_ref(order), total=_money(order.total_amount, order.currency),
+                                               pay=wa_templates.pay_url(await wa_templates.ensure_pay_code(db, order))):
+                    channel = SMS
             if channel is None and customer.email and customer.marketing_consent_withdrawn_at is None:
                 mail = await reminder_email(tenant, customer, order, items, step)
                 if not send_email(**mail):

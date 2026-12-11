@@ -41,7 +41,7 @@ EXPIRED_GRACE_DAYS = 30  # une échéance dépassée depuis moins de 30 jours re
 LIST_LIMIT = 500
 CSV_MAX_ROWS = 5000
 
-CHANNEL_LABELS = {"WHATSAPP": "WhatsApp", "EMAIL": "email", "CALL": "à appeler"}
+CHANNEL_LABELS = {"WHATSAPP": "WhatsApp", "SMS": "SMS", "EMAIL": "email", "CALL": "à appeler"}
 
 # Indicatifs des pays proposés à l'inscription (lot 41) : un numéro saisi sans indicatif est complété.
 DIAL_CODES = {
@@ -584,7 +584,7 @@ async def memory_for_bob(db, tenant, customer_id, now: datetime | None = None) -
         if c.insurer:
             line += f" chez {c.insurer}"
         line += f" : échéance le {_day_label(c.expires_on)} ({_when_label(days_left(c, today))})"
-        if c.client_reminded_at is not None and c.client_reminder_channel in ("WHATSAPP", "EMAIL"):
+        if c.client_reminded_at is not None and c.client_reminder_channel in ("WHATSAPP", "SMS", "EMAIL"):
             line += f" — rappel d'échéance envoyé au client par {CHANNEL_LABELS[c.client_reminder_channel]}"
         lines.append(line)
     return ("\n\nCONTRATS DU CLIENT AU CABINET (registre tenu par le cabinet)\n" + "\n".join(lines) + "\n"
@@ -701,7 +701,7 @@ async def run_for_tenant(db, tenant, now: datetime | None = None, send_email=Non
     from app.services.business_type import is_insurance
     from app.services.local_time import tenant_zone
 
-    report = {"digest": 0, "whatsapp": 0, "email": 0, "call": 0, "failed": 0}
+    report = {"digest": 0, "whatsapp": 0, "sms": 0, "email": 0, "call": 0, "failed": 0}
     now = now or datetime.now(timezone.utc)
     if tenant is None or not is_insurance(tenant) or tenant.is_demo or is_paused(tenant, now):  # suspendue = en pause
         return report
@@ -761,6 +761,13 @@ async def run_for_tenant(db, tenant, now: datetime | None = None, send_email=Non
             elif await wa_templates.send(db, tenant, customer, conversation, "contrat_echeance",
                                          renewal_template_values(tenant, customer, contract), message_type="renewal_reminder"):
                 channel = "WHATSAPP"  # lot 68 : fenêtre fermée, modèle approuvé par Meta (jamais de prix)
+            if channel is None and customer.marketing_consent_withdrawn_at is None:  # lot 135 : SMS avant l'e-mail
+                from app.services import sms_relay
+
+                if await sms_relay.to_customer(db, tenant, customer, "renewal", f"renewal:{contract.id}:{contract.expires_on}",
+                                               now, conversation, contract=_contract_words(contract),
+                                               date=_day_label(contract.expires_on)):
+                    channel = "SMS"
             if channel is None and customer.email and customer.marketing_consent_withdrawn_at is None:
                 mail = await reminder_email(db, tenant, customer, contract)
                 if send_email(**mail):

@@ -45,6 +45,27 @@ async def _whatsapp_reminder(db, tenant, conversation, customer, text, buttons=N
     return sent
 
 
+async def _sms_reminder(db, tenant, appointment, customer, zone, now: datetime) -> bool:
+    """Lot 135 — rappel par SMS (texte fixe, référence unique « rdv:<id> »)."""
+    from sqlalchemy import select as _select
+
+    from app.models.conversation import Conversation
+    from app.services import sms_relay
+    from app.services.local_time import format_local
+
+    when = format_local(appointment.scheduled_at, zone)  # « mardi 14 octobre à 10 h 30 »
+    ref = f"rdv:{appointment.id}:{appointment.scheduled_at:%Y%m%d%H%M}"  # un rendez-vous déplacé a droit à son rappel
+    conversation = (await db.execute(_select(Conversation).where(
+        Conversation.tenant_id == tenant.id, Conversation.customer_id == customer.id)
+        .order_by(Conversation.created_at.desc()).limit(1))).scalar_one_or_none()
+    if appointment.kind == "TABLE":
+        party = f" pour {appointment.vehicle_label}" if appointment.vehicle_label else ""
+        return await sms_relay.to_customer(db, tenant, customer, "table", ref, now, conversation,
+                                           respect_quiet=False, party=party, hour=when.partition(" à ")[2] or when)
+    return await sms_relay.to_customer(db, tenant, customer, "reminder", ref, now, conversation,
+                                       when=f"demain, {when}")
+
+
 async def _send_all(factory, now: datetime, send, send_whatsapp=None, send_template=None) -> dict:
     send_whatsapp = send_whatsapp or _whatsapp_reminder
     if send_template is None:
@@ -65,7 +86,7 @@ async def _send_all(factory, now: datetime, send, send_whatsapp=None, send_templ
             AppointmentRequest.scheduled_at > now,
         ))).scalars().all()
 
-    report = {"staff": 0, "customer": 0, "whatsapp": 0, "followups": 0, "failed": 0}
+    report = {"staff": 0, "customer": 0, "whatsapp": 0, "sms": 0, "followups": 0, "failed": 0}
     for appointment_id in ids:
         async with factory() as db:
             appointment = await db.get(AppointmentRequest, appointment_id)
@@ -120,6 +141,12 @@ async def _send_all(factory, now: datetime, send, send_whatsapp=None, send_templ
                         # Lot 68 — fenêtre fermée : le modèle approuvé par Meta (l'email part aussi, ci-dessous).
                         appointment.customer_whatsapp_reminder_sent_at = now
                         report["whatsapp"] += 1
+                if due.whatsapp and customer is not None and appointment.customer_whatsapp_reminder_sent_at is None:
+                    # Lot 135 — ni WhatsApp ni modèle : le rappel part par SMS (une table : 2 h avant, même le soir).
+                    sms_sent = await _sms_reminder(db, tenant, appointment, customer, zone, now)
+                    if sms_sent:  # le rappel « messagerie » est fait : plus de nouvel essai
+                        appointment.customer_whatsapp_reminder_sent_at = now
+                        report["sms"] += 1
                 table_reminded = appointment.kind == "TABLE" and appointment.customer_whatsapp_reminder_sent_at is not None
                 if due.customer and not table_reminded:  # lot 108 : une table, un seul rappel (WhatsApp, sinon email)
                     subject, body = appointment_service.customer_reminder_email(appointment, tenant.name, zone,

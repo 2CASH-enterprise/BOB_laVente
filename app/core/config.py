@@ -69,6 +69,17 @@ class Settings(BaseSettings):
     # Lot 129 b/c — liens envoyés en bouton « Ouvrir … » (contrat 1.7.1, champ `lien`, livré par Naomy le 23/11).
     # Vide = éteint (adresse dans le texte) ; « on » = toutes les boutiques ; sinon identifiants séparés par des virgules.
     assistant_link_buttons: str = ""
+    # Lot 135 — relais SMS (API SMS d'Orange) quand WhatsApp est impossible (fenêtre fermée, envoi refusé) :
+    # vide = éteint, « on » = toutes les boutiques, sinon identifiants de boutiques séparés par des virgules (essai).
+    sms_relay: str = ""
+    orange_sms_client_id: str = ""
+    orange_sms_client_secret: str = ""
+    # Pays ouverts et numéro d'envoi Orange de chacun (« CI=2250000,CM=2370000 »).
+    orange_sms_senders: str = "CI=2250000,CM=2370000"
+    # Nom d'expéditeur validé par Orange (ex. « AgenCAI ») ; vide = expéditeur par défaut d'Orange.
+    orange_sms_sender_name: str = ""
+    sms_monthly_cap_per_shop: int = 100   # gratuit pendant le pilote (décision du 09/12) : plafond par boutique et par mois
+    sms_monthly_cap_total: int = 2000     # plafond de toute la plateforme par mois
     # Lot 94 — parcours à boutons des boutiques : interrupteur général (allumé), en plus de celui de chaque boutique.
     guided_flow_enabled: bool = True
     debug: bool = False

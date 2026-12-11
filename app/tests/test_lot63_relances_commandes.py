@@ -116,7 +116,7 @@ async def test_whatsapp_then_email_next_day(db_session):
     sent, send_email, send_whatsapp = _recorder()
 
     report = await rem.run_for_tenant(db_session, tenant, NOW, send_email, send_whatsapp)
-    assert report == {"whatsapp": 1, "email": 0, "none": 0, "failed": 0}
+    assert report == {"whatsapp": 1, "sms": 0, "email": 0, "none": 0, "failed": 0}
     ref = str(order.id)[:8].upper()
     assert sent["whatsapp"][0] == (
         f"Bonjour Fatou, ici Boutique Awa. Votre commande {ref} (15 000 XOF) est bien enregistrée et attend votre paiement.\n\n"
@@ -160,7 +160,7 @@ async def test_email_without_offers_consent_but_never_after_unsubscribe(db_sessi
     second = await _order(db_session, tenant, gone, hours_ago=5)
     sent, send_email, send_whatsapp = _recorder()
     report = await rem.run_for_tenant(db_session, tenant, NOW, send_email, send_whatsapp)
-    assert report == {"whatsapp": 0, "email": 1, "none": 1, "failed": 0}
+    assert report == {"whatsapp": 0, "sms": 0, "email": 1, "none": 1, "failed": 0}
     mail = sent["email"][0]
     assert mail["to"] == "awa@exemple.ci" and mail["subject"].startswith("Ta commande ") and mail["subject"].endswith("attend ton paiement")
     assert mail["body"].startswith("Bonjour,\n\nTa commande est bien enregistrée") and "Payer ma commande" not in mail["body"]

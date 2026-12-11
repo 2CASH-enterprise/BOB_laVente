@@ -3082,7 +3082,7 @@ function showAppointmentResult(result, okText) {
   } else {
     msg.style.color = "var(--success)";
     msg.textContent = result.customer_notified
-      ? `${okText} Le client a été prévenu ${result.notified_by === "EMAIL" ? "par email (il ne vous a pas écrit depuis plus de 20 h)" : "sur WhatsApp"}.`
+      ? `${okText} Le client a été prévenu ${result.notified_by === "EMAIL" ? "par email (il ne vous a pas écrit depuis plus de 20 h)" : result.notified_by === "SMS" ? "par SMS (il ne vous a pas écrit depuis plus de 20 h)" : "sur WhatsApp"}.`
       : okText;
   }
 }
@@ -7992,7 +7992,7 @@ function orderReminderNotice(order) {
       : "";
   }
   const day = (v) => new Date(v).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " à " + new Date(v).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  const by = { WHATSAPP: "sur WhatsApp", EMAIL: "par email" }[order.last_reminder_channel] || "";
+  const by = { WHATSAPP: "sur WhatsApp", SMS: "par SMS", EMAIL: "par email" }[order.last_reminder_channel] || "";
   if (order.status === "PAID" && order.paid_at && new Date(order.paid_at) >= new Date(order.first_reminder_at)) {
     return `<div style="${style} color: var(--success); font-weight: 600;">Vendue après la relance de Bob</div>`;
   }
@@ -8182,8 +8182,8 @@ async function saveDelivery(orderId) {
     });
     msg.style.color = "var(--success)";
     const step = res.notified_step === "READY" ? "commande prête" : res.notified_step === "SHIPPED" ? "commande en route" : "commande livrée";
-    msg.textContent = res.notified_by ? `Enregistré · client prévenu (${step}) par ${res.notified_by === "EMAIL" ? "email" : "WhatsApp"}.`
-      : (res.notified_step ? "Enregistré · client non prévenu (pas de WhatsApp possible ni d'email)." : "Enregistré.");
+    msg.textContent = res.notified_by ? `Enregistré · client prévenu (${step}) par ${{ EMAIL: "email", SMS: "SMS" }[res.notified_by] || "WhatsApp"}.`
+      : (res.notified_step ? "Enregistré · client non prévenu (ni WhatsApp, ni SMS, ni email possible)." : "Enregistré.");
   } catch (e) {
     msg.style.color = "var(--danger)";
     msg.textContent = e.message;

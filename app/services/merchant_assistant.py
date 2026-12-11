@@ -399,7 +399,19 @@ async def send_outbox(db, now: datetime | None = None, sender=None, mailer=None,
 
         async def give_up(error: str):
             item.last_error = error[:300]
-            if item.kind == "ALERT" and tenant is not None and await _email_fallback(item, tenant, mailer):
+            texted = False
+            if item.kind == "ALERT" and tenant is not None:  # lot 135 : SMS au commerçant, en plus de l'e-mail
+                from app.services import sms_relay
+
+                phone = (connection.confirmation_number if connection is not None else None) or tenant.phone
+                texted = await sms_relay.send(db, tenant, phone, "alert", f"alerte:{item.id}",
+                                              sms_relay.merchant_text(item.payload.get("texte", "")), now,
+                                              respect_quiet=False)
+                report["sms"] = report.get("sms", 0) + int(texted)
+            if item.kind == "ALERT" and tenant is not None and texted:
+                await _email_fallback(item, tenant, mailer)
+                item.status = "SMS"
+            elif item.kind == "ALERT" and tenant is not None and await _email_fallback(item, tenant, mailer):
                 item.status = "EMAILED"
                 report["emailed"] += 1
             else:

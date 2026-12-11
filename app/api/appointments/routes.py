@@ -203,6 +203,8 @@ async def confirm_appointment(
         notified, error, channel = await appointment_service.notify_customer(
             db, tenant, conversation, customer, text, user_id, "appointment_confirmed",
             subject=f"Votre rendez-vous est confirmé — {tenant.name}",
+            sms=("confirmed", f"rdvok:{appointment.id}:{scheduled:%Y%m%d%H%M}",
+                 {"when": "le " + format_local(scheduled, zone)}),
         )
     await _agenda_email(db, tenant, appointment, current_user, "confirmé")  # lot 102 : dans l'agenda du conseiller
     await log_audit_event(
@@ -236,6 +238,8 @@ async def cancel_appointment(
         notified, error, channel = await appointment_service.notify_customer(
             db, tenant, conversation, customer, text, user_id, "appointment_cancelled",
             subject=f"Votre rendez-vous est annulé — {tenant.name}",
+            sms=("cancelled", f"rdvko:{appointment.id}",
+                 {"when": ("du " + format_local(appointment.scheduled_at, zone)) if appointment.scheduled_at else ""}),
         )
     appointment_service.cancel(appointment, now=now)
     await _agenda_email(db, tenant, appointment, current_user, "annulé")  # lot 102 : retiré de l'agenda du conseiller

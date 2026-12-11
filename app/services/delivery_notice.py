@@ -2,7 +2,7 @@
 Lot 68 — prévenir le client quand la boutique fait avancer la livraison (page Commandes) : « en route » quand la
 commande est remise au livreur ou en route, puis « livrée ». Une seule fois par étape. Texte fixe (celui des
 modèles validés le 11/10). Canal : WhatsApp si le client a écrit dans les 20 h ; sinon le modèle approuvé par
-Meta ; sinon email s'il a donné son adresse (message de service) ; sinon personne n'est prévenu.
+Meta ; sinon SMS (lot 135) ; sinon email s'il a donné son adresse (message de service) ; sinon personne n'est prévenu.
 """
 import asyncio
 from datetime import datetime, timezone
@@ -93,6 +93,14 @@ async def notify(db, tenant, order, delivery, user_id: str, now: datetime | None
     if channel is None and customer is not None and await wa_templates.send(
             db, tenant, customer, conversation, key, vals, message_type=f"delivery_{step.lower()}"):
         channel = "WHATSAPP"
+    if channel is None and customer is not None:  # lot 135 : SMS avant l'e-mail
+        from app.services import sms_relay
+        from app.services.order_emails import _ref
+
+        kind = "shipped" if step == "SHIPPED" else "delivered"
+        if await sms_relay.to_customer(db, tenant, customer, kind, f"{kind}:{order.id}", now, conversation,
+                                       respect_quiet=False, ref=_ref(order)):
+            channel = "SMS"
     if channel is None and customer is not None and customer.email:
         from app.services.address_form import uses_tu
         from app.services.email_layout import customer_footer
@@ -136,6 +144,15 @@ async def _notify_ready(db, tenant, order, delivery, user_id, now, send_email) -
         sent, _ = await send_fixed_message(db, tenant, conversation, customer, text, user_id, "delivery_ready",
                                            **({"buttons": buttons} if buttons else {}))
         channel = "WHATSAPP" if sent else None
+    if channel is None and customer is not None:  # lot 135 : SMS avant l'e-mail
+        from app.services import sms_relay
+        from app.services.order_emails import _ref
+
+        mode = order.fulfillment if order.fulfillment in ("PICKUP", "DELIVERY", "DINE_IN") else "PICKUP"
+        table = f" à la table {order.table_number}" if getattr(order, "table_number", None) else ""
+        if await sms_relay.to_customer(db, tenant, customer, "ready", f"ready:{order.id}", now, conversation,
+                                       respect_quiet=False, key=f"ready_{mode}", ref=_ref(order), table=table):
+            channel = "SMS"
     if channel is None and customer is not None and customer.email:
         from app.services.email_layout import customer_footer
         from app.services.order_emails import _ref

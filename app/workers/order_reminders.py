@@ -29,7 +29,7 @@ async def check_order_reminders(session_factory=None, now: datetime | None = Non
         engine = create_async_engine(get_settings().database_url, poolclass=NullPool)
         session_factory = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
     now = now or datetime.now(timezone.utc)
-    total = {"whatsapp": 0, "email": 0, "none": 0, "failed": 0}
+    total = {"whatsapp": 0, "sms": 0, "email": 0, "none": 0, "failed": 0}
     try:
         async with session_factory() as db:
             tenant_ids = (await db.execute(select(Tenant.id).where(
