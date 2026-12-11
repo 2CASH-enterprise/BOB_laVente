@@ -31,7 +31,8 @@ TRIAL_DAYS = 7
 PER_NUMBER = 3
 PER_DAY = 200
 FIELDS = {"compte_naomy", "numero_whatsapp", "nom_boutique", "secteur", "pays", "ville", "email", "nom_contact",
-          "url_evenements", "code_prospect"}  # lot 130 (1.7.3) : code_prospect facultatif
+          "url_evenements", "code_prospect",  # lot 130 (1.7.3) : code_prospect facultatif
+          "cgu_version"}  # lot 136 (1.8) : version des conditions acceptées chez Naomy, facultative
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}$")
 
 
@@ -140,6 +141,7 @@ def start_trial(tenant, now: datetime | None = None) -> None:
 
     tenant.plan = TenantPlan.INDEPENDANT
     tenant.paid_until = local_today(tenant, now) + timedelta(days=TRIAL_DAYS - 1)
+    tenant.trial_until = tenant.paid_until  # lot 136 : GET /abonnement affiche l'essai tant qu'aucun paiement ne l'a remplacé
     tenant.billing_notice_stage, tenant.billing_notice_for = WARNING, tenant.paid_until
 
 
@@ -185,6 +187,9 @@ async def create_account(db, payload: dict, limiter=None, now: datetime | None =
     tenant = Tenant(name=data["name"], country=data["country"], currency=currency, phone=data["number"],
                     email=reserved, business_type=data["sector"], business_type_chosen_at=now,
                     plan=TenantPlan.INDEPENDANT, created_via=ORIGIN, team_mode="TEAM", team_trial_at=now)
+    cgu_version = str(payload.get("cgu_version") or "").strip()[:16]
+    if cgu_version:  # lot 136 (contrat 1.8) : conditions acceptées chez Naomy (case cochée, version de Naomy)
+        tenant.cgu_version, tenant.cgu_accepted_at = cgu_version, now
     db.add(tenant)
     await db.flush()
     if tenant.business_type == "INSURANCE_BROKER":

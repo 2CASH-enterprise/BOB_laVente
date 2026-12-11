@@ -918,6 +918,10 @@
       <input id="signup-password" type="password" autocomplete="new-password">
       <button type="button" class="pw-toggle" onclick="togglePassword('signup-password', this)" aria-label="Afficher le mot de passe">Afficher</button>
     </div>
+    <label class="signup-cgu" style="display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 13px; line-height: 1.45; margin: 4px 0 12px; cursor: pointer;">
+      <input id="signup-cgu" type="checkbox" data-version="2026-12-11" style="width: 18px; height: 18px; margin: 1px 0 0; flex: none;">
+      <span>J'accepte les <a href="/legal/cgu.html" target="_blank" rel="noopener" style="color: var(--accent);">conditions générales d'utilisation</a>, dont les prix, l'échéance et la pause de l'article 6.</span>
+    </label>
     <button type="submit" id="signup-send-btn">Recevoir mon code par email</button>
   </form>
   <form class="signup-step hidden" data-step="5" onsubmit="signup(); return false;">
@@ -2345,6 +2349,7 @@ async function signupSendCode(resend = false) {
   if (!name || !email || !password) { errorEl.textContent = "Nom, email et mot de passe sont requis."; return; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errorEl.textContent = "Adresse email invalide."; return; }
   if (password.length < 8) { errorEl.textContent = "Le mot de passe doit contenir au moins 8 caractères."; return; }
+  if (!document.getElementById("signup-cgu").checked) { errorEl.textContent = "Cochez la case pour accepter les conditions générales d'utilisation."; return; }
   const btn = document.getElementById("signup-send-btn");
   btn.disabled = true;
   try {
@@ -2383,6 +2388,7 @@ async function signup() {
     business_type: signupState.businessType,
     team: signupSteps().includes(2) ? signupState.team : null,
     verification_code: code,
+    cgu_version: document.getElementById("signup-cgu").checked ? document.getElementById("signup-cgu").dataset.version : null,
   };
   const btn = document.getElementById("signup-create-btn");
   btn.disabled = true;
@@ -3483,7 +3489,12 @@ async function loadPlanUsage() {
   if (!u || !u.limit || u.level < 80) { box.innerHTML = ""; return; }
   const over = u.level >= 100;
   const advice = u.suggested_label ? ` La formule ${esc(u.suggested_label)} (${u.suggested_limit ? "jusqu'à " + Number(u.suggested_limit).toLocaleString("fr-FR") + " conversations" : "sans limite"}, ${esc(u.suggested_price)}) vous conviendrait mieux : écrivez-nous pour changer.` : "";
-  const state = u.paused ? "Bob est en pause jusqu'au 1er du mois prochain : vos clients reçoivent un message d'attente." : "Bob continue de répondre à tous vos clients.";
+  // Lot 136 : Indépendant (Bob seul, Équipe) — au-delà du plafond, seuls les nouveaux clients attendent ; recharge possible.
+  const recharge = u.recharge ? ` Pour que Bob reprenne tout de suite : une recharge de ${u.recharge.conversations} conversations (${Number(u.recharge.price_fcfa).toLocaleString("fr-FR")} FCFA HT), valable jusqu'à la fin du mois. Écrivez-nous pour l'ajouter.` : "";
+  const state = u.paused && u.recharge ? "Les clients déjà servis ce mois-ci continuent d'être servis ; les nouveaux clients reçoivent un message d'attente jusqu'au 1er du mois prochain." + recharge
+    : u.paused ? "Bob est en pause jusqu'au 1er du mois prochain : vos clients reçoivent un message d'attente."
+    : u.recharge ? `Bob continue de répondre à tous vos clients. Au-delà de ${Number(u.limit).toLocaleString("fr-FR")} conversations, les nouveaux clients recevront un message d'attente jusqu'au 1er du mois prochain.`
+    : "Bob continue de répondre à tous vos clients.";
   box.innerHTML = `<div class="card plan-usage ${over ? "over" : ""}" role="status">
     <div class="card-head"><h2>${over ? "Plafond de votre formule atteint" : "Votre formule arrive à son plafond"}</h2></div>
     <p style="margin: 0 0 10px; font-size: 14px;">${Number(u.used).toLocaleString("fr-FR")} conversations ce mois-ci sur ${Number(u.limit).toLocaleString("fr-FR")} (formule ${esc(u.plan_label)}). ${state}${advice}</p>

@@ -31,6 +31,8 @@ ACTION_LABELS = {
     "PREREG_ACCESS_CLOSED": "Remis en pré-inscription",
     "PLAN_CHANGED_BY_ADMIN": "Plan changé",
     "PAID_UNTIL_CHANGED_BY_ADMIN": "Échéance changée (payé jusqu'au)",
+    "BILLING_PAYER_CHANGED_BY_ADMIN": "Payeur de l'abonnement changé",
+    "QUOTA_RECHARGED_BY_ADMIN": "Recharge de conversations ajoutée",
     "COMMISSION_CHANGED_BY_ADMIN": "Commission changée",
     "TENANT_SUSPENDED_BY_ADMIN": "Boutique suspendue",
     "TENANT_REACTIVATED_BY_ADMIN": "Boutique réactivée",
@@ -194,7 +196,8 @@ async def overview(admin: CurrentSuperAdmin = Depends(need("overview")), db: Asy
         todo.append({"kind": "QUOTA", "tone": "danger" if u["level"] >= 100 else "warning",
                      "title": f"{t.name} a utilisé {u['pct']} % de sa formule {u['plan_label']}",
                      "detail": f"{u['used']} conversations sur {u['limit']} ce mois-ci" + more
-                               + (" · Bob en pause" if u["paused"] else " · Bob continue de répondre"),
+                               + ((" · nouveaux clients en attente (recharge possible)" if u.get("recharge") else " · Bob en pause")
+                                  if u["paused"] else " · Bob continue de répondre"),
                      "action": "Ouvrir la fiche", "section": "shops", "tenant_id": str(t.id)})
     running = (await db.execute(select(ProspectCampaign).where(ProspectCampaign.status == "RUNNING"))).scalars().all()
     if running:

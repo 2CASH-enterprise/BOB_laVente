@@ -53,6 +53,8 @@ class RegisterTenantRequest(BaseModel):
     business_type: str | None = None
     # Lot 121 — « Votre équipe » : SOLO (Bob seul) ou TEAM (Bob + Naomy) ; absent = pas encore choisi.
     team: str | None = Field(default=None, pattern=r"^(SOLO|TEAM)$")
+    # Lot 136 — case « J'accepte les conditions générales » : version acceptée (obligatoire, celle en vigueur).
+    cgu_version: str | None = Field(default=None, max_length=16)
 
 
 class SignupCodeRequest(BaseModel):

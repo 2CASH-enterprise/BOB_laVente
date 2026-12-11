@@ -702,7 +702,7 @@ async def test_promoting_the_demo_drops_its_quote_requests(client, db_session, m
 
     monkeypatch.setattr(email_verification, "check_code", ok)
     promoted = await client.post("/api/v1/demo/promote", headers={"Authorization": f"Bearer {token}"}, json={
-        "email": f"p{uuid.uuid4().hex[:6]}@assur.ci", "password": "motdepasse", "full_name": "Awa", "verification_code": "123456"})
+        "email": f"p{uuid.uuid4().hex[:6]}@assur.ci", "password": "motdepasse", "full_name": "Awa", "verification_code": "123456", "cgu_version": "2026-12-11"})
     assert promoted.status_code == 200, promoted.text
     left = (await db_session.execute(select(QuoteRequest.customer_id).where(QuoteRequest.tenant_id == tenant_id))).scalars().all()
     assert left == [real_customer.id]

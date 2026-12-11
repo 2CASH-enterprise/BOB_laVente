@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -41,6 +42,7 @@ class TenantSummaryForAdmin(BaseModel):
     created_at: datetime
     # Lot 51 — abonnement : dernier jour payé (vide = pas d'échéance) et état de Bob (pause, rappel).
     paid_until: date | None = None
+    billing_payer: str | None = None  # lot 136 : BOB (AgenC'AI encaisse) ou NAOMY (plan Équipe)
     bob_status: dict | None = None
     # Lot 66 — cartes de la page Boutiques : pays, téléphone, pré-inscrit (accès pas encore ouvert).
     country: str | None = None
@@ -74,6 +76,10 @@ class TenantActiveUpdate(BaseModel):
 
 class TenantPaidUntilUpdate(BaseModel):
     paid_until: date | None
+
+
+class TenantBillingPayerUpdate(BaseModel):
+    billing_payer: Literal["BOB", "NAOMY"]
 
 
 class PlatformStats(BaseModel):

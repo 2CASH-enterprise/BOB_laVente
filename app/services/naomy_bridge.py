@@ -43,7 +43,8 @@ REQUEST_TTL = timedelta(days=7)
 EVENT_TYPES = {"connexion.ouverte", "connexion.fermee", "boutique.formule_changee", "produit.cree",
                "produit.photo_prete", "produit.prix_baisse", "produit.prix_barre_ajoute", "produit.rupture",
                "produit.reapprovisionne", "produit.dormant", "produit.meilleure_vente",
-               "assistant.modifie"}  # lot 125 (contrat 1.7)
+               "assistant.modifie",  # lot 125 (contrat 1.7)
+               "abonnement.modifie"}  # lot 136 (contrat 1.8)
 _ALNUM = string.ascii_letters + string.digits
 
 
@@ -355,6 +356,9 @@ def collect_events(session) -> None:
             if change and change[0] is not None and str(getattr(change[0], "value", change[0])) != str(getattr(change[1], "value", change[1])):
                 old, new = (str(getattr(v, "value", v)) for v in change)
                 add_event(session, obj.id, "boutique.formule_changee", {"ancienne": old, "nouvelle": new})
+            from app.services.shared_billing import subscription_event
+
+            subscription_event(session, obj, state)  # lot 136 : abonnement.modifie
             continue
         if not isinstance(obj, Product) or not session.is_modified(obj, include_collections=False):
             continue

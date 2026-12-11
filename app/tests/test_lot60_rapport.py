@@ -353,7 +353,7 @@ async def test_renewal_report_replaces_the_warning_email(db_session):
     for mail in mailbox.sent:
         assert mail["subject"] == "Votre mois avec Bob"
         assert "Votre abonnement se termine le 17 octobre 2026" in mail["html"]
-        assert "sans renouvellement, Bob se mettra en pause le 19 octobre 2026" in mail["body"]
+        assert "sans renouvellement, Bob se mettra en pause le 21 octobre 2026" in mail["body"]
     fresh = (await db_session.execute(select(Tenant).where(Tenant.id == tenant.id))).scalar_one()
     assert fresh.billing_notice_stage == "WARNING" and fresh.report_sent_at is not None
     assert await check_billing(db_session, END + timedelta(hours=3), mailbox) == []  # une seule fois
@@ -543,7 +543,7 @@ async def test_reply_delays_and_office_hours(db_session):
 
 @pytest.mark.asyncio
 async def test_presence_stops_with_the_pause(db_session):
-    tenant = await _tenant(db_session, paid_until=date(2026, 10, 1))  # pause à partir du 3 octobre
+    tenant = await _tenant(db_session, paid_until=date(2026, 9, 29))  # pause à partir du 3 octobre (3 jours de grâce)
     d = await monthly_report.build(db_session, tenant, START, END)
     assert d["bob"]["presence"][0] == ("23 / 30", "jours de présence, dont 6 de week-end")
 

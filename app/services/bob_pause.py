@@ -21,7 +21,7 @@ SUSPENDED = "SUSPENDED"
 UNPAID = "UNPAID"
 PREREG = "PREREG"  # lot 65 : compte pré-inscrit, accès pas encore ouvert — Bob ne travaille pas encore
 
-GRACE_DAYS = 1    # jours où Bob répond encore après le dernier jour payé
+GRACE_DAYS = 3    # jours où Bob répond encore après le dernier jour payé (lot 136 : 3, comme Naomy)
 WARNING_DAYS = 7  # premier rappel, 7 jours avant la fin de l'abonnement
 
 # Étapes de l'échéance, dans l'ordre : un seul email par étape et par date d'échéance.
@@ -116,7 +116,7 @@ def status(tenant, now: datetime | None = None) -> BobStatus:
         message = "Votre compte est pré-inscrit : Bob démarrera à l'ouverture de votre accès, au lancement."
     elif stage == GRACE:
         message = (f"Votre abonnement est arrivé à échéance le {french_date(paid_until)}. Bob répond encore "
-                   f"aujourd'hui, mais il se mettra en pause le {french_date(pause_on)} si le paiement n'est pas reçu.")
+                   f"quelques jours, mais il se mettra en pause le {french_date(pause_on)} si le paiement n'est pas reçu.")
     elif stage == WARNING:
         message = (f"Votre abonnement se termine le {french_date(paid_until)}. Pensez à le renouveler pour que Bob "
                    "continue de répondre à vos clients sans interruption.")
@@ -136,10 +136,10 @@ def billing_email(tenant, stage: str) -> tuple[str, str]:
                 "Pour que Bob continue de répondre à vos clients sans interruption, pensez à le renouveler "
                 f"avant cette date. Sans renouvellement, Bob se mettra en pause le {pause_on}.")
     elif stage == GRACE:
-        subject = "Dernier rappel : Bob se met en pause demain"
+        subject = f"Dernier rappel : Bob se met en pause le {pause_on}"
         text = (f"Votre abonnement Bob pour {tenant.name} est arrivé à échéance le {end}.\n\n"
-                f"Bob répond encore à vos clients aujourd'hui, mais il se mettra en pause demain ({pause_on}) "
-                "si le paiement n'est pas reçu.")
+                f"Bob répond encore à vos clients jusqu'au {french_date(pause_starts_on(paid_until) - timedelta(days=1))}, "
+                f"mais il se mettra en pause le {pause_on} si le paiement n'est pas reçu.")
     else:
         subject = "Bob est en pause : abonnement à renouveler"
         text = (f"Depuis le {pause_on}, Bob ne répond plus automatiquement aux clients de {tenant.name} : "
@@ -156,6 +156,8 @@ def notice_due(tenant, now: datetime | None = None) -> str | None:
     """Étape dont l'email n'est pas encore parti pour cette date d'échéance (jamais deux fois la même)."""
     if tenant is None or not tenant.active or getattr(tenant, "is_demo", False):
         return None
+    if getattr(tenant, "billing_payer", "BOB") == "NAOMY":
+        return None  # lot 136 : abonnement payé via Naomy, c'est Naomy qui rappelle l'échéance
     stage = billing_stage(tenant, now)
     if stage is None:
         return None

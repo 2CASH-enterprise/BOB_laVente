@@ -260,17 +260,20 @@ async def test_failed_email_is_retried(db_session):
 
 @pytest.mark.asyncio
 async def test_pause_mode_only_when_chosen(db_session):
-    await _settings(db_session, plan_quotas={"INDEPENDANT": 3})
-    tenant = await _shop(db_session, conversations=5)
-    assert await plan_quota.paused(db_session, tenant) is False  # par défaut, Bob continue
+    await _settings(db_session, plan_quotas={"INDEPENDANT": 3, "STARTER": 3})
+    starter = await _shop(db_session, conversations=5, plan=TenantPlan.STARTER)
+    assert await plan_quota.paused(db_session, starter) is False  # par défaut, Bob continue (Starter, Pro)
     await _settings(db_session, quota_mode="PAUSE")
-    assert await plan_quota.paused(db_session, tenant) is True
+    assert await plan_quota.paused(db_session, starter) is True
+    await _settings(db_session, quota_mode="WARN")
+    tenant = await _shop(db_session, conversations=5)
+    assert await plan_quota.paused(db_session, tenant) is True  # lot 136 : Indépendant, toujours la pause
     exactly = await _shop(db_session, conversations=3)
     assert await plan_quota.paused(db_session, exactly) is False  # au plafond, pas au-delà
     demo = await _shop(db_session, conversations=5, is_demo=True)
     assert await plan_quota.usage(db_session, demo) is None
     source = Path("app/api/webhooks/whatsapp.py").read_text(encoding="utf-8")
-    assert "quota_exceeded = await plan_quota.paused(db, tenant)" in source
+    assert "quota_exceeded = await plan_quota.paused(db, tenant, conversation)" in source
 
 
 @pytest.mark.asyncio
@@ -278,7 +281,7 @@ async def test_superadmin_plans_usage_and_todo(client, db_session):
     headers = await _admin(client, db_session)
     d = (await client.get("/api/v1/superadmin/plans", headers=headers)).json()
     assert d["mode"] == "WARN" and [(p["plan"], p["quota"]) for p in d["plans"]] == [
-        ("INDEPENDANT", 350), ("STARTER", 1500), ("PRO", 5000), ("ENTERPRISE", None)]
+        ("INDEPENDANT", 250), ("STARTER", 1500), ("PRO", 5000), ("ENTERPRISE", None)]
     d = (await client.put("/api/v1/superadmin/plans", headers=headers, json={"quotas": {"INDEPENDANT": 4}, "mode": "WARN"})).json()
     assert d["plans"][0]["quota"] == 4 and d["plans"][1]["quota"] == 1500
     d = (await client.put("/api/v1/superadmin/plans", headers=headers, json={"quotas": {"STARTER": 2000}, "mode": "WARN"})).json()
@@ -310,7 +313,7 @@ async def test_tenant_sees_its_usage(client, db_session):
     await db_session.commit()
     headers = {"Authorization": f"Bearer {create_access_token(user.id, tenant.id, 'OWNER')}"}
     d = (await client.get("/api/v1/tenants/me/plan-usage", headers=headers)).json()
-    assert d["usage"]["used"] == 2 and d["usage"]["limit"] == 350 and d["usage"]["level"] == 0
+    assert d["usage"]["used"] == 2 and d["usage"]["limit"] == 250 and d["usage"]["level"] == 0
 
 
 def test_scheduled_and_pages():

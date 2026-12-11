@@ -34,14 +34,14 @@ async def test_signup_keeps_the_team_choice(client, db_session, unique_email, em
     base = {"company_name": "Boutique Awa", "country": "CI", "currency": "XOF", "owner_full_name": "Awa", "owner_password": "supersecret123"}
     for choice, expected in (("TEAM", "TEAM"), ("SOLO", "SOLO"), (None, None)):
         email = f"{uuid.uuid4().hex[:6]}{unique_email}"
-        body = {**base, "owner_email": email, "verification_code": await email_code(email)}
+        body = {**base, "owner_email": email, "verification_code": await email_code(email), "cgu_version": "2026-12-11"}
         if choice:
             body["team"] = choice
         r = await client.post("/api/v1/auth/register-tenant", json=body)
         assert r.status_code == 201, r.text
         tenant = await db_session.get(Tenant, uuid.UUID(r.json()["tenant_id"]))
         assert tenant.team_mode == expected
-    bad = {**base, "owner_email": unique_email, "verification_code": await email_code(unique_email), "team": "TRIO"}
+    bad = {**base, "owner_email": unique_email, "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11", "team": "TRIO"}
     assert (await client.post("/api/v1/auth/register-tenant", json=bad)).status_code == 422
 
 

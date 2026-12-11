@@ -38,6 +38,6 @@ def test_terms_are_a_marked_draft_with_annexes():
     for part in ("Annexe A — Bob", "Annexe B — Naomy", "Annexe C — Accord de sous-traitance (RGPD, article 28)"):
         assert part in CGU, part
     assert len(re.findall(r"<h3[^>]*>N\d+\. ", CGU)) == 12 and len(re.findall(r"<h3[^>]*>B\d\. ", CGU)) == 7
-    assert "[À COMPLÉTER" in CGU  # pas de prix tant que le modèle économique n'est pas décidé
-    assert "€" not in CGU and "FCFA" not in CGU
+    # Lot 136 : prix décidés le 11/12 (article 6, HT, en FCFA seulement).
+    assert "[À COMPLÉTER" not in CGU and "€" not in CGU and "15 000 FCFA HT" in CGU
     assert "AgenC'AI n'encaisse aucun paiement" in CGU

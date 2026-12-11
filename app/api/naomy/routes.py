@@ -216,6 +216,27 @@ async def naomy_disconnect(ctx: NaomyContext = Depends(naomy_context), db: Async
 
 # --- Boutique et catalogue -------------------------------------------------------------------------------------------
 
+# --- Lot 136 (contrat 1.8) : abonnement commun Bob + Naomy ------------------------------------------------------------
+
+@router.get(f"{API}/abonnement")
+async def naomy_subscription(ctx: NaomyContext = Depends(naomy_context), db: AsyncSession = Depends(get_db)):
+    from app.services import shared_billing
+
+    return await shared_billing.view(db, ctx.tenant)
+
+
+@router.put(f"{API}/abonnement/naomy")
+async def naomy_subscription_paid(request: Request, db: AsyncSession = Depends(get_db),
+                                  limiter: RateLimiter = Depends(get_rate_limiter)):
+    """Naomy a encaissé l'abonnement Équipe (ou une recharge) : idempotent par reference_paiement."""
+    from app.services import shared_billing
+
+    await _platform_body(request)
+    if not await limiter.is_allowed("naomy-abonnement", 120, 60):
+        raise NaomyError(429, "trop_de_requetes", "Plus de 120 appels par minute.", {"Retry-After": "60"})
+    return await shared_billing.apply_naomy_payment(db, await _json(request))
+
+
 @router.get(f"{API}/boutique")
 async def naomy_shop(ctx: NaomyContext = Depends(naomy_context), db: AsyncSession = Depends(get_db)):
     return await nb.shop_view(db, ctx.tenant)

@@ -985,9 +985,10 @@ async function openShop(id) {
           <div data-perm="shops.billing"><label class="field-label" for="sh-plan">Plan</label><select id="sh-plan" class="input">${PLANS.map((p) => `<option value="${p}" ${p === t.plan ? "selected" : ""}>${esc(PLAN_LABELS[p])}</option>`).join("")}</select></div>
           <div data-perm="shops.sector"><label class="field-label" for="sh-sector">Secteur</label><select id="sh-sector" class="input">${Object.entries(BUSINESS_TYPES).map(([code, label]) => `<option value="${code}" ${code === t.business_type ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></div>
           <div data-perm="shops.billing"><label class="field-label" for="sh-paid">Payé jusqu'au</label><input id="sh-paid" type="date" class="input" value="${esc(t.paid_until || "")}"></div>
+          <div data-perm="shops.billing"><label class="field-label" for="sh-payer">Qui encaisse l'abonnement</label><select id="sh-payer" class="input"><option value="BOB" ${t.billing_payer !== "NAOMY" ? "selected" : ""}>AgenC'AI (Bob seul)</option><option value="NAOMY" ${t.billing_payer === "NAOMY" ? "selected" : ""}>Naomy (plan Équipe)</option></select></div>
           <div data-perm="shops.figures"><label class="field-label" for="sh-commission">Commission sur les ventes (%)</label><input id="sh-commission" type="number" step="0.1" min="0" max="100" class="input" value="${t.commission_rate ?? ""}" placeholder="—"></div>
         </div>
-        <p class="muted" style="font-size: 13px; line-height: 1.5; margin: 0 0 14px;">Payé jusqu'au : le dernier jour payé. Le lendemain est un jour de grâce, puis Bob se met en pause. Vide : jamais de pause pour impayé. La commission ne vaut que pour les commandes à venir. Le secteur ne change qu'à la demande du client.</p>
+        <p class="muted" style="font-size: 13px; line-height: 1.5; margin: 0 0 14px;">Payé jusqu'au : le dernier jour payé. Les 3 jours suivants sont des jours de grâce, puis Bob se met en pause. Vide : jamais de pause pour impayé. Quand Naomy encaisse (plan Équipe), Naomy envoie la date et les rappels : Bob n'envoie aucun email d'échéance. La commission ne vaut que pour les commandes à venir. Le secteur ne change qu'à la demande du client.</p>
         <div class="row">
           <button type="button" class="btn primary ${can("shops.billing") || can("shops.sector") ? "" : "hidden"}" onclick="saveShop()">Enregistrer</button>
           <button type="button" class="btn" data-perm="shops.billing" onclick="extendShop()">Prolonger d'un mois</button>
@@ -1029,6 +1030,8 @@ async function saveShop() {
   }
   if (plan !== t.plan) changes.push(["plan", { plan }]);
   if (paid !== (t.paid_until || null)) changes.push(["paid-until", { paid_until: paid }]);
+  const payer = document.getElementById("sh-payer").value;
+  if (payer !== (t.billing_payer || "BOB")) changes.push(["billing-payer", { billing_payer: payer }]);
   if (can("shops.figures") && commission !== (t.commission_rate ?? null)) changes.push(["commission-rate", { commission_rate: commission }]);
   if (!changes.length) { toast("Rien à enregistrer : aucun réglage n'a changé."); return; }
   try {
@@ -1748,11 +1751,11 @@ async function loadPlans() {
   let d;
   try { d = await api("/api/v1/superadmin/plans"); } catch (e) { box.innerHTML = `<p class="tone-danger">${esc(e.message)}</p>`; return; }
   box.innerHTML = `<h2>Formules : plafonds de conversations</h2>
-    <p class="muted" style="font-size: 13px; line-height: 1.5; margin: 6px 0 12px;">Par mois et par boutique. À 80 % puis à 100 %, la boutique reçoit un email et un bandeau sur son accueil, avec la formule conseillée ; la boutique apparaît dans « À faire ». Le plan gratuit garde sa limite de 100.</p>
+    <p class="muted" style="font-size: 13px; line-height: 1.5; margin: 6px 0 12px;">Par mois et par boutique. À 80 % puis à 100 %, la boutique reçoit un email et un bandeau sur son accueil, avec la formule conseillée ; la boutique apparaît dans « À faire ». Le plan gratuit garde sa limite de 100. Indépendant (Bob seul et plan Équipe avec Naomy) : au-delà du plafond, toujours une pause pour les nouveaux clients du mois seulement (les clients déjà servis continuent) jusqu'au 1er du mois ou jusqu'à une recharge de 100 conversations (fiche de la boutique). Le choix « Au dépassement » vaut pour Starter et Pro.</p>
     <div class="table-wrap"><table><thead><tr><th>Formule</th><th>Prix</th><th>Plafond (vide = sans limite)</th></tr></thead><tbody>
     ${d.plans.map((p) => `<tr><td><b>${esc(p.label)}</b></td><td>${esc(p.price)}</td><td><input class="input plan-quota" data-plan="${esc(p.plan)}" type="number" min="1" style="width: 140px; margin: 0;" value="${p.quota ?? ""}" aria-label="Plafond ${esc(p.label)}"></td></tr>`).join("")}
     </tbody></table></div>
-    <div class="row" style="margin-top: 12px;"><label for="plan-mode" class="muted">Au dépassement</label>
+    <div class="row" style="margin-top: 12px;"><label for="plan-mode" class="muted">Au dépassement (Starter, Pro)</label>
       <select id="plan-mode" class="input" style="width: auto; margin: 0;">${d.modes.map((m) => `<option value="${esc(m.value)}" ${m.value === d.mode ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select>
       <button class="btn primary" data-perm="plans.edit" onclick="savePlans()">Enregistrer</button></div>`;
 }
@@ -1778,7 +1781,20 @@ async function loadShopUsage(id) {
        <div class="meter" role="img" aria-label="${u.pct} % du plafond"><span style="width: ${Math.min(100, u.pct)}%; ${u.level >= 100 ? "background: var(--danger);" : u.level >= 80 ? "background: var(--warning);" : ""}"></span></div>`;
   const cost = d.price ? `<p class="muted" style="margin: 10px 0 0;">Coût IA du mois : ${money(d.ai_cost_usd)} (≈ ${String(d.ai_cost_eur).replace(".", ",")} €), soit ${d.ai_share_pct} % du prix de la formule (${esc(d.price)}).${d.costly ? ' <span class="tone-danger">Cette boutique coûte cher pour sa formule.</span>' : ""}</p>`
     : `<p class="muted" style="margin: 10px 0 0;">Coût IA du mois : ${money(d.ai_cost_usd)}.</p>`;
-  box.innerHTML = `<h2 style="margin-bottom: 10px;">Conversations et coût du mois</h2>${usage}${cost}`;
+  const recharge = u && u.recharge ? `<div class="row" style="margin-top: 12px; align-items: center;" data-perm="shops.billing">
+      <button type="button" class="btn" onclick="rechargeShop(${jsArg(id)})">Ajouter une recharge (+${u.recharge.conversations})</button>
+      <span class="muted" style="font-size: 13px;">${u.extra ? `Recharges ce mois-ci : +${u.extra}. ` : ""}${Number(u.recharge.price_fcfa).toLocaleString("fr-FR")} FCFA HT, valable jusqu'à la fin du mois. À ajouter une fois le paiement reçu.</span></div>` : "";
+  box.innerHTML = `<h2 style="margin-bottom: 10px;">Conversations et coût du mois</h2>${usage}${cost}${recharge}`;
+}
+
+async function rechargeShop(id) {
+  const ok = await saConfirm("Ajouter une recharge de conversations ?", "À faire seulement une fois le paiement reçu. Bob reprend tout de suite avec les nouveaux clients, jusqu'à la fin du mois.", { confirmLabel: "Ajouter la recharge" });
+  if (!ok) return;
+  try {
+    await api(`/api/v1/superadmin/tenants/${id}/recharge`, { method: "POST" });
+    toast("Recharge ajoutée : Bob reprend avec les nouveaux clients.");
+  } catch (e) { toast(e.message, "error"); }
+  loadShopUsage(id);
 }
 
 // ---- Lot 114 : formulaire WhatsApp « Réserver une table » ----

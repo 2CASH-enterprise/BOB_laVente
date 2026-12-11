@@ -122,7 +122,7 @@ async def test_visitors_counted_once_never_previews_then_demo_and_account(client
     assert demo.status_code == 200, demo.text
     client.cookies.clear()  # compte créé ailleurs : rattaché par la démo
     promoted = await client.post("/api/v1/demo/promote", headers={"Authorization": f"Bearer {demo.json()['demo_token']}"}, json={
-        "email": unique_email, "password": "supersecret123", "full_name": "Awa", "verification_code": await email_code(unique_email)})
+        "email": unique_email, "password": "supersecret123", "full_name": "Awa", "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11"})
     assert promoted.status_code == 200, promoted.text
     kinds = sorted(e.kind for e in (await db_session.execute(select(AdLinkEvent).where(AdLinkEvent.link_id == link.id))).scalars())
     assert kinds == ["DEMO", "SIGNUP"]

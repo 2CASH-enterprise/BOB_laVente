@@ -437,7 +437,7 @@ async def receive_webhook(
     if not quota_exceeded and tenant.is_paid and not tenant.is_demo:
         from app.services import plan_quota
 
-        quota_exceeded = await plan_quota.paused(db, tenant)  # lot 69 : seulement si le Super Admin a choisi « pause »
+        quota_exceeded = await plan_quota.paused(db, tenant, conversation)  # lots 69 et 136 : nouveaux clients seulement
 
     outage_emails: list[dict] = []
     powered_by = False  # lot 74 : « Propulsé par Bob », réponses de l'IA au plan gratuit seulement

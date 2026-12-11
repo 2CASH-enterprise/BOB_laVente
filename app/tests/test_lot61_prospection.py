@@ -170,7 +170,7 @@ async def test_demo_and_signup_are_attached(client, db_session, unique_email, em
     client.cookies.clear()
     demo_headers = {"Authorization": f"Bearer {demo.json()['demo_token']}"}
     promoted = await client.post("/api/v1/demo/promote", headers=demo_headers, json={
-        "email": unique_email, "password": "supersecret123", "full_name": "Kouassi", "verification_code": await email_code(unique_email)})
+        "email": unique_email, "password": "supersecret123", "full_name": "Kouassi", "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11"})
     assert promoted.status_code == 200, promoted.text
     await db_session.refresh(stored)
     assert stored.signed_up_at is not None and stored.tenant_id == stored.demo_tenant_id
@@ -196,7 +196,7 @@ async def test_signup_attached_by_link_or_by_email(client, db_session, email_cod
     async def register(email):
         return await client.post("/api/v1/auth/register-tenant", json={
             "company_name": "X", "country": "CI", "currency": "XOF", "owner_email": email,
-            "verification_code": await email_code(email), "owner_full_name": "A B", "owner_password": "supersecret123"})
+            "verification_code": await email_code(email), "cgu_version": "2026-12-11", "owner_full_name": "A B", "owner_password": "supersecret123"})
 
     client.cookies.set(pros.COOKIE, by_link["code"])
     assert (await register(f"x{uuid.uuid4().hex[:6]}@l61.ci")).status_code == 201

@@ -5,7 +5,7 @@ Le tenant créé est marqué is_demo=True mais suit exactement le même chemin d
 que n'importe quel tenant réel (mêmes outils, mêmes garde-fous, section 33/50).
 """
 import secrets
-
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
@@ -323,6 +323,10 @@ async def promote_demo(
     # Lot 41 — comme l'inscription : le compte réel n'existe qu'avec une adresse vérifiée.
     from app.services import email_verification
 
+    from app.services import cgu
+
+    if payload.cgu_version != cgu.CGU_VERSION:  # lot 136 : case cochée, version en vigueur
+        raise HTTPException(status_code=422, detail=cgu.MISSING)
     if not await email_verification.check_code(db, payload.email, payload.verification_code):
         await db.commit()  # l'essai raté est compté
         raise HTTPException(status_code=400, detail=email_verification.INVALID_CODE)
@@ -355,6 +359,7 @@ async def promote_demo(
 
     tenant.is_demo = False
     tenant.email = owner.email
+    tenant.cgu_version, tenant.cgu_accepted_at = payload.cgu_version, datetime.now(timezone.utc)  # lot 136
     from app.services import preregistration  # lot 65 : pendant le mode pré-inscription, compte pré-inscrit
 
     prereg = await preregistration.on_signup(db, tenant)

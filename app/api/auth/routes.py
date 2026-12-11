@@ -114,6 +114,10 @@ async def register_tenant(
         raise HTTPException(status_code=422, detail="Devise non proposée : choisissez-la dans la liste")
     if payload.business_type is not None and payload.business_type not in BUSINESS_TYPES:
         raise HTTPException(status_code=422, detail="Type d'activité inconnu")
+    from app.services import cgu
+
+    if payload.cgu_version != cgu.CGU_VERSION:  # lot 136 : case cochée, version en vigueur
+        raise HTTPException(status_code=422, detail=cgu.MISSING)
 
     repo = UserRepository(db)
     existing = await repo.get_by_email(payload.owner_email)
@@ -131,6 +135,7 @@ async def register_tenant(
         email=payload.owner_email,
     )
     tenant.team_mode = payload.team  # lot 121
+    tenant.cgu_version, tenant.cgu_accepted_at = payload.cgu_version, datetime.now(timezone.utc)  # lot 136
     if payload.business_type is not None:  # choisi à l'inscription : définitif (lot 32)
         tenant.business_type = payload.business_type
         tenant.business_type_chosen_at = datetime.now(timezone.utc)
@@ -157,7 +162,7 @@ async def register_tenant(
         action="TENANT_REGISTERED",
         tenant_id=tenant.id,
         details={"company_name": payload.company_name, "owner_email": payload.owner_email,
-                 "business_type": payload.business_type, "email_verified": True},
+                 "business_type": payload.business_type, "email_verified": True, "cgu_version": payload.cgu_version},
         ip_address=request.client.host if request.client else None,
     )
     from app.services import preregistration  # lot 65 : pendant le mode pré-inscription, compte pré-inscrit

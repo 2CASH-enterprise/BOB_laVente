@@ -40,7 +40,7 @@ def _code_from(mail) -> str:
 
 def _payload(email, code, **extra):
     return {"company_name": "Boutique Awa", "country": "SN", "currency": "XOF", "owner_email": email,
-            "owner_full_name": "Awa Diop", "owner_password": "motdepasse41", "verification_code": code, **extra}
+            "owner_full_name": "Awa Diop", "owner_password": "motdepasse41", "verification_code": code, "cgu_version": "2026-12-11", **extra}
 
 
 # --- Code par email ------------------------------------------------------------------------------
@@ -175,11 +175,11 @@ async def test_demo_promotion_needs_the_code(client, db_session, email_code):
     demo = await _create_demo(client)
     headers = {"Authorization": f"Bearer {demo['demo_token']}"}
     r = await client.post("/api/v1/demo/promote", headers=headers,
-                          json={"full_name": "Awa", "email": "demo41@example.com", "password": "motdepasse41", "verification_code": "123456"})
+                          json={"full_name": "Awa", "email": "demo41@example.com", "password": "motdepasse41", "verification_code": "123456", "cgu_version": "2026-12-11"})
     assert r.status_code == 400
     code = await email_code("demo41@example.com")
     r = await client.post("/api/v1/demo/promote", headers=headers,
-                          json={"full_name": "Awa", "email": "demo41@example.com", "password": "motdepasse41", "verification_code": code})
+                          json={"full_name": "Awa", "email": "demo41@example.com", "password": "motdepasse41", "verification_code": code, "cgu_version": "2026-12-11"})
     assert r.status_code == 200
 
 

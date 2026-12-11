@@ -26,6 +26,7 @@ class DemoPromoteRequest(BaseModel):
     password: str
     full_name: str = Field(min_length=1, max_length=255)  # lot 33 : comme la vraie inscription
     verification_code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")  # lot 41 : email vérifié
+    cgu_version: str | None = Field(default=None, max_length=16)  # lot 136 : case des conditions générales
 
 
 class DemoPromoteResponse(BaseModel):

@@ -43,6 +43,7 @@ from app.schemas.superadmin import (
     TenantCommissionRateUpdate,
     TenantDetailForAdmin,
     TenantPaidUntilUpdate,
+    TenantBillingPayerUpdate,
     TenantPlanUpdate,
     TenantSummaryForAdmin,
 )
@@ -252,6 +253,7 @@ async def _build_summary(db: AsyncSession, tenant: Tenant, current: CurrentSuper
     )
     if full:
         summary.email, summary.plan, summary.phone, summary.paid_until = tenant.email, tenant.plan.value, tenant.phone, tenant.paid_until
+        summary.billing_payer = tenant.billing_payer or "BOB"
         summary.product_count = await _product_count(db, tenant.id)
         summary.conversation_count_this_month = await _conversation_count_this_month(db, tenant.id)
     if figures:
@@ -349,6 +351,45 @@ async def update_tenant_paid_until(
                      payload.paid_until.isoformat() if payload.paid_until else None)
     await db.commit()
     return await _build_summary(db, tenant, current)
+
+
+@router.put("/tenants/{tenant_id}/billing-payer", response_model=TenantSummaryForAdmin)
+async def update_billing_payer(
+    tenant_id: UUID,
+    payload: TenantBillingPayerUpdate,
+    current: CurrentSuperAdmin = Depends(need("shops.billing")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lot 136 — qui encaisse : BOB (rappels d'échéance par Bob) ou NAOMY (plan Équipe, Naomy rappelle)."""
+    tenant = await db.get(Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Tenant introuvable")
+    if (tenant.billing_payer or "BOB") != payload.billing_payer:
+        await _trace(db, current, tenant, "BILLING_PAYER_CHANGED_BY_ADMIN", tenant.billing_payer or "BOB", payload.billing_payer)
+        tenant.billing_payer = payload.billing_payer
+    await db.commit()
+    return await _build_summary(db, tenant, current)
+
+
+@router.post("/tenants/{tenant_id}/recharge")
+async def add_tenant_recharge(
+    tenant_id: UUID,
+    current: CurrentSuperAdmin = Depends(need("shops.billing")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lot 136 — recharge payée en direct : +100 conversations jusqu'à la fin du mois, Bob reprend tout de suite."""
+    from app.services import plan_quota, shared_billing
+
+    tenant = await db.get(Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Tenant introuvable")
+    if tenant.is_demo:
+        raise HTTPException(status_code=400, detail="Une démonstration n'a pas de plafond.")
+    total = await shared_billing.admin_recharge(db, tenant)
+    await _trace(db, current, tenant, "QUOTA_RECHARGED_BY_ADMIN", f"{total - plan_quota.RECHARGE_SIZE} conversations en plus",
+                 f"{total} conversations en plus ce mois-ci")
+    await db.commit()
+    return {"usage": await plan_quota.usage(db, tenant)}
 
 
 @router.put("/tenants/{tenant_id}/commission-rate", response_model=TenantSummaryForAdmin)

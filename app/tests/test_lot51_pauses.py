@@ -288,20 +288,21 @@ def _at(day: date, hour=12) -> datetime:
 def test_billing_stages_around_the_due_date():
     end = date(2026, 10, 15)
     tenant = Tenant(name="A", country="CI", active=True, paid_until=end)
-    expected = {-8: None, -7: "WARNING", 0: "WARNING", 1: "GRACE", 2: "PAUSED", 30: "PAUSED"}
+    # Lot 136 : 3 jours de grâce (comme Naomy), pause le 4e jour.
+    expected = {-8: None, -7: "WARNING", 0: "WARNING", 1: "GRACE", 3: "GRACE", 4: "PAUSED", 30: "PAUSED"}
     for offset, stage in expected.items():
         assert bob_pause.billing_stage(tenant, _at(end + timedelta(days=offset))) == stage, offset
-    assert bob_pause.pause_reason(tenant, _at(end + timedelta(days=1))) is None   # jour de grâce : Bob répond
-    assert bob_pause.pause_reason(tenant, _at(end + timedelta(days=2))) == "UNPAID"
-    assert bob_pause.pause_starts_on(end) == date(2026, 10, 17)
+    assert bob_pause.pause_reason(tenant, _at(end + timedelta(days=3))) is None   # jour de grâce : Bob répond
+    assert bob_pause.pause_reason(tenant, _at(end + timedelta(days=4))) == "UNPAID"
+    assert bob_pause.pause_starts_on(end) == date(2026, 10, 19)
 
 
 def test_the_shop_local_date_decides():
     tenant = Tenant(name="A", country="FR", active=True, paid_until=date(2026, 10, 15))
-    # 16 octobre 23 h 30 UTC = 17 octobre 1 h 30 à Paris : pause
-    assert bob_pause.billing_stage(tenant, datetime(2026, 10, 16, 23, 30, tzinfo=timezone.utc)) == "PAUSED"
-    tenant.country = "CI"  # Abidjan = UTC : encore le jour de grâce
-    assert bob_pause.billing_stage(tenant, datetime(2026, 10, 16, 23, 30, tzinfo=timezone.utc)) == "GRACE"
+    # 18 octobre 23 h 30 UTC = 19 octobre 1 h 30 à Paris : pause
+    assert bob_pause.billing_stage(tenant, datetime(2026, 10, 18, 23, 30, tzinfo=timezone.utc)) == "PAUSED"
+    tenant.country = "CI"  # Abidjan = UTC : encore le dernier jour de grâce
+    assert bob_pause.billing_stage(tenant, datetime(2026, 10, 18, 23, 30, tzinfo=timezone.utc)) == "GRACE"
 
 
 def test_suspension_and_no_due_date():
@@ -317,10 +318,10 @@ def test_dashboard_messages():
     s = bob_pause.status(Tenant(name="A", country="CI", active=True, paid_until=date(2026, 10, 8)), now)
     assert (s.paused, s.stage) == (False, "WARNING") and "se termine le 8 octobre 2026" in s.message
     s = bob_pause.status(Tenant(name="A", country="CI", active=True, paid_until=date(2026, 10, 2)), now)
-    assert s.stage == "GRACE" and "se mettra en pause le 4 octobre 2026" in s.message and not s.paused
-    s = bob_pause.status(Tenant(name="A", country="CI", active=True, paid_until=date(2026, 9, 30)), now)
+    assert s.stage == "GRACE" and "se mettra en pause le 6 octobre 2026" in s.message and not s.paused
+    s = bob_pause.status(Tenant(name="A", country="CI", active=True, paid_until=date(2026, 9, 28)), now)
     assert s.paused and s.reason == "UNPAID" and "en pause depuis le 2 octobre 2026" in s.message
-    assert s.as_dict() == {"paused": True, "reason": "UNPAID", "stage": "PAUSED", "paid_until": "2026-09-30",
+    assert s.as_dict() == {"paused": True, "reason": "UNPAID", "stage": "PAUSED", "paid_until": "2026-09-28",
                            "pause_on": "2026-10-02", "message": s.message}
     s = bob_pause.status(Tenant(name="A", country="CI", active=False, paid_until=None), now)
     assert s.paused and "suspendu" in s.message and s.as_dict()["paid_until"] is None
@@ -368,7 +369,7 @@ async def test_relances_stop_when_bob_is_paused(db_session):
 
     tenant, _ = await _tenant(db_session, "p@l51.sn")
     await _customer(db_session, tenant)
-    tenant.paid_until = date.today() - timedelta(days=3)
+    tenant.paid_until = date.today() - timedelta(days=5)
     await db_session.commit()
     mailbox = Mailbox()
     assert await run_followups_for_tenant(db_session, tenant.id, send_email=mailbox) == 0 and mailbox.sent == []
@@ -380,7 +381,7 @@ async def test_relances_stop_when_bob_is_paused(db_session):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("paid_until, active, message", [
-    (date.today() - timedelta(days=3), True, "votre abonnement est à renouveler"),
+    (date.today() - timedelta(days=5), True, "votre abonnement est à renouveler"),
     (None, False, "votre compte est suspendu"),
 ])
 async def test_campaigns_are_refused_when_bob_is_paused(client, db_session, paid_until, active, message):
@@ -412,7 +413,7 @@ async def test_appointment_reminders_stop_when_bob_is_paused():
     evening = datetime(2026, 10, 2, 16, 30, tzinfo=timezone.utc)
     async with factory() as db:
         ids = []
-        for paid_until in (date(2026, 9, 29), date(2026, 10, 1), None):  # en pause, jour de grâce, sans échéance
+        for paid_until in (date(2026, 9, 27), date(2026, 10, 1), None):  # en pause, jour de grâce, sans échéance
             tenant = Tenant(name="A", country="FR", currency="EUR", email=f"{uuid.uuid4().hex[:6]}@l51.fr",
                             plan=TenantPlan.PRO, paid_until=paid_until)
             db.add(tenant)
@@ -459,18 +460,19 @@ async def test_each_billing_email_goes_once(db_session):
     assert await check_billing(db_session, _at(end), mailbox) == []
     assert await check_billing(db_session, _at(end + timedelta(days=1)), mailbox) == [("Auto Abidjan", "GRACE")]
     assert await check_billing(db_session, _at(end + timedelta(days=1), 18), mailbox) == []
-    assert await check_billing(db_session, _at(end + timedelta(days=2)), mailbox) == [("Auto Abidjan", "PAUSED")]
+    assert await check_billing(db_session, _at(end + timedelta(days=3)), mailbox) == []
+    assert await check_billing(db_session, _at(end + timedelta(days=4)), mailbox) == [("Auto Abidjan", "PAUSED")]
     assert await check_billing(db_session, _at(end + timedelta(days=9)), mailbox) == []
 
     subjects = [m["subject"] for m in mailbox.sent]
     # Lot 60 : 7 jours avant, c'est le rapport mensuel qui part, avec le rappel d'échéance.
     assert subjects == ["Votre mois avec Bob",
-                        "Dernier rappel : Bob se met en pause demain",
+                        "Dernier rappel : Bob se met en pause le 19 octobre 2026",
                         "Bob est en pause : abonnement à renouveler"]
     assert all(m["to"] == shop.email and m["reply_to"] == "admin@bob.internal" and m["from_name"] == "Bob" for m in mailbox.sent)
-    assert "sans renouvellement, Bob se mettra en pause le 17 octobre 2026" in mailbox.sent[0]["body"]
+    assert "sans renouvellement, Bob se mettra en pause le 19 octobre 2026" in mailbox.sent[0]["body"]
     assert "Votre abonnement se termine le 15 octobre 2026" in mailbox.sent[0]["html"]
-    assert "Bob répond encore à vos clients aujourd'hui" in mailbox.sent[1]["body"]
+    assert "Bob répond encore à vos clients jusqu'au 18 octobre 2026" in mailbox.sent[1]["body"]
     assert "Dès le renouvellement, Bob reprend automatiquement" in mailbox.sent[2]["body"]
 
     # Renouvelé : la nouvelle échéance a ses propres emails.
@@ -541,10 +543,10 @@ async def test_superadmin_sets_and_clears_the_paid_until_date(client, db_session
     headers = await _admin(client)
 
     r = await client.put(f"/api/v1/superadmin/tenants/{shop.id}/paid-until", headers=headers,
-                         json={"paid_until": (date.today() - timedelta(days=3)).isoformat()})
+                         json={"paid_until": (date.today() - timedelta(days=5)).isoformat()})
     assert r.status_code == 200 and r.json()["bob_status"]["reason"] == "UNPAID"
     listed = {t["id"]: t for t in (await client.get("/api/v1/superadmin/tenants", headers=headers)).json()}
-    assert listed[str(shop.id)]["paid_until"] == (date.today() - timedelta(days=3)).isoformat()
+    assert listed[str(shop.id)]["paid_until"] == (date.today() - timedelta(days=5)).isoformat()
 
     r = await client.put(f"/api/v1/superadmin/tenants/{shop.id}/paid-until", headers=headers, json={"paid_until": None})
     assert r.json()["paid_until"] is None and r.json()["bob_status"]["paused"] is False

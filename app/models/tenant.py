@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, Date, DateTime, Enum, Numeric, String, Text, Uuid, func
+from sqlalchemy import JSON, Date, DateTime, Enum, Integer, Numeric, String, Text, Uuid, func
 from sqlalchemy import true as sa_true
 from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column
@@ -53,6 +53,14 @@ class Tenant(Base):
     paid_until: Mapped[date | None] = mapped_column(Date)
     billing_notice_stage: Mapped[str | None] = mapped_column(String(16))
     billing_notice_for: Mapped[date | None] = mapped_column(Date)
+    # Lot 136 (décisions du 11/12) : qui encaisse l'abonnement de Bob (BOB en direct, ou NAOMY dans le plan Équipe),
+    # recharges de conversations du mois, conditions générales acceptées (version + date).
+    billing_payer: Mapped[str] = mapped_column(String(8), default="BOB", server_default="BOB", nullable=False)
+    quota_extra: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    quota_extra_month: Mapped[str | None] = mapped_column(String(7))  # « 2026-12 » : la recharge vaut ce mois-là
+    trial_until: Mapped[date | None] = mapped_column(Date)  # dernier jour de l'essai de 7 jours (comptes Naomy)
+    cgu_version: Mapped[str | None] = mapped_column(String(16))
+    cgu_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Lot 60 — rapport mensuel aux administrateurs (7 jours avant le renouvellement, ou début de mois) :
     # quand le dernier est parti et jusqu'où il comptait (le suivant reprend à cette date).
     report_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
