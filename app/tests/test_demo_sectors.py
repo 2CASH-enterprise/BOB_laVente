@@ -123,7 +123,7 @@ async def test_promotion_asks_the_full_name_and_cancels_demo_appointments(client
 
     r = await client.post("/api/v1/demo/promote", headers=headers,
                           json={"full_name": " Awa Diop ", "email": "awa-demo@example.com", "password": "supersecret123",
-                                "verification_code": await email_code("awa-demo@example.com"), "cgu_version": "2026-12-11"})
+                                "verification_code": await email_code("awa-demo@example.com"), "cgu_version": "2026-12-11-2"})
     assert r.status_code == 200
     owner = (await db_session.execute(select(User).where(User.email == "awa-demo@example.com")
                                       .execution_options(populate_existing=True))).scalar_one()

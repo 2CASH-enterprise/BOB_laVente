@@ -325,11 +325,16 @@ def test_trial_shows_only_until_a_payment_replaces_it():
 
 def test_terms_article_6():
     page = Path("app/static/legal/cgu.html").read_text(encoding="utf-8")
-    assert "Version du 11 décembre 2026" in page and cgu.CGU_VERSION == "2026-12-11"
-    for text in ("15 000 FCFA HT, payés à AgenC'AI", "10 000 FCFA HT, payés à Naomy", "l'agent ajouté à 50 %",
+    assert "Version du 11 décembre 2026 (2e mise à jour)" in page and cgu.CGU_VERSION == "2026-12-11-2"
+    for text in ("15 000 FCFA HT, payés à AgenC'AI", "10 000 FCFA HT, encaissés par AgenC'AI ou son représentant local, via Naomy", "l'agent ajouté à 50 %",
                  "3 jours de grâce", "Un mois commencé est dû et n'est pas remboursé", "durée réelle de la période",
                  "250 conversations par mois", "100 conversations (5 000 FCFA HT)", "Un abonnement a un seul payeur",
-                 "Un essai gratuit de 7 jours"):
+                 "Un essai gratuit de 7 jours",
+                 # Lot 136 b : textes de Naomy validés par Thérèse le 11/12.
+                 "7 jours ou de 7 posts publiés", "Le paiement se fait par Mobile Money", "(XOF)", "(XAF)",
+                 "la pause empêche la création de nouveaux posts", "jusqu'au 31 janvier 2027 inclus",
+                 "N10. Formules, quotas et options", "Pack Reels : 15 Reels pour 5 000 FCFA HT",
+                 "par SMS seulement avec l'accord du client"):
         assert text in page, text
     for name in ("app/static/dashboard/index.html", "app/static/instant-demo/index.html"):
         assert f'data-version="{cgu.CGU_VERSION}"' in Path(name).read_text(encoding="utf-8"), name
@@ -340,7 +345,7 @@ async def test_signup_requires_and_records_the_terms(client, db_session, email_c
     email = f"c{uuid.uuid4().hex[:6]}@l136.ci"
     base = {"company_name": "Maquis", "country": "CI", "currency": "XOF", "owner_email": email,
             "owner_full_name": "Awa", "owner_password": "supersecret123"}
-    for version in (None, "2026-11-22"):
+    for version in (None, "2026-11-22", "2026-12-11"):
         r = await client.post("/api/v1/auth/register-tenant", json={**base, "verification_code": await email_code(email),
                                                                     "cgu_version": version})
         assert r.status_code == 422 and r.json()["detail"] == cgu.MISSING
@@ -384,3 +389,12 @@ def test_subscription_event_ignores_a_value_set_again():
     state.attrs["paid_until"].history = History(day, day + timedelta(days=30))
     shared_billing.subscription_event(session, tenant, state)
     assert len(added) == 1 and added[0].data["changements"] == ["paye_jusqu_au"]
+
+
+def test_privacy_lists_subscription_and_payments():
+    page = Path("app/static/legal/privacy.html").read_text(encoding="utf-8")
+    assert "Dernière mise à jour : 11 décembre 2026" in page and "Last updated: December 11, 2026" in page
+    assert "<strong>Abonnement et paiements</strong>" in page and "reçus : 10 ans" in page
+    assert "<strong>Subscription and payments</strong>" in page and "receipts: 10 years" in page
+    assert "état de l'abonnement partagé avec Bob (payeur, date payée, paiements de la formule Équipe)" in page
+    assert "subscription status shared with Bob (payer, paid date, payments for the Team plan)" in page

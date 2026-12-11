@@ -9,7 +9,7 @@ async def test_register_tenant_creates_owner(client, unique_email, email_code):
         "currency": "XOF",
         "phone": "+221700000000",
         "owner_email": unique_email,
-        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11",
+        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11-2",
         "owner_full_name": "Awa Diop",
         "owner_password": "supersecret123",
     }
@@ -27,7 +27,7 @@ async def test_register_duplicate_email_rejected(client, unique_email, email_cod
         "country": "SN",
         "currency": "XOF",
         "owner_email": unique_email,
-        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11",
+        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11-2",
         "owner_full_name": "Awa Diop",
         "owner_password": "supersecret123",
     }
@@ -45,7 +45,7 @@ async def test_login_success_and_wrong_password(client, unique_email, email_code
         "country": "SN",
         "currency": "XOF",
         "owner_email": unique_email,
-        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11",
+        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11-2",
         "owner_full_name": "Awa Diop",
         "owner_password": "supersecret123",
     }

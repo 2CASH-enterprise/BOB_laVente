@@ -40,7 +40,7 @@ async def _register(client, email_code, email=None, business_type="ONLINE_STORE"
     email = email or f"p{uuid.uuid4().hex[:8]}@l65.ci"
     r = await client.post("/api/v1/auth/register-tenant", json={
         "company_name": company, "country": "CI", "currency": "XOF", "owner_email": email, "business_type": business_type,
-        "verification_code": await email_code(email), "cgu_version": "2026-12-11", "owner_full_name": "Awa Koné", "owner_password": PASSWORD})
+        "verification_code": await email_code(email), "cgu_version": "2026-12-11-2", "owner_full_name": "Awa Koné", "owner_password": PASSWORD})
     assert r.status_code == 201, r.text
     token = (await client.post("/api/v1/auth/login", data={"username": email, "password": PASSWORD})).json()["access_token"]
     return r.json()["tenant_id"], {"Authorization": f"Bearer {token}"}, email
@@ -217,7 +217,7 @@ async def test_demo_promotion_becomes_prereg(client, db_session, email_code, mai
     token = r.json()["demo_token"]
     email = f"d{uuid.uuid4().hex[:6]}@l65.ci"
     r = await client.post("/api/v1/demo/promote", headers={"Authorization": f"Bearer {token}"}, json={
-        "full_name": "Awa Koné", "email": email, "password": PASSWORD, "verification_code": await email_code(email), "cgu_version": "2026-12-11"})
+        "full_name": "Awa Koné", "email": email, "password": PASSWORD, "verification_code": await email_code(email), "cgu_version": "2026-12-11-2"})
     assert r.status_code == 200, r.text
     tenant = (await db_session.execute(select(Tenant).where(Tenant.email == email))).scalar_one()
     await db_session.refresh(tenant)

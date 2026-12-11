@@ -11,7 +11,7 @@ async def test_register_tenant_creates_audit_log(client, db_session, unique_emai
         "country": "SN",
         "currency": "XOF",
         "owner_email": unique_email,
-        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11",
+        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11-2",
         "owner_full_name": "Test",
         "owner_password": "supersecret123",
     }
@@ -30,7 +30,7 @@ async def test_login_success_and_failure_create_audit_logs(client, db_session, u
         "country": "SN",
         "currency": "XOF",
         "owner_email": unique_email,
-        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11",
+        "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11-2",
         "owner_full_name": "Test",
         "owner_password": "supersecret123",
     }
