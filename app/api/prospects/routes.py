@@ -43,6 +43,9 @@ PREVIEW_TEXTS = {
     "RESTAURANT": ("Diagnostic gratuit de votre restaurant, en 2 minutes",  # lot 130
                    "Naomy et Bob, votre équipe IA : le plat du jour publié sur vos réseaux, chaque client servi sur "
                    "WhatsApp. Votre diagnostic gratuit vous attend."),
+    "SOFTWARE": ("Diagnostic gratuit pour votre logiciel, en 2 minutes",  # lot 137
+                 "Naomy et Bob, votre équipe IA : vos nouveautés publiées sur vos réseaux, chaque prospect servi sur "
+                 "WhatsApp, avec une démo ou un essai. Votre diagnostic gratuit vous attend."),
     "REAL_ESTATE": ("Bob, l'assistant WhatsApp de votre agence immobilière",
                     "Il présente vos biens, qualifie acheteurs, locataires et propriétaires, et fixe visites et "
                     "estimations, même le soir et le week-end. Essayez-le en 30 secondes."),
@@ -100,6 +103,20 @@ async def demo_page(request: Request, secteur: str | None = None, p: str | None 
     return response
 
 
+@public_router.get("/essai/{token}", include_in_schema=False)
+async def software_trial_link(token: str, request: Request, db: AsyncSession = Depends(get_db)) -> Response:
+    """Lot 137 — lien d'essai personnel envoyé par Bob (éditeur de logiciel) : premier clic noté, puis l'essai."""
+    from app.services import software
+
+    target = await software.follow(db, token, request.headers.get("user-agent"))
+    if target is None:
+        return HTMLResponse("<!DOCTYPE html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Lien expiré</title>"
+                            "<p style=\"font-family:sans-serif;padding:40px;text-align:center\">Ce lien d'essai n'est plus "
+                            "valable. Écrivez à l'éditeur sur WhatsApp pour en recevoir un nouveau.</p></html>",
+                            status_code=404, headers={"Cache-Control": "no-store"})
+    return RedirectResponse(target, status_code=302, headers={"Cache-Control": "no-store"})
+
+
 @public_router.get("/audit/{code}", include_in_schema=False)
 async def prospect_audit_link(code: str, request: Request, db: AsyncSession = Depends(get_db)) -> Response:
     """
@@ -109,14 +126,16 @@ async def prospect_audit_link(code: str, request: Request, db: AsyncSession = De
     prospect = await pros.record_click(db, code, request.headers.get("user-agent"))
     target = pros.audit_whatsapp_url(prospect.code if prospect is not None else None,
                                      prospect.country if prospect is not None else None)  # lot 130 b : +225 en CI
+    sector = prospect.sector if prospect is not None and prospect.sector in pros.AUDIT_SECTORS else "RESTAURANT"  # lot 137
     if target is None:
-        return RedirectResponse(pros.demo_url("RESTAURANT", prospect.code if prospect is not None else None),
+        return RedirectResponse(pros.demo_url(sector, prospect.code if prospect is not None else None),
                                 status_code=302, headers={"Cache-Control": "no-store"})
-    url = pros.link(prospect.code, "RESTAURANT") if prospect is not None else target
+    url = pros.link(prospect.code, sector) if prospect is not None else target
+    title = "Diagnostic gratuit de votre logiciel" if sector == "SOFTWARE" else "Diagnostic gratuit de votre restaurant"
     page = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Diagnostic gratuit de votre restaurant</title>
+<meta name="robots" content="noindex"><title>{title}</title>
 <meta http-equiv="refresh" content="0;url={escape(target)}">
-{_og_tags("RESTAURANT", url)}</head>
+{_og_tags(sector, url)}</head>
 <body style="margin:0;background:#075E54;color:#fff;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">
 <div style="max-width:460px;margin:0 auto;padding:48px 22px;text-align:center;">
 <p style="font-size:20px;font-weight:800;margin:0 0 10px;">Votre diagnostic gratuit vous attend</p>
@@ -375,7 +394,7 @@ async def _offer(db) -> str | None:
 
 
 def _today_row(p: Prospect, text: str, sender: str | None, since=None, now=None) -> dict:
-    return {"id": str(p.id), "company": p.company, "variant": pros.variant(p) if p.sector == "RESTAURANT" else None, "contact_name": p.contact_name, "phone": f"+{p.phone}" if p.phone else None,
+    return {"id": str(p.id), "company": p.company, "variant": pros.variant(p) if p.sector in pros.AUDIT_SECTORS else None, "contact_name": p.contact_name, "phone": f"+{p.phone}" if p.phone else None,
             "country": p.country, "country_label": COUNTRY_NAMES.get(p.country, p.country),
             "sector_label": pros.SECTORS.get(p.sector, p.sector), "source": p.source,
             "days": (now - since).days if since and now else None, "email_step": p.email_step or 0,

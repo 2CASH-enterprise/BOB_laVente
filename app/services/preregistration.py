@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from app.services.business_type import CAR_DEALERSHIP, INSURANCE_BROKER, ONLINE_STORE, REAL_ESTATE, RESTAURANT, normalize
+from app.services.business_type import CAR_DEALERSHIP, INSURANCE_BROKER, ONLINE_STORE, REAL_ESTATE, RESTAURANT, SOFTWARE, normalize
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +147,13 @@ CONTENT = {
                  "Avec Naomy, qui publie votre plat du jour sur vos réseaux sociaux, les clients arrivent directement chez Bob."],
         "products": "Votre carte (Excel ou CSV, ou une photo de la carte) : plats, prix, accompagnements, photo si possible.",
     },
+    SOFTWARE: {  # lot 137
+        "does": ["Il répond sur WhatsApp à chaque prospect, même le soir et le week-end.",
+                 "Il présente vos offres et vos modules, avec vos prix ou « sur devis ».",
+                 "Il qualifie le besoin (activité, taille de l'équipe, outil actuel) et fixe les démonstrations.",
+                 "Il envoie le lien de votre essai gratuit et vous passe la main au bon moment."],
+        "products": "La liste de vos offres et modules (Excel ou CSV) : nom, fonctions, public visé, prix ou « sur devis ».",
+    },
 }
 GAINS = ["Plus aucun client sans réponse : Bob est là 24 h / 24, 7 jours sur 7.",
          "Du temps rendu à votre équipe : les questions répétitives sont traitées par Bob.",
@@ -185,10 +192,10 @@ def content(sector: str | None) -> dict:
         "signature": "L'équipe de Bob",
         "products_label": {ONLINE_STORE: "Fichier de vos produits", CAR_DEALERSHIP: "Liste de vos véhicules",
                            INSURANCE_BROKER: "Liste de vos contrats", REAL_ESTATE: "Liste de vos biens",
-                           RESTAURANT: "Votre carte"}[sector],
+                           RESTAURANT: "Votre carte", SOFTWARE: "Liste de vos offres"}[sector],
         "size_label": {ONLINE_STORE: "Nombre de produits", CAR_DEALERSHIP: "Nombre de véhicules",
                        INSURANCE_BROKER: "Nombre de contrats", REAL_ESTATE: "Nombre de biens",
-                       RESTAURANT: "Nombre de plats"}[sector],
+                       RESTAURANT: "Nombre de plats", SOFTWARE: "Nombre d'offres et de modules"}[sector],
     }
 
 
@@ -280,6 +287,29 @@ def example_home(sector: str | None, first_name: str | None, currency: str | Non
                     {"kind": "APPOINTMENT", "title": "Rendez-vous demandé", "detail": "Serge Kouadio · Essai · Toyota RAV4 2021", "at": ago(minutes=25)},
                     {"kind": "SALE", "title": "Vente conclue", "detail": "Jean-Marc Yao · Hyundai Tucson 2022", "at": ago(hours=5)},
                     {"kind": "CUSTOMER", "title": "Nouveau client", "detail": "Aïcha Bamba · venue d'une publicité Instagram", "at": ago(hours=7)},
+                ]}
+    if sector == SOFTWARE:  # lot 137
+        return {**base,
+                "kpis": {"appointments": {"value": 29, "delta_pct": 21.0, "to_confirm": 2},
+                         "sold": {"value": 8, "delta_pct": 14.3},
+                         "appointment_rate": {"value": 14.1, "delta_points": 1.9, "with_appointment": 29, "conversations": 206},
+                         "conversations": {"value": 206, "delta_pct": 18.0, "bob_only": 187}},
+                "todo": [
+                    {"kind": "APPOINTMENT", "customer": "Mamadou Diarra", "reason": "Démonstration à confirmer", "tone": "warning",
+                     "detail": "Logiciel de caisse · 3 boutiques · jeudi après-midi", "since": ago(minutes=30),
+                     "action": "Confirmer"},
+                    {"kind": "CONVERSATION", "conversation_id": None, "customer": "Nadia Ouattara", "reason": "Demande un humain",
+                     "tone": "danger", "detail": "Pouvez-vous vous connecter à notre logiciel de paie ?",
+                     "since": ago(hours=1), "action": "Répondre", "hot": True}],
+                "funnel": [{"key": "conversations", "label": "Conversations", "value": 206},
+                           {"key": "appointments", "label": "Démonstrations demandées", "value": 29},
+                           {"key": "visited", "label": "Démonstrations faites", "value": 21},
+                           {"key": "sold", "label": "Abonnements signés", "value": 8}],
+                "daily": _days(now, [round(n * 0.6) for n in _COUNTS], {6, 13, 20, 27}, {1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26, 29}),
+                "activity": [
+                    {"kind": "APPOINTMENT", "title": "Démonstration demandée", "detail": "Mamadou Diarra · Démonstration · Logiciel de caisse", "at": ago(minutes=30)},
+                    {"kind": "SALE", "title": "Abonnement signé", "detail": "Clinique Les Palmiers · Formule équipe", "at": ago(hours=5)},
+                    {"kind": "CUSTOMER", "title": "Nouveau client", "detail": "Nadia Ouattara · venue d'une publication de Naomy", "at": ago(hours=8)},
                 ]}
     if sector == REAL_ESTATE:  # lot 79
         return {**base,

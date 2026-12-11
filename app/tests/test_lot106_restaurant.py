@@ -262,6 +262,6 @@ def test_receipt_lines():
 def test_dashboard():
     for needle in ('body:not(.restaurant) .restaurant-only', 'id="ff-dine-in"', 'id="ff-areas"', 'id="ff-kitchen-hours"',
                    "function dishToday(", "function toggleDishToday(", "/unavailable-today", 'restaurant ? "Ma carte"',
-                   'apptNav.dataset.label = restaurant ? "Réservations" : "Rendez-vous"', 'restaurant ? "Couverts par service "',
+                   'apptNav.dataset.label = restaurant ? "Réservations" : software ? "Démos" : "Rendez-vous"', 'restaurant ? "Couverts par service "',
                    "function readDayRows(", 'class="sheet-multi"', '"ONLINE_STORE", "REAL_ESTATE", "RESTAURANT"'):
         assert needle in HTML, needle

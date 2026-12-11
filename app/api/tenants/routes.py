@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.business_type import (CAR_DEALERSHIP, INSURANCE_BROKER, ONLINE_STORE, REAL_ESTATE, RESTAURANT, only_insurance,
+from app.services.business_type import (CAR_DEALERSHIP, INSURANCE_BROKER, ONLINE_STORE, REAL_ESTATE, RESTAURANT, SOFTWARE, only_insurance,
                                          only_online_store, only_real_estate, only_sellers, require_business)
 from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user, require_role
@@ -733,6 +733,62 @@ async def update_real_estate_profile(
                           details={"status": profile.get("status")})
     await db.commit()
     return _real_estate_profile_response(tenant)
+
+
+# ---------------------------------------------------------------------------
+# Lot 137 — éditeur de logiciel : lien d'essai, durée, tarifs, publics, plateformes, démo
+# ---------------------------------------------------------------------------
+
+class SoftwareProfileReq(BaseModel):
+    trial_url: str | None = Field(default=None, max_length=400)
+    trial_days: int | None = None
+    pricing_url: str | None = Field(default=None, max_length=400)
+    demo_mode: str | None = Field(default=None, max_length=12)
+    audience: str | None = Field(default=None, max_length=400)
+    platforms: str | None = Field(default=None, max_length=200)
+    support: str | None = Field(default=None, max_length=300)
+    privacy_policy_url: str | None = Field(default=None, max_length=400)
+
+
+def _software_profile_response(tenant: Tenant) -> dict:
+    from app.services import software
+
+    return {**(tenant.software_profile or {}), "privacy_policy_url": tenant.privacy_policy_url,
+            "demo_mode_options": [{"code": c, "label": lab} for c, lab in software.DEMO_MODES.items()],
+            "preview": software.office_info(tenant)}
+
+
+@router.get("/me/software-profile", dependencies=[Depends(require_business(SOFTWARE))])
+async def get_software_profile(
+    current_user: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return _software_profile_response(await db.get(Tenant, current_user.tenant_id))
+
+
+@router.put("/me/software-profile", dependencies=[Depends(require_role("ADMIN")), Depends(require_business(SOFTWARE))])
+async def update_software_profile(
+    payload: SoftwareProfileReq,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Ce que Bob dit de l'éditeur ; le lien d'essai n'est jamais donné tel quel (lien personnel suivi)."""
+    from app.services import insurance, software
+    from app.services.audit import log_audit_event
+
+    tenant = await db.get(Tenant, current_user.tenant_id)
+    try:
+        profile = software.clean_profile(payload.model_dump(exclude={"privacy_policy_url"}))
+        if "privacy_policy_url" in payload.model_fields_set:
+            tenant.privacy_policy_url = insurance.clean_url(payload.privacy_policy_url)
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    tenant.software_profile = profile or None
+    await log_audit_event(db, actor=str(current_user.user_id), action="SOFTWARE_PROFILE_UPDATED", tenant_id=tenant.id,
+                          details={"trial": bool(profile.get("trial_url"))})
+    await db.commit()
+    return _software_profile_response(tenant)
 
 
 # ---------------------------------------------------------------------------

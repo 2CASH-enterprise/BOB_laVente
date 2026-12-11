@@ -467,4 +467,14 @@ TOOL_DEFINITIONS = [
             "required": ["product_ids"],
         },
     },
+    {
+        # Lot 137 — éditeur de logiciel seulement : le lien d'essai PERSONNEL du client (suivi).
+        "name": "send_trial_link",
+        "description": (
+            "Donne le lien personnel du client pour s'inscrire à l'essai gratuit du logiciel. À utiliser quand le "
+            "client veut essayer ou s'inscrire. Recopie le lien renvoyé tel quel dans ta réponse, jamais un autre. "
+            "S'il n'y a pas de lien d'essai, l'outil le dit : propose alors une démonstration."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
 ]

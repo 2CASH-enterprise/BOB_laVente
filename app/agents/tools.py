@@ -995,6 +995,19 @@ class ToolExecutor:
                     "instruction": "Ces valeurs n'ont pas été comprises : n'insiste pas, continue la conversation."}
         return {"status": "saved", "instruction": "Continue naturellement ; ne récite pas la fiche au client."}
 
+    async def _tool_send_trial_link(self, tool_input: dict) -> dict:
+        """Lot 137 (éditeur de logiciel) : le lien d'essai personnel du client, suivi par Bob."""
+        from app.models.tenant import Tenant
+        from app.services import software
+
+        tenant = await self.db.get(Tenant, self.tenant_id)
+        url = await software.link_for(self.db, tenant, self.customer_id) if tenant is not None else None
+        if url is None:
+            return {"error": "Pas de lien d'essai pour cet éditeur : propose une démonstration (request_appointment, kind DEMO)."}
+        days = (tenant.software_profile or {}).get("trial_days")
+        return {"trial_link": url, "trial_days": days,
+                "instruction": "Donne ce lien tel quel au client, avec la durée de l'essai si elle est connue."}
+
     async def _tool_update_property_project(self, tool_input: dict) -> dict:
         """Lot 79 (agence immobilière) : fiche projet — achat, location, vente ou gestion de son bien."""
         from app.services import real_estate

@@ -19,6 +19,7 @@ APPOINTMENT_KINDS = {
     "ESTIMATION": "Estimation de votre bien",  # lot 79 : agence immobilière (le mandat)
     "AGENCE": "Rendez-vous à l'agence",
     "TABLE": "Réservation de table",  # lot 106 : restaurant
+    "DEMO": "Démonstration",  # lot 137 : éditeur de logiciel
 }
 STATUS_REQUESTED = "REQUESTED"
 STATUS_CONFIRMED = "CONFIRMED"

@@ -48,6 +48,8 @@ async def apply_strategy(db: AsyncSession, tenant_id, turn, signal: dict | None,
 
     if not signal or not signal.get("objections") or turn.mode == TRANSFER_NOW or turn.rule is not None:
         return None
+    if business_type == "SOFTWARE":  # lot 137 : pas encore de stratégies propres à l'éditeur de logiciel
+        return None
     strategy, blocked_objection = select_strategy(
         signal["objections"], await disabled_strategies(db, tenant_id), rng,
         knowledge_categories=await knowledge_categories(db, tenant_id), business_type=business_type,
@@ -121,7 +123,7 @@ async def strategies_summary(db: AsyncSession, tenant_id, days: int = 30, now=No
 
     now = aware(now or datetime.now(timezone.utc))
     since = now - timedelta(days=days)
-    if business_type in ("CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE"):  # lots 45 / 54 / 79
+    if business_type in ("CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE", "SOFTWARE"):  # lots 45 / 54 / 79 / 137
         return await _dealership_summary(db, tenant_id, days, since, insurance=business_type == "INSURANCE_BROKER")
     signals = (await db.execute(
         select(MessageSignal).where(

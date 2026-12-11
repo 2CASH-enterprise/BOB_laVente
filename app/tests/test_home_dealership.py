@@ -195,7 +195,7 @@ async def test_home_api_for_a_dealership(client, db_session):
 def test_dashboard_home_speaks_dealership():
     body = HTML[HTML.index("function renderHome(h) {"):HTML.index("async function loadHome() {")]
     # lots 53 / 79 ; lot 78 C : la forme suit les chiffres reçus (page ancienne ou nouvelle, jamais d'erreur)
-    assert 'const dealer = !!k.appointments || (!k.paid && ["CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE"].includes(h.business_type));' in body
+    assert 'const dealer = !!k.appointments || (!k.paid && ["CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE", "SOFTWARE"].includes(h.business_type));' in body
     assert 'const insurer = h.business_type === "INSURANCE_BROKER" && !!k.quotes;' in body
     dealer = body[body.index(": dealer ? ["):body.index("].join(\"\") : [", body.index(": dealer ? ["))]  # lot 54 : courtier d'abord
     assert "Rendez-vous obtenus" in dealer and "Véhicules vendus" in dealer and "Taux de rendez-vous" in dealer

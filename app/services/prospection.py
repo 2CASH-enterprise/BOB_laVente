@@ -40,7 +40,10 @@ STATUSES = {"ACTIVE": "En cours", "NOT_INTERESTED": "Pas intéressé", "UNSUBSCR
             "INVALID": "Coordonnées invalides"}
 SECTORS = {"ONLINE_STORE": "Commerce", "CAR_DEALERSHIP": "Concession auto / moto",
            "INSURANCE_BROKER": "Courtier / agent d'assurance", "REAL_ESTATE": "Agence immobilière",
-           "RESTAURANT": "Restaurant"}
+           "RESTAURANT": "Restaurant", "SOFTWARE": "Éditeur de logiciel"}
+# Lots 130 / 137 — secteurs dont le lien ouvre le diagnostic gratuit chez Naomy (…/audit/CODE), et qui attendent
+# l'interrupteur de lancement (restaurants_enabled) pour partir dans la liste du jour et les e-mails.
+AUDIT_SECTORS = frozenset({"RESTAURANT", "SOFTWARE"})
 EVENT_LABELS = {"ADDED": "Ajouté", "CONTACT": "Contacté", "CLICK": "A cliqué sur son lien", "DEMO": "A essayé la démo",
                 "SIGNUP": "A créé son compte", "STATUS": "Statut", "NOTE": "Note",
                 "OPEN": "A ouvert un email (indicatif)", "REPLY": "A répondu"}
@@ -242,7 +245,7 @@ def group_funnel(prospects: list, stages: dict, key_of) -> list[dict]:
 # bouton « Télécharger le visuel » de la fiche.
 VISUALS = {"ONLINE_STORE": "prospection-commerce.jpg", "CAR_DEALERSHIP": "prospection-concession.jpg",
            "INSURANCE_BROKER": "prospection-courtier.jpg", "REAL_ESTATE": "prospection-immobilier.jpg",
-           "RESTAURANT": "prospection-restaurant.jpg"}
+           "RESTAURANT": "prospection-restaurant.jpg"}  # lot 137 : pas encore de visuel logiciel (celui du commerce)
 
 
 def visual_url(sector: str | None) -> str:
@@ -253,7 +256,7 @@ def visual_url(sector: str | None) -> str:
 
 # Lot 63 — dans l'adresse, le secteur s'écrit en clair (…/demo/?secteur=concession&p=CODE).
 SECTOR_SLUGS = {"ONLINE_STORE": "commerce", "CAR_DEALERSHIP": "concession", "INSURANCE_BROKER": "assurance",
-                "REAL_ESTATE": "immobilier", "RESTAURANT": "restaurant"}
+                "REAL_ESTATE": "immobilier", "RESTAURANT": "restaurant", "SOFTWARE": "logiciel"}
 
 
 def sector_from_slug(value: str | None) -> str | None:
@@ -282,7 +285,7 @@ def link(code: str, sector: str | None = None) -> str:
     Lien personnel du prospect : la page de démo de son secteur (lot 63), qui note le clic (?p=CODE).
     Lot 130 — restaurant : …/audit/CODE, qui note le clic puis ouvre WhatsApp chez Naomy (« audit P-CODE »).
     """
-    if sector == "RESTAURANT":
+    if sector in AUDIT_SECTORS:  # lot 137 : aussi les éditeurs de logiciel
         from app.core.config import get_settings
 
         return f"{get_settings().public_base_url.rstrip('/')}/audit/{code}"
@@ -384,6 +387,7 @@ _PITCH = {
     "CAR_DEALERSHIP": "répond à vos prospects sur WhatsApp 24 h / 24, qualifie leur projet et vous obtient des rendez-vous d'essai",
     "INSURANCE_BROKER": "répond à vos clients sur WhatsApp 24 h / 24, prépare les demandes de cotation et suit les échéances de leurs contrats",
     "REAL_ESTATE": "répond à vos acheteurs, locataires et propriétaires sur WhatsApp 24 h / 24 et vous obtient des visites et des estimations",
+    "SOFTWARE": "répond à vos prospects sur WhatsApp 24 h / 24, présente vos offres et vous obtient des démos et des essais",
 }
 # Lot 109 — restaurant : l'équipe Bob + Naomy (jamais de prix dans le message : rien n'est définitif, décision du 06/11).
 # Lot 130 — textes validés par Thérèse le 23/11 : diagnostic gratuit chez Naomy, test A / B du premier message ;
@@ -404,10 +408,28 @@ _TEAM = {
               "Vous, vous cuisinez. Nous installons tout."),
     },
 }
-TEAM_CTA = {"RESTAURANT": "👉 Votre *diagnostic gratuit*, en 2 minutes sur WhatsApp :"}
+# Lot 137 — éditeurs de logiciel (brouillon à valider par Thérèse) : même parcours que les restaurants.
+_TEAM["SOFTWARE"] = {
+    "A": ("{Hello}une question rapide 👋\n\n"
+          "Combien de prospects ont écrit à *{company}* sur WhatsApp cette semaine… sans obtenir de démo ?\n"
+          "Un prospect qui attend une réponse essaie souvent le logiciel d'à côté.\n\n"
+          "{who}{past} Nous avons créé 2 agents IA pour les éditeurs de logiciels :\n"
+          "💬 *Bob* répond tout de suite, présente vos offres et fixe les démos, même le soir.\n"
+          "📣 *Naomy* publie vos nouveautés sur Facebook et Instagram.\n\n"
+          "Vous gardez la main. Nous installons tout pour vous."),
+    "B": ("{Hello}et si *{company}* transformait chaque message WhatsApp en démo ? 👀\n\n"
+          "{who}{past} Nos 2 agents IA travaillent pour votre logiciel, jour et nuit :\n"
+          "💬 *Bob* répond à chaque prospect, qualifie son besoin, fixe la démo ou envoie l'essai.\n"
+          "📣 *Naomy* fait connaître vos offres sur Facebook et Instagram.\n\n"
+          "Vous, vous développez. Nous installons tout."),
+}
+TEAM_CTA = {"RESTAURANT": "👉 Votre *diagnostic gratuit*, en 2 minutes sur WhatsApp :",
+            "SOFTWARE": "👉 Votre *diagnostic gratuit*, en 2 minutes sur WhatsApp :"}
 _TEAM_RELANCE = {
     "RESTAURANT": ("{Hello}votre diagnostic gratuit pour *{company}* est toujours prêt 👇\n"
                    "2 minutes sur WhatsApp, et vous verrez ce que Naomy et Bob changeraient dans votre service."),
+    "SOFTWARE": ("{Hello}votre diagnostic gratuit pour *{company}* est toujours prêt 👇\n"
+                 "2 minutes sur WhatsApp, et vous verrez ce que Naomy et Bob changeraient pour vos démos et vos essais."),
 }
 PAST_RELATION = " Vous aviez échangé avec Naomy il y a quelques mois : elle a bien changé depuis."
 
@@ -571,8 +593,8 @@ async def today(db, now: datetime, daily_limit: int, restaurants_on: bool = True
                                                  aware(p.created_at) or now, p.import_rank or 0))
     blocked = await blocked_contacts(db)
     prospects = [p for p in prospects if not is_blocked(blocked, p.email, p.phone)]
-    if not restaurants_on:  # lot 130 : prospection des restaurants pas encore lancée
-        prospects = [p for p in prospects if p.sector != "RESTAURANT"]
+    if not restaurants_on:  # lots 130 / 137 : prospection par diagnostic pas encore lancée
+        prospects = [p for p in prospects if p.sector not in AUDIT_SECTORS]
     events = (await db.execute(select(ProspectEvent).where(ProspectEvent.kind == "CONTACT",
                                                            ProspectEvent.channel.in_(("WHATSAPP", "PHONE"))))).scalars().all()
     whatsapp, calls = {}, {}
@@ -634,7 +656,8 @@ SECTOR_WORDS = {"CAR_DEALERSHIP": ("auto", "concession", "vehicule", "voiture", 
                 "INSURANCE_BROKER": ("assur", "courtier", "courtage", "agent general", "agence generale"),
                 "REAL_ESTATE": ("immobili", "immo", "mandataire", "transaction", "gestion locative", "syndic"),
                 "RESTAURANT": ("restaura", "maquis", "grill", "traiteur", "fast food", "fastfood", "brasserie", "pizzeria",
-                               "snack", "cafeteria", "food")}
+                               "snack", "cafeteria", "food"),
+                "SOFTWARE": ("logiciel", "software", "saas", "editeur", "application", "startup", "progiciel")}  # lot 137
 
 
 def _plain(text) -> str:

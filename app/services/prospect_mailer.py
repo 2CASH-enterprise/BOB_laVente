@@ -55,6 +55,21 @@ DEFAULTS = {
          "{bonjour},\n\nSans réponse de votre part, je ne vous écrirai plus. Si un jour vous voulez ne plus perdre "
          "de commandes WhatsApp, votre diagnostic gratuit reste ouvert :\n{lien}\n\nBelle continuation,"),
     ],
+    "SOFTWARE": [  # lot 137 (brouillon à valider par Thérèse) : diagnostic gratuit chez Naomy, jamais de prix
+        ("{entreprise} : le prospect qui n'a jamais eu sa démo",
+         "{bonjour},\n\nUn prospect découvre votre logiciel et vous écrit sur WhatsApp un soir. Le temps de répondre, "
+         "il en essaie un autre.\n\n**Bob** lui répond tout de suite : il présente vos offres, comprend son besoin et "
+         "fixe la démo ou envoie votre essai gratuit. **Naomy** publie vos nouveautés pour faire venir ces prospects. "
+         "Et nous installons tout pour vous.\n\nVotre **diagnostic gratuit** prend 2 minutes, sur WhatsApp :\n{lien}"
+         "\n\nBonne journée,"),
+        ("Plus de démos pour {entreprise}",
+         "{bonjour},\n\nChaque message laissé sans réponse est une démo qui n'a pas lieu. **Bob** répond pour vous, "
+         "jour et nuit, et **Naomy** fait connaître vos offres sur Facebook et Instagram.\n\n"
+         "2 minutes pour voir ce que ça donnerait chez {entreprise} :\n{lien}\n\nBonne journée,"),
+        ("Je ferme votre dossier ?",
+         "{bonjour},\n\nSans réponse de votre part, je ne vous écrirai plus. Votre diagnostic gratuit reste ouvert :\n"
+         "{lien}\n\nBelle continuation,"),
+    ],
     "ONLINE_STORE": [
         ("{entreprise} : vos clients WhatsApp servis 24 h / 24",
          "{bonjour},\n\nVos clients vous écrivent sur WhatsApp le soir, le week-end, pendant que vous servez au comptoir… "
@@ -170,7 +185,8 @@ def steps_of(campaign) -> list[tuple[str, str]]:
 BOLD = re.compile(r"\*\*([^*\n]{1,80})\*\*")  # lot 122
 DEMO_BUTTON = "Voir la démo"  # lot 63 : bouton des emails, mention du message WhatsApp
 # Lot 130 — restaurants : le lien ouvre le diagnostic gratuit chez Naomy (bouton aux couleurs d'AgenC'AI).
-BUTTONS = {"RESTAURANT": ("Faire mon diagnostic gratuit", "#25D366", "#111F18")}
+BUTTONS = {"RESTAURANT": ("Faire mon diagnostic gratuit", "#25D366", "#111F18"),
+           "SOFTWARE": ("Faire mon diagnostic gratuit", "#25D366", "#111F18")}  # lot 137
 
 
 def _button_of(sector: str | None) -> tuple[str, str, str]:
@@ -346,7 +362,7 @@ async def next_candidate(db, now: datetime):
         campaign = running[p.campaign_id]
         if stopped(p) or not p.email or p.email_step >= len(steps_of(campaign)):
             continue
-        if p.sector == "RESTAURANT" and not restaurants_on:  # lot 130 : en attente du lancement, rien ne part
+        if p.sector in pros.AUDIT_SECTORS and not restaurants_on:  # lots 130 / 137 : en attente du lancement
             continue
         if p.email_step > 0 and (p.next_email_at is None or pros.aware(p.next_email_at) > now):
             continue

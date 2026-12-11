@@ -18,7 +18,12 @@ Type d'activité de la boutique (lot 24) : un seul Bob, un comportement par sect
   table) comme une boutique, ET réserve les tables (couverts par service) comme un secteur à rendez-vous. Jamais de
   négociation de prix ; allergènes et composition seulement tels que le restaurant les a renseignés.
 
-Concession, courtier et agence immobilière forment la famille des « secteurs à rendez-vous » (aucune commande,
+- SOFTWARE (lot 137) : éditeur de logiciels et d'applications. Bob présente les offres et les modules, qualifie le
+  besoin (activité, taille de l'équipe, outil actuel) et obtient une démonstration (visio ou appel) ou envoie le lien
+  d'essai, suivi (les clics comptent comme inscriptions à l'essai). Jamais de commande ni de remise ; un prix
+  seulement tel qu'il est écrit dans l'offre, sinon « sur devis ».
+
+Concession, courtier, agence immobilière et éditeur de logiciel forment la famille des « secteurs à rendez-vous » (aucune commande,
 rendez-vous, commerciaux) ; ce qui est propre aux véhicules reste réservé à la concession.
 
 Les outils de vente sont RETIRÉS à l'IA en mode concession (verrou dans le code, pas une
@@ -29,6 +34,7 @@ CAR_DEALERSHIP = "CAR_DEALERSHIP"
 INSURANCE_BROKER = "INSURANCE_BROKER"
 REAL_ESTATE = "REAL_ESTATE"
 RESTAURANT = "RESTAURANT"
+SOFTWARE = "SOFTWARE"  # lot 137
 
 BUSINESS_TYPES = {
     ONLINE_STORE: {
@@ -56,8 +62,13 @@ BUSINESS_TYPES = {
         "hint": "Commandes et réservations",
         "description": "Bob présente votre carte, prend les commandes (à emporter, en livraison, sur place) et réserve les tables.",
     },
+    SOFTWARE: {  # lot 137
+        "label": "Éditeur de logiciel",
+        "hint": "Logiciels et applis",
+        "description": "Bob présente vos offres, qualifie le besoin et obtient une démo ou une inscription à votre essai.",
+    },
 }
-APPOINTMENT_SECTORS = frozenset({CAR_DEALERSHIP, INSURANCE_BROKER, REAL_ESTATE})
+APPOINTMENT_SECTORS = frozenset({CAR_DEALERSHIP, INSURANCE_BROKER, REAL_ESTATE, SOFTWARE})  # lot 137 : logiciel
 
 # Lot 53 — types de rendez-vous proposés par Bob, par secteur.
 APPOINTMENT_KINDS_BY_SECTOR = {
@@ -65,6 +76,7 @@ APPOINTMENT_KINDS_BY_SECTOR = {
     INSURANCE_BROKER: ("CABINET", "APPEL"),
     REAL_ESTATE: ("VISITE", "ESTIMATION", "AGENCE", "APPEL"),  # lot 79
     RESTAURANT: ("TABLE",),  # lot 106
+    SOFTWARE: ("DEMO", "APPEL"),  # lot 137 : démonstration (visio) ou appel
 }
 
 # Outils de vente directe : jamais en concession.
@@ -86,6 +98,8 @@ VEHICLE_ONLY_TOOLS = frozenset({"update_prospect_profile"})
 INSURANCE_ONLY_TOOLS = frozenset({"update_insurance_request"})
 # Lot 79 — propre à l'agence immobilière : la fiche projet (achat, location, vente, gestion).
 REAL_ESTATE_ONLY_TOOLS = frozenset({"update_property_project"})
+# Lot 137 — propre à l'éditeur de logiciel : le lien d'essai suivi.
+SOFTWARE_ONLY_TOOLS = frozenset({"send_trial_link"})
 # Lot 53 — un courtier ne donne jamais de prix ni de stock : ces outils lui sont retirés.
 INSURANCE_FORBIDDEN_TOOLS = SALES_TOOLS | {"check_stock", "get_product_price", "check_order_status", "send_product_images"}
 
@@ -116,6 +130,11 @@ def is_restaurant(tenant) -> bool:
     return normalize(getattr(tenant, "business_type", None)) == RESTAURANT
 
 
+def is_software(tenant) -> bool:
+    """Lot 137 — éditeur de logiciel : démos et lien d'essai, jamais de commande."""
+    return normalize(getattr(tenant, "business_type", None)) == SOFTWARE
+
+
 def books_appointments(tenant) -> bool:
     """Secteurs où Bob réserve des rendez-vous ou des tables (concession, courtier, agence, restaurant)."""
     return is_appointment_sector(tenant) or is_restaurant(tenant)
@@ -136,6 +155,11 @@ def appointment_kinds(business_type: str | None) -> tuple[str, ...]:
 
 def tool_allowed(business_type: str | None, tool_name: str) -> bool:
     sector = normalize(business_type)
+    if sector == SOFTWARE:  # lot 137 : démos et lien d'essai ; ni vente, ni stock, ni fiche d'un autre secteur
+        return tool_name not in (SALES_TOOLS | {"check_stock", "check_order_status"} | VEHICLE_ONLY_TOOLS
+                                 | INSURANCE_ONLY_TOOLS | REAL_ESTATE_ONLY_TOOLS)
+    if tool_name in SOFTWARE_ONLY_TOOLS:
+        return False
     if sector == CAR_DEALERSHIP:
         return tool_name not in SALES_TOOLS | INSURANCE_ONLY_TOOLS | REAL_ESTATE_ONLY_TOOLS
     if sector == INSURANCE_BROKER:
@@ -170,6 +194,8 @@ def tools_for(business_type: str | None, tool_definitions: list[dict]) -> list[d
         return [_for_real_estate(t) for t in tools]
     if normalize(business_type) == RESTAURANT:
         return [_for_restaurant(t) for t in tools]
+    if normalize(business_type) == SOFTWARE:
+        return [_for_software(t) for t in tools]
     if normalize(business_type) != CAR_DEALERSHIP:
         return tools
     adapted = []
@@ -228,6 +254,46 @@ def _for_restaurant(tool: dict) -> dict:
             "Réserve une table. Avec un créneau proposé par get_available_slots (slot), la réservation est confirmée "
             "tout de suite et le client reçoit une confirmation ; sans créneau, la demande est transmise au restaurant, "
             "qui confirmera. Toujours avec le nombre de personnes."
+        )
+    return tool
+
+
+def _for_software(tool: dict) -> dict:
+    """Lot 137 — les offres et modules de l'éditeur, la démonstration (DEMO) ou l'appel (APPEL)."""
+    import copy
+
+    name = tool["name"]
+    if name not in ("search_products", "recommend_products", "request_appointment", "send_product_images"):
+        return tool
+    tool = copy.deepcopy(tool)
+    if name == "search_products":
+        tool["description"] = (
+            "Recherche les offres et les modules de l'éditeur (formules, options), par nom ou par mot-clé (ex. "
+            "« caisse », « gestion des stocks », « formule équipe »). Retourne leur fiche : fonctions, public visé, "
+            "prix tel qu'écrit par l'éditeur (0 = sur devis). N'invente jamais une fonction absente de la fiche."
+        )
+    elif name == "recommend_products":
+        tool["description"] = ("Propose les offres ou modules de l'éditeur qui correspondent au besoin exprimé "
+                               "(activité, taille de l'équipe, fonctions recherchées).")
+    elif name == "send_product_images":
+        tool["description"] = (
+            "Montre au client, sur WhatsApp, une à trois offres de l'éditeur en CARTES (visuel, nom, bouton « Ça "
+            "m'intéresse »). Les cartes partent juste après ta réponse : ta réponse est alors une courte phrase "
+            "d'introduction. Si une offre n'a pas de visuel, l'outil te le dit (cite-la alors simplement)."
+        )
+    else:
+        props = tool["input_schema"]["properties"]
+        props["kind"] = {"type": "string", "enum": list(APPOINTMENT_KINDS_BY_SECTOR[SOFTWARE]),
+                         "description": "DEMO = démonstration du logiciel (en visio) ; APPEL = un conseiller appelle le client"}
+        props["product_id"] = {"type": "string", "description": "UUID de l'offre ou du module concerné, s'il est connu"}
+        props["vehicle"] = {"type": "string", "description": "Offre ou besoin concerné, avec les mots du client"}
+        props["need"] = {"type": "string", "description": "Besoin du client (activité, taille de l'équipe, outil actuel), s'il l'a dit"}
+        for key in ("budget", "trade_in", "financing_interest"):
+            props.pop(key, None)
+        tool["description"] = (
+            "Enregistre une démonstration du logiciel (DEMO, en visio) ou un appel d'un conseiller (APPEL). Avec un "
+            "créneau proposé par get_available_slots (slot), il est confirmé tout de suite ; sans créneau, la demande "
+            "est transmise à l'éditeur qui confirmera."
         )
     return tool
 

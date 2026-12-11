@@ -140,6 +140,7 @@ class Tenant(Base):
     # financière, activités (vente, location, gestion), secteur couvert, lien vers le barème d'honoraires, médiateur.
     # Clés et valeurs vérifiées par app/services/real_estate.py ; Bob les donne, ne les invente jamais.
     real_estate_profile: Mapped[dict | None] = mapped_column(JSON)
+    software_profile: Mapped[dict | None] = mapped_column(JSON)  # lot 137 : lien d'essai, tarifs, publics, démo
     # Lot 80 — alertes « nouveau bien » (plan Pro) : envoi automatique, et modèles WhatsApp payants hors 20 h.
     property_alerts_auto: Mapped[bool] = mapped_column(default=False, server_default=sa_false(), nullable=False)
     property_alert_templates: Mapped[bool] = mapped_column(default=False, server_default=sa_false(), nullable=False)

@@ -92,7 +92,7 @@ def _product(tenant, sku="R1", name="Robe wax Awa", price=15000, stock=4, image=
 
 def _contract():
     yaml = pytest.importorskip("yaml")
-    return yaml.safe_load((ROOT / "docs" / "naomy" / "bob-naomy-openapi-v1.8.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((ROOT / "docs" / "naomy" / "bob-naomy-openapi-v1.9.yaml").read_text(encoding="utf-8"))
 
 
 def conforms(instance, schema_name: str):
@@ -108,7 +108,7 @@ def conforms(instance, schema_name: str):
 
 def test_contract_file_is_valid_openapi_and_lists_every_route():
     doc = _contract()
-    assert doc["openapi"] == "3.1.0" and doc["info"]["version"] == "1.8"
+    assert doc["openapi"] == "3.1.0" and doc["info"]["version"] == "1.9"
     assert set(doc["paths"]) == {"/appairage", "/connexion", "/boutique", "/produits", "/produits/{produit_id}", "/stock",
                                  "/liens", "/liens/{code}", "/resultats", "/ventes", "/rappels",
                                  "/appairage/demande", "/assistant/messages",  # lot 92
@@ -356,10 +356,11 @@ async def test_results_and_sales_are_aggregated(client, db_session, naomy_env):
     period = {"du": (today - timedelta(days=7)).isoformat(), "au": (today + timedelta(days=1)).isoformat()}
     res = (await client.get("/api/v1/naomy/resultats", params=period, headers=headers)).json()
     assert res["liens"] == [{"code": link["code"], "reference_naomy": "post_1", "clics": 54, "conversations": 2,
-                             "nouveaux_clients": 2, "commandes": 2, "commandes_payees": 1,
+                             "nouveaux_clients": 2, "commandes": 2, "commandes_payees": 1, "demos": 0, "inscriptions_essai": 0,
                              "ventes_payees": {"montant": "30000", "devise": "XOF"}}]
     assert res["publicites"] == [{"id_publicite_meta": "1202", "conversations": 1, "nouveaux_clients": 1, "commandes": 1,
-                                  "commandes_payees": 1, "ventes_payees": {"montant": "15000", "devise": "XOF"}}]
+                                  "commandes_payees": 1, "demos": 0, "inscriptions_essai": 0,
+                                  "ventes_payees": {"montant": "15000", "devise": "XOF"}}]
     for item in res["liens"]:
         conforms(item, "ResultatLien")
     for item in res["publicites"]:

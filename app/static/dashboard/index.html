@@ -604,6 +604,7 @@
   body.insurance .no-insurance { display: none !important; }
   /* Lot 79 : agence immobilière (fiche du bien, profil de l'agence) */
   body:not(.real-estate) .estate-only { display: none !important; }
+  body:not(.software) .software-only { display: none !important; }  /* lot 137 : éditeur de logiciel */
   body:not(.restaurant) .restaurant-only { display: none !important; }
   body.restaurant .no-restaurant { display: none !important; }
   body.real-estate .no-estate { display: none !important; }
@@ -1710,6 +1711,44 @@
           <div id="estate-profile-msg" style="margin-top: 8px; font-size: 13px;"></div>
         </div>
 
+        <div class="card software-only" style="max-width: 480px; flex: 1; min-width: 300px;" id="software-profile-card">
+          <div class="label" style="margin-bottom: 4px; font-weight: 600;">Votre logiciel<button class="tip"></button><span class="tip-bubble" hidden>Bob donne ces informations quand un prospect les demande ; il n'invente jamais ce que vous n'avez pas indiqué. Le lien d'essai n'est jamais envoyé tel quel : chaque prospect reçoit son lien personnel, et Bob compte ceux qui l'ouvrent.</span></div>
+          <div style="margin-bottom: 8px;">
+            <label for="software-trial-url" style="font-size: 12px; color: var(--muted);">Lien d'inscription à votre essai gratuit (facultatif)</label>
+            <input id="software-trial-url" class="input" type="url" maxlength="300" placeholder="https://…">
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label for="software-trial-days" style="font-size: 12px; color: var(--muted);">Durée de l'essai, en jours (facultatif)</label>
+            <input id="software-trial-days" class="input" type="number" min="1" max="90" placeholder="Ex. 14">
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label for="software-demo-mode" style="font-size: 12px; color: var(--muted);">Démonstration proposée par Bob</label>
+            <select id="software-demo-mode" class="input"></select>
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label for="software-audience" style="font-size: 12px; color: var(--muted);">Publics visés (ex. boutiques, cliniques, écoles)</label>
+            <input id="software-audience" class="input" maxlength="400">
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label for="software-platforms" style="font-size: 12px; color: var(--muted);">Plateformes (ex. web, Android, iPhone, Windows)</label>
+            <input id="software-platforms" class="input" maxlength="200">
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label for="software-support" style="font-size: 12px; color: var(--muted);">Assistance (ex. formation incluse, support par WhatsApp)</label>
+            <input id="software-support" class="input" maxlength="300">
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label for="software-pricing-url" style="font-size: 12px; color: var(--muted);">Lien vers vos tarifs (facultatif)</label>
+            <input id="software-pricing-url" class="input" type="url" maxlength="300" placeholder="https://…">
+          </div>
+          <div style="margin-bottom: 10px;">
+            <label for="software-privacy-url" style="font-size: 12px; color: var(--muted);">Lien vers votre politique de confidentialité (facultatif)</label>
+            <input id="software-privacy-url" class="input" type="url" maxlength="300" placeholder="https://…">
+          </div>
+          <button class="action" onclick="saveSoftwareProfile()">Enregistrer</button>
+          <div id="software-profile-msg" style="margin-top: 8px; font-size: 13px;"></div>
+        </div>
+
         <div class="card store-only no-restaurant" style="max-width: 480px; flex: 1; min-width: 300px;" id="address-form-card">
           <div class="label" style="margin-bottom: 4px; font-weight: 600;">Comment Bob s'adresse à vos clients<button class="tip"></button><span class="tip-bubble" hidden>S'applique aux réponses de Bob et à tous ses messages automatiques sur WhatsApp (récapitulatif de commande, transmission à un conseiller…).</span></div>
           <div style="display: flex; gap: 16px; margin-bottom: 10px; font-size: 13px;">
@@ -2315,7 +2354,8 @@ function signupGo(step) {
 function chooseSignupActivity(code) {
   signupState.businessType = code;
   document.getElementById("signup-company").placeholder = code === "CAR_DEALERSHIP" ? "Ex. Auto Plus Dakar"
-    : code === "INSURANCE_BROKER" ? "Ex. Cabinet Kouassi Assurances" : code === "REAL_ESTATE" ? "Ex. Agence du Parc" : "Ex. Boutique Awa";
+    : code === "INSURANCE_BROKER" ? "Ex. Cabinet Kouassi Assurances" : code === "REAL_ESTATE" ? "Ex. Agence du Parc"
+    : code === "SOFTWARE" ? "Ex. Kalo Gestion" : "Ex. Boutique Awa";
   signupGo(2);
 }
 
@@ -2654,7 +2694,7 @@ function sectorTitle(option) {
 }
 
 function isRdvSector() {
-  return ["CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE"].includes(currentBusinessType);  // lot 79 : agence immobilière
+  return ["CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE", "SOFTWARE"].includes(currentBusinessType);  // lots 79 / 137
 }
 
 // Lot 53 — issues d'un rendez-vous, dans les mots du secteur.
@@ -2673,30 +2713,32 @@ function applyBusinessType(code, label) {
   const insurance = code === "INSURANCE_BROKER";
   const estate = code === "REAL_ESTATE";  // lot 79
   const restaurant = code === "RESTAURANT";  // lot 106 : commandes + réservations de table
+  const software = code === "SOFTWARE";  // lot 137 : démos et essai
   document.body.classList.toggle("restaurant", restaurant);
+  document.body.classList.toggle("software", software);
   document.body.classList.toggle("dealership", dealership);
   document.body.classList.toggle("insurance", insurance);
   document.body.classList.toggle("real-estate", estate);
-  document.body.classList.toggle("rdv-sector", dealership || insurance || estate);
+  document.body.classList.toggle("rdv-sector", dealership || insurance || estate || software);
   document.body.classList.toggle("has-sheets", code === "ONLINE_STORE" || estate || restaurant);
   const labelEl = document.getElementById("business-type-label");
   if (labelEl && label) labelEl.textContent = label;
   // Lot 25 / 53 / 79 : la page Rendez-vous existe pour la concession, le courtier et l'agence immobilière.
-  document.getElementById("nav-appointments").classList.toggle("hidden", !(dealership || insurance || estate || restaurant));
+  document.getElementById("nav-appointments").classList.toggle("hidden", !(dealership || insurance || estate || restaurant || software));
   const apptNav = document.getElementById("nav-appointments");  // lot 106 : « Réservations » pour un restaurant
-  apptNav.dataset.label = restaurant ? "Réservations" : "Rendez-vous";
+  apptNav.dataset.label = restaurant ? "Réservations" : software ? "Démos" : "Rendez-vous";
   apptNav.lastChild.textContent = apptNav.dataset.label;
   document.getElementById("booking-slot-label").firstChild.textContent = restaurant ? "Une heure d'arrivée toutes les " : "Durée d'un rendez-vous ";
   document.getElementById("booking-capacity-label").firstChild.textContent = restaurant ? "Couverts par service " : "Clients reçus en même temps ";
   document.getElementById("booking-capacity").max = restaurant ? "500" : "20";
   document.getElementById("booking-summary-title").textContent = restaurant ? "Tables proposées par Bob" : "Créneaux proposés par Bob";
   const productsNav = document.getElementById("nav-products");
-  const productsLabel = insurance ? "Produits d'assurance" : estate ? "Biens" : restaurant ? "Ma carte" : "Produits";
+  const productsLabel = insurance ? "Produits d'assurance" : estate ? "Biens" : restaurant ? "Ma carte" : software ? "Offres et modules" : "Produits";
   productsNav.dataset.label = productsLabel;
   productsNav.lastChild.textContent = productsLabel;
-  document.getElementById("new-product-title").textContent = estate ? "Ajouter un bien" : restaurant ? "Ajouter un plat ou une boisson" : "Ajouter un produit";
-  document.getElementById("new-product-name").placeholder = estate ? "Titre (ex. T3 Lyon 3e)" : restaurant ? "Nom (ex. Poulet braisé, attiéké)" : "Nom";
-  document.getElementById("new-product-price").placeholder = estate ? "Prix HAI ou loyer CC" : "Prix";
+  document.getElementById("new-product-title").textContent = estate ? "Ajouter un bien" : restaurant ? "Ajouter un plat ou une boisson" : software ? "Ajouter une offre ou un module" : "Ajouter un produit";
+  document.getElementById("new-product-name").placeholder = estate ? "Titre (ex. T3 Lyon 3e)" : restaurant ? "Nom (ex. Poulet braisé, attiéké)" : software ? "Nom (ex. Formule équipe, module stocks)" : "Nom";
+  document.getElementById("new-product-price").placeholder = estate ? "Prix HAI ou loyer CC" : software ? "Prix par mois (0 = sur devis)" : "Prix";
   document.getElementById("new-product-price").title = estate ? "Vente : prix honoraires inclus. Location : loyer mensuel charges comprises." : "";
   document.getElementById("products-stock-head").textContent = estate ? "Statut" : restaurant ? "Aujourd'hui" : "Stock";
   document.getElementById("new-product-stock").placeholder = estate ? "Disponible : 1 (0 = vendu ou loué)" : "Stock";
@@ -3239,7 +3281,7 @@ function showTab(name) {
   if (name === "appointments") { loadAppointments(currentAppointmentView); loadBookingSettings(); }
   if (name === "pige") loadPige();  // lot 81
   if (name === "leads") loadLeads();  // lot 83
-  if (name === "bob") { if (currentBusinessType === "RESTAURANT") { loadFulfillment(); loadGuidedFlow(); } /* lot 106 : ni négociation, ni tutoiement ; lot 107 : boutons */ else if (!isRdvSector()) { loadNegotiationSettings(); loadAddressForm(); loadGuidedFlow(); loadFulfillment(); } if (isRdvSector()) loadGuidedFlow();  /* lots 96 à 98 : concession, agence, courtier */ if (currentBusinessType === "INSURANCE_BROKER") loadInsuranceProfile(); if (currentBusinessType === "REAL_ESTATE") loadRealEstateProfile(); loadHandoffSettings(); loadStrategySettings(); loadFollowupSettings(); }
+  if (name === "bob") { if (currentBusinessType === "RESTAURANT") { loadFulfillment(); loadGuidedFlow(); } /* lot 106 : ni négociation, ni tutoiement ; lot 107 : boutons */ else if (!isRdvSector()) { loadNegotiationSettings(); loadAddressForm(); loadGuidedFlow(); loadFulfillment(); } if (isRdvSector()) loadGuidedFlow();  /* lots 96 à 98 : concession, agence, courtier */ if (currentBusinessType === "INSURANCE_BROKER") loadInsuranceProfile(); if (currentBusinessType === "REAL_ESTATE") loadRealEstateProfile(); if (currentBusinessType === "SOFTWARE") loadSoftwareProfile(); loadHandoffSettings(); loadStrategySettings(); loadFollowupSettings(); }
   if (name === "quotes") loadQuotes(currentQuoteView);  // lot 53
   if (name === "contracts") loadContracts(currentContractView);  // lot 55
   if (name === "complaints") loadComplaints(currentComplaintView);  // lot 57
@@ -3354,7 +3396,7 @@ function renderHome(h) {
     </div>`;
   // Lots 47 / 53 / 79 : rendez-vous, pas de paiement. Lot 78 C : la forme vient des chiffres reçus (jamais d'erreur
   // si la page et le serveur ne sont pas de la même version, par exemple juste après une mise à jour).
-  const dealer = !!k.appointments || (!k.paid && ["CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE"].includes(h.business_type));
+  const dealer = !!k.appointments || (!k.paid && ["CAR_DEALERSHIP", "INSURANCE_BROKER", "REAL_ESTATE", "SOFTWARE"].includes(h.business_type));
   const insurer = h.business_type === "INSURANCE_BROKER" && !!k.quotes;
   const conv = k.conversion;
   const kpis = insurer ? [  // lot 54 : la demande de cotation est l'étape clé du courtier
@@ -6999,6 +7041,40 @@ async function saveRealEstateProfile() {
     msg.style.color = "var(--success)";
     msg.textContent = "Enregistré.";
     estateStatusChanged();
+  } catch (e) {
+    msg.style.color = "var(--danger)";
+    msg.textContent = e.message;
+  }
+}
+
+// ---- Lot 137 : éditeur de logiciel — lien d'essai, démo, publics, tarifs ----
+const SOFTWARE_TEXT_FIELDS = { trial_url: "software-trial-url", audience: "software-audience", platforms: "software-platforms",
+  support: "software-support", pricing_url: "software-pricing-url" };
+
+async function loadSoftwareProfile() {
+  let p;
+  try { p = await api("/api/v1/tenants/me/software-profile"); } catch (e) {
+    document.getElementById("software-profile-msg").textContent = e.message;
+    return;
+  }
+  Object.entries(SOFTWARE_TEXT_FIELDS).forEach(([key, id]) => { document.getElementById(id).value = p[key] || ""; });
+  document.getElementById("software-trial-days").value = p.trial_days || "";
+  document.getElementById("software-demo-mode").innerHTML = p.demo_mode_options
+    .map((o) => `<option value="${esc(o.code)}" ${o.code === (p.demo_mode || "LES_DEUX") ? "selected" : ""}>${esc(o.label)}</option>`).join("");
+  document.getElementById("software-privacy-url").value = p.privacy_policy_url || "";
+  document.getElementById("software-profile-msg").textContent = "";
+}
+
+async function saveSoftwareProfile() {
+  const msg = document.getElementById("software-profile-msg");
+  const days = document.getElementById("software-trial-days").value.trim();
+  const body = { demo_mode: document.getElementById("software-demo-mode").value || null, trial_days: days ? Number(days) : null,
+    privacy_policy_url: document.getElementById("software-privacy-url").value.trim() || null };
+  Object.entries(SOFTWARE_TEXT_FIELDS).forEach(([key, id]) => { body[key] = document.getElementById(id).value.trim() || null; });
+  try {
+    await api("/api/v1/tenants/me/software-profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    msg.style.color = "var(--success)";
+    msg.textContent = "Enregistré.";
   } catch (e) {
     msg.style.color = "var(--danger)";
     msg.textContent = e.message;

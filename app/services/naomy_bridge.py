@@ -536,7 +536,7 @@ async def _counters(db, tenant, key, since, until, extra=None) -> dict:
 
     def slot(k):
         return out.setdefault(k, {"conversations": 0, "nouveaux_clients": 0, "commandes": 0, "commandes_payees": 0,
-                                  "ventes_payees": Decimal(0)})
+                                  "ventes_payees": Decimal(0), "demos": 0, "inscriptions_essai": 0})
 
     for k, n in (await db.execute(select(key, func.count(Customer.id)).where(
             *base, Customer.created_at >= since, Customer.created_at < until).group_by(key))).all():
@@ -553,12 +553,29 @@ async def _counters(db, tenant, key, since, until, extra=None) -> dict:
     for k, n, n_paid, total in rows:
         entry = slot(k)
         entry.update(commandes=int(n), commandes_payees=int(n_paid or 0), ventes_payees=Decimal(str(total or 0)))
+    from app.services.business_type import is_software
+
+    if is_software(tenant):  # lot 137 (contrat 1.9) : démos demandées et clics sur le lien d'essai personnel
+        from app.models.appointment_request import AppointmentRequest
+        from app.models.software_trial import SoftwareTrialLink
+
+        for k, n in (await db.execute(select(key, func.count(AppointmentRequest.id))
+                                      .join(Customer, Customer.id == AppointmentRequest.customer_id)
+                                      .where(*base, AppointmentRequest.kind.in_(("DEMO", "APPEL")),
+                                             AppointmentRequest.created_at >= since, AppointmentRequest.created_at < until)
+                                      .group_by(key))).all():
+            slot(k)["demos"] = int(n)
+        for k, n in (await db.execute(select(key, func.count(SoftwareTrialLink.id))
+                                      .join(Customer, Customer.id == SoftwareTrialLink.customer_id)
+                                      .where(*base, SoftwareTrialLink.clicked_at >= since, SoftwareTrialLink.clicked_at < until)
+                                      .group_by(key))).all():
+            slot(k)["inscriptions_essai"] = int(n)
     return out
 
 
 def _counter_view(entry: dict | None, currency: str) -> dict:
     entry = entry or {"conversations": 0, "nouveaux_clients": 0, "commandes": 0, "commandes_payees": 0,
-                      "ventes_payees": Decimal(0)}
+                      "ventes_payees": Decimal(0), "demos": 0, "inscriptions_essai": 0}
     return {**{k: v for k, v in entry.items() if k != "ventes_payees"}, "ventes_payees": money(entry["ventes_payees"], currency)}
 
 
