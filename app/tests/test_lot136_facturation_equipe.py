@@ -398,3 +398,15 @@ def test_privacy_lists_subscription_and_payments():
     assert "<strong>Subscription and payments</strong>" in page and "receipts: 10 years" in page
     assert "état de l'abonnement partagé avec Bob (payeur, date payée, paiements de la formule Équipe)" in page
     assert "subscription status shared with Bob (payer, paid date, payments for the Team plan)" in page
+
+
+def test_privacy_lists_google_drive_and_scheduled_posts():
+    """Lot 136 c — textes de Naomy du 11/12 (dossier Google Drive en lecture seule, posts programmés)."""
+    page = Path("app/static/legal/privacy.html").read_text(encoding="utf-8")
+    assert "Dernière mise à jour : 11 décembre 2026 (2e mise à jour)" in page
+    assert "Last updated: December 11, 2026 (2nd update)" in page
+    assert "<tr><td>Google (Google Drive)</td><td>Lecture seule des images et vidéos" in page
+    assert "Naomy n'écrit rien dans le Drive et ne voit aucun autre fichier" in page
+    assert "<tr><td>Google (Google Drive)</td><td>Read-only access" in page
+    assert "Post programmé jamais publié : effacé 30 jours après la date prévue." in page
+    assert "Scheduled post never published: erased 30 days after the planned date." in page
