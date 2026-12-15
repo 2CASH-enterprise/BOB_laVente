@@ -251,8 +251,8 @@ async def test_editors_wait_for_the_launch_switch(db_session):
     db_session.add_all([_editor_prospect("w1"), Prospect(company="Boutique", sector="ONLINE_STORE", code="w2",
                                                          country="CI", phone="2250701000002", status="ACTIVE")])
     await db_session.commit()
-    off = await pros.today(db_session, datetime.now(timezone.utc), 30, restaurants_on=False)
-    on = await pros.today(db_session, datetime.now(timezone.utc), 30, restaurants_on=True)
+    off = await pros.today(db_session, datetime.now(timezone.utc), 30, open_sectors={"ONLINE_STORE"})  # lot 138
+    on = await pros.today(db_session, datetime.now(timezone.utc), 30, open_sectors={"ONLINE_STORE", "SOFTWARE"})
     assert "Kalo Gestion" not in [p.company for p in off["to_send"]]
     assert "Kalo Gestion" in [p.company for p in on["to_send"]]
 

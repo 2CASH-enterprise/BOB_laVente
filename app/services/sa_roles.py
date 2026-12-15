@@ -43,6 +43,7 @@ PERMS = {
     "plans.view": frozenset({OWNER, BILLING, READONLY}),
     "plans.edit": frozenset({OWNER, BILLING}),
     "team.manage": frozenset({OWNER}),
+    "sectors.manage": frozenset({OWNER}),  # lot 138 : ouvrir / fermer un secteur, inviter malgré un secteur fermé
 }
 
 

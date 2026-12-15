@@ -87,4 +87,5 @@ from app.models.console import ConsoleEvent, ConsoleJump  # noqa: F401 — lot 1
 from app.models.sms_message import SmsMessage  # noqa: F401 — lot 135
 from app.models.billing_payment import BillingPayment  # noqa: F401 — lot 136
 from app.models.software_trial import SoftwareTrialLink  # noqa: F401 — lot 137
+from app.models.sector_invitation import SectorInvitation  # noqa: F401 — lot 138
 from app.services import naomy_bridge as _naomy_bridge  # noqa: F401,E402 — lot 89 : événements Naomy détectés à chaque enregistrement

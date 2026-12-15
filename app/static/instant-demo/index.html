@@ -127,27 +127,34 @@
     <div id="sector-step">
       <div class="field"><label>Votre secteur d'activité</label></div>
       <div class="sector-options">
-        <button type="button" class="sector-option" onclick="chooseSector('ONLINE_STORE')">
+        <button type="button" class="sector-option" data-sector="ONLINE_STORE" onclick="chooseSector('ONLINE_STORE')">
           <span class="t">🛍️ Commerce <span style="font-weight: 400; color: #8a8f98; font-size: 0.9em;">(en ligne et physique)</span></span>
           <span class="d">Bob répond, conseille et prend les commandes sur WhatsApp.</span>
         </button>
-        <button type="button" class="sector-option" onclick="chooseSector('CAR_DEALERSHIP')">
+        <button type="button" class="sector-option" data-sector="CAR_DEALERSHIP" onclick="chooseSector('CAR_DEALERSHIP')">
           <span class="t">🚗 Concession auto / moto</span>
           <span class="d">Bob renseigne sur vos véhicules, qualifie le client et fixe un rendez-vous d'essai.</span>
         </button>
-        <button type="button" class="sector-option" onclick="chooseSector('REAL_ESTATE')">
+        <button type="button" class="sector-option" data-sector="REAL_ESTATE" onclick="chooseSector('REAL_ESTATE')">
           <span class="t">🏠 Agence immobilière <span style="font-weight: 400; color: #8a8f98; font-size: 0.9em;">(vente, location, gestion)</span></span>
           <span class="d">Bob présente vos biens, qualifie acheteurs, locataires et propriétaires, et fixe visites et estimations.</span>
         </button>
-        <button type="button" class="sector-option" onclick="chooseSector('RESTAURANT')">
+        <button type="button" class="sector-option" data-sector="RESTAURANT" onclick="chooseSector('RESTAURANT')">
           <span class="t">🍽️ Restaurant <span style="font-weight: 400; color: #8a8f98; font-size: 0.9em;">(maquis, fast-food, traiteur)</span></span>
           <span class="d">Bob présente votre carte, prend les commandes (à emporter, en livraison, sur place) et réserve les tables.</span>
         </button>
-        <button type="button" class="sector-option" onclick="chooseSector('INSURANCE_BROKER')">
+        <button type="button" class="sector-option" data-sector="INSURANCE_BROKER" onclick="chooseSector('INSURANCE_BROKER')">
           <span class="t">🛡️ Courtier / agent d'assurance</span>
           <span class="d">Bob qualifie le besoin, prépare la demande de cotation et propose un appel ou un rendez-vous. Jamais de prix.</span>
         </button>
       </div>
+    </div>
+
+    <!-- Lot 138 — secteur fermé à l'inscription (sauf invitation) -->
+    <div id="sector-closed" class="hidden" style="text-align: center; padding: 24px 8px;">
+      <p style="font-weight: 700; font-size: 17px; margin: 0 0 8px;">Votre secteur ouvre très prochainement</p>
+      <p id="sector-closed-text" class="subtitle" style="margin: 0 0 18px;"></p>
+      <a id="sector-closed-contact" class="hidden" href="#" target="_blank" rel="noopener" style="display: inline-block; background: #25D366; color: #111F18; font-weight: 800; padding: 12px 24px; border-radius: 999px; text-decoration: none;">Écrire à AgenC'AI</a>
     </div>
 
     <div id="company-step" class="hidden">
@@ -405,6 +412,23 @@ fetch(API_BASE + "/api/v1/preregistration/public").then((r) => r.ok ? r.json() :
   document.getElementById("promote-create-btn").textContent = "Me pré-inscrire";
 }).catch(() => {});
 
+// Lot 138 — seuls les secteurs ouverts (ou celui d'une invitation) sont proposés ; sinon le message du secteur fermé.
+var allowedSectors = null;
+function showSectorClosed() {
+  document.getElementById("sector-step").classList.add("hidden");
+  document.getElementById("company-step").classList.add("hidden");
+  document.getElementById("sector-closed").classList.remove("hidden");
+}
+const sectorsReady = fetch(API_BASE + "/api/v1/demo/sectors").then((r) => r.ok ? r.json() : null).then((d) => {
+  if (!d) return;
+  allowedSectors = d.sectors;
+  document.querySelectorAll(".sector-option[data-sector]").forEach((b) => b.classList.toggle("hidden", !d.sectors.includes(b.dataset.sector)));
+  document.getElementById("sector-closed-text").textContent = d.closed_message;
+  const contact = document.getElementById("sector-closed-contact");
+  if (d.contact_url) { contact.href = d.contact_url; contact.classList.remove("hidden"); }
+  if (!document.querySelectorAll(".sector-option[data-sector]:not(.hidden)").length) showSectorClosed();
+}).catch(() => {});
+
 // Lot 63 — lien personnel d'un prospect (…/demo/?secteur=concession&p=CODE) : la démo s'ouvre sur son secteur.
 (function presetSector() {
   try {
@@ -412,7 +436,11 @@ fetch(API_BASE + "/api/v1/preregistration/public").then((r) => r.ok ? r.json() :
       restaurant: "RESTAURANT" };
     const value = new URLSearchParams(window.location.search).get("secteur") || "";
     const code = SLUGS[value.toLowerCase()] || value;
-    if (code && SECTORS[code]) chooseSector(code);
+    if (!code || !SECTORS[code]) return;
+    sectorsReady.then(() => {
+      if (allowedSectors && !allowedSectors.includes(code)) showSectorClosed();  // lot 138 : secteur fermé
+      else chooseSector(code);
+    });
   } catch (e) { /* adresse illisible : choix du secteur à l'écran */ }
 })();
 

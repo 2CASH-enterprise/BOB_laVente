@@ -45,6 +45,7 @@ from app.api.monitoring.routes import public_router as monitoring_public_router,
 from app.api.superadmin.wa_templates import router as superadmin_wa_templates_router  # lot 68
 from app.api.superadmin.wa_flows import router as superadmin_wa_flows_router  # lot 114
 from app.api.superadmin.team import router as superadmin_team_router  # lot 119
+from app.api.superadmin.sectors import router as superadmin_sectors_router  # lot 138
 from app.api.superadmin.console import router as superadmin_console_router  # lot 120
 from app.api.calls import router as calls_router  # lot 116
 from app.api.pay.routes import router as pay_router  # lot 68
@@ -131,6 +132,7 @@ app.include_router(prereg_public_router)
 app.include_router(prereg_router)
 app.include_router(prereg_admin_router)
 app.include_router(superadmin_overview_router)
+app.include_router(superadmin_sectors_router)  # lot 138
 app.include_router(monitoring_public_router)
 app.include_router(monitoring_router)
 app.include_router(superadmin_wa_templates_router)

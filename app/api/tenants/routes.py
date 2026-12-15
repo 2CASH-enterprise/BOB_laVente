@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -121,31 +121,38 @@ class BusinessTypeUpdate(BaseModel):
     business_type: str
 
 
-def _business_type_response(tenant: Tenant) -> BusinessTypeResponse:
+def _business_type_response(tenant: Tenant, allowed: set[str] | None = None) -> BusinessTypeResponse:
     from app.services.business_type import BUSINESS_TYPES, normalize
 
+    current = normalize(tenant.business_type)
     return BusinessTypeResponse(
-        business_type=normalize(tenant.business_type),
+        business_type=current,
         chosen=tenant.business_type_chosen_at is not None,
-        options=[BusinessTypeOption(code=code, **info) for code, info in BUSINESS_TYPES.items()],
+        # Lot 138 : seulement les secteurs ouverts (ou invités), et toujours celui de la boutique.
+        options=[BusinessTypeOption(code=code, **info) for code, info in BUSINESS_TYPES.items()
+                 if allowed is None or code in allowed or code == current],
     )
 
 
 @router.get("/me/business-type", response_model=BusinessTypeResponse)
 async def get_business_type(
+    request: Request,
     current_user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> BusinessTypeResponse:
     """Lot 24 — type d'activité de la boutique, et s'il a déjà été choisi (écran d'après inscription)."""
+    from app.services import sector_access
+
     tenant = await db.get(Tenant, current_user.tenant_id)
     if tenant is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Compte introuvable")
-    return _business_type_response(tenant)
+    return _business_type_response(tenant, await sector_access.allowed_sectors(db, request))
 
 
 @router.put("/me/business-type", response_model=BusinessTypeResponse, dependencies=[Depends(require_role("ADMIN"))])
 async def update_business_type(
     payload: BusinessTypeUpdate,
+    request: Request,
     current_user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> BusinessTypeResponse:
@@ -166,6 +173,10 @@ async def update_business_type(
             status_code=status.HTTP_409_CONFLICT,
             detail="Le type d'activité a déjà été choisi. Pour le changer, contactez le support Bob.",
         )
+    if payload.business_type != tenant.business_type:  # lot 138 : pas vers un secteur fermé (sauf invitation)
+        from app.services import sector_access
+
+        await sector_access.check(db, request, payload.business_type)
     previous = tenant.business_type
     tenant.business_type = payload.business_type
     tenant.business_type_chosen_at = datetime.now(timezone.utc)

@@ -17,6 +17,7 @@ from app.models.whatsapp_account import WhatsAppAccount
 from app.services import prospect_mailer as mailer
 from app.services import prospection as pros
 from app.tests.test_lot119_roles_super_admin import _h, _member
+from app.tests.test_lot138_secteurs_ouverts import _open
 
 API = "/api/v1/superadmin/prospects"
 CSV_HEAD = "Entreprise;Contact;Téléphone;Email;Ville;Pays;Secteur;Source;Groupe;Relation passée\n"
@@ -96,9 +97,11 @@ async def test_import_with_group_and_past_relation(client, db_session):
     db_session.add(Prospect(company="Ancien prospect", phone="2250701000099", sector="ONLINE_STORE", code="old122",
                             country="CI", status="ACTIVE", created_at=datetime(2026, 1, 1, tzinfo=timezone.utc)))
     await db_session.commit()
+    await _open(db_session, "ONLINE_STORE")  # lot 138 : secteur Restaurant pas encore ouvert
     paused = (await client.get(f"{API}/today", headers=headers)).json()  # lot 130 : restaurants pas encore lancés
     assert [r["company"] for r in paused["to_send"]] == ["Ancien prospect"] and paused["restaurants"]["enabled"] is False
-    today = (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=headers)).json()
+    owner = _h(await _member(db_session, "OWNER", name="Thérèse"))  # lot 138 : la Propriétaire ouvre un secteur
+    today = (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=owner)).json()
     assert [r["company"] for r in today["to_send"]] == ["Maquis Un", "Maquis Un bis", "Grill Douala", "Maquis Trois", "Ancien prospect"]
     assert "*Naomy*" in today["to_send"][0]["message"] and "elle a bien changé" in today["to_send"][0]["message"]
     assert "elle a bien changé" not in today["to_send"][1]["message"]
@@ -131,7 +134,8 @@ async def test_opposed_and_client_contacts_are_never_imported_nor_listed(client,
     # Un prospect déjà présent devenu client, ou opposé, sort aussi de la liste du jour.
     db_session.add(Prospect(company="Devenu client", phone="2250701000012", sector="RESTAURANT", code="cli122", country="CI", status="ACTIVE"))
     await db_session.commit()
-    today = (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=headers)).json()  # lot 130
+    owner = _h(await _member(db_session, "OWNER", name="Thérèse"))  # lot 138 : la Propriétaire ouvre un secteur
+    today = (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=owner)).json()  # lot 130
     assert [r["company"] for r in today["to_send"]] == ["Nouveau"]
 
 

@@ -28,6 +28,11 @@ class PlatformSettings(Base):
     # WARN = Bob continue et on prévient (par défaut) ; PAUSE = Bob en pause jusqu'au mois suivant.
     plan_quotas: Mapped[dict | None] = mapped_column(JSON)
     quota_mode: Mapped[str] = mapped_column(String(8), nullable=False, default="WARN", server_default="WARN")
+    # Lot 138 — secteurs ouverts à l'inscription ET à la prospection (codes de business_type) ; les autres sont
+    # fermés, sauf invitation. Changés par la Propriétaire seulement.
+    open_sectors: Mapped[list | None] = mapped_column(JSON)
+    sectors_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sectors_changed_by: Mapped[str | None] = mapped_column(String(120))
 
 
 class PreregistrationFile(Base):

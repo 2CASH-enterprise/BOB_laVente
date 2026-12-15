@@ -46,6 +46,17 @@ DEMO_LIMIT_REPLY = ("Tu as atteint la limite de {n} messages de cette démo. Pou
 DEMO_OPENING_HOURS = {str(day): [["09:00", "12:00"], ["14:00", "18:00"]] for day in range(6)}
 
 
+@router.get("/sectors")
+async def demo_sectors(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 138 — secteurs proposés par la démo pour cette visite : ouverts, ou celui d'une invitation reconnue."""
+    from app.api.prospects.routes import contact_url
+    from app.services import sector_access
+
+    allowed = await sector_access.allowed_sectors(db, request)
+    return {"sectors": [s for s in sector_access.all_sectors() if s in allowed],
+            "closed_message": sector_access.CLOSED_MESSAGE, "contact_url": contact_url()}
+
+
 @router.post("/create", response_model=DemoCreateResponse)
 async def create_demo(
     request: Request,
@@ -77,6 +88,9 @@ async def create_demo(
         raise HTTPException(status_code=400, detail="Le nom de l'entreprise est requis")
     if business_type not in BUSINESS_TYPES:
         raise HTTPException(status_code=400, detail="Secteur d'activité inconnu")
+    from app.services import sector_access
+
+    await sector_access.check(db, request, business_type)  # lot 138 : secteur ouvert ou invitation
     country = (country or "").strip().upper()
     if len(country) != 2 or not country.isalpha():
         raise HTTPException(status_code=400, detail="Pays invalide")
@@ -309,6 +323,9 @@ async def promote_demo(
         raise HTTPException(status_code=404, detail="Session de démo introuvable")
     if not tenant.is_demo:
         raise HTTPException(status_code=400, detail="Ce compte n'est plus un compte de démonstration")
+    from app.services import sector_access
+
+    await sector_access.check(db, request, tenant.business_type)  # lot 138 : garder sa démo = s'inscrire
 
     if not payload.email.strip() or "@" not in payload.email:
         raise HTTPException(status_code=400, detail="Email invalide")
@@ -360,6 +377,7 @@ async def promote_demo(
     tenant.is_demo = False
     tenant.email = owner.email
     tenant.cgu_version, tenant.cgu_accepted_at = payload.cgu_version, datetime.now(timezone.utc)  # lot 136
+    await sector_access.consume(db, request, tenant)  # lot 138
     from app.services import preregistration  # lot 65 : pendant le mode pré-inscription, compte pré-inscrit
 
     prereg = await preregistration.on_signup(db, tenant)

@@ -355,14 +355,16 @@ async def next_candidate(db, now: datetime):
     running = {c.id: c for c in (await db.execute(select(ProspectCampaign).where(ProspectCampaign.status == "RUNNING"))).scalars()}
     if not running:
         return None, None
-    restaurants_on = (await get_settings_row(db)).restaurants_enabled  # lot 130
+    from app.services import sector_access
+
+    opened = await sector_access.open_sectors(db)  # lot 138 : secteurs ouverts (remplace l'interrupteur du lot 130)
     rows = (await db.execute(select(Prospect).where(Prospect.campaign_id.in_(running.keys()), Prospect.status == "ACTIVE")
                              .order_by(Prospect.email_step.desc(), Prospect.created_at))).scalars().all()
     for p in rows:
         campaign = running[p.campaign_id]
         if stopped(p) or not p.email or p.email_step >= len(steps_of(campaign)):
             continue
-        if p.sector in pros.AUDIT_SECTORS and not restaurants_on:  # lots 130 / 137 : en attente du lancement
+        if not sector_access.prospect_open(p, opened):  # lot 138 : secteur fermé, prospect pas invité
             continue
         if p.email_step > 0 and (p.next_email_at is None or pros.aware(p.next_email_at) > now):
             continue

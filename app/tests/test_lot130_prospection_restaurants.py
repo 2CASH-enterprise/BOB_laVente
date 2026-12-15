@@ -18,6 +18,7 @@ from app.services import prospection as pros
 from app.tests.test_lot89_connecteur_naomy import _signed, naomy_env  # noqa: F401 — fixture
 from app.tests.test_lot118_equipe_naomy import _create
 from app.tests.test_lot119_roles_super_admin import _h, _member
+from app.tests.test_lot138_secteurs_ouverts import _open
 
 API = "/api/v1/superadmin/prospects"
 BROWSER = {"user-agent": "Mozilla/5.0 (Linux; Android 14) Chrome/130"}
@@ -101,12 +102,15 @@ async def test_the_switch_holds_restaurants_back_until_launch(client, db_session
     db_session.add_all([_resto("t1"), Prospect(company="Boutique", sector="ONLINE_STORE", code="t2", country="CI",
                                                phone="2250701000002", status="ACTIVE")])
     await db_session.commit()
+    await _open(db_session, "ONLINE_STORE")  # lot 138 : l'interrupteur est devenu le secteur Restaurant
     paused = (await client.get(f"{API}/today", headers=headers)).json()
     assert [r["company"] for r in paused["to_send"]] == ["Boutique"] and paused["restaurants"]["enabled"] is False
     viewer = _h(await _member(db_session, "READONLY", name="Lecteur"))
     assert (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=viewer)).status_code == 403
-    on = (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=headers)).json()
-    assert on["restaurants"]["enabled"] is True and on["restaurants"]["changed_by"] == "Noé Bakouba"
+    assert (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=headers)).status_code == 403
+    owner = _h(await _member(db_session, "OWNER", name="Thérèse"))  # lot 138 : la Propriétaire seulement
+    on = (await client.put(f"{API}/today/restaurants", json={"enabled": True}, headers=owner)).json()
+    assert on["restaurants"]["enabled"] is True and on["restaurants"]["changed_by"] == "Thérèse"
     row = next(r for r in on["to_send"] if r["company"] == "Maquis Chez Awa")
     assert row["variant"] in ("A", "B") and "/audit/t1" in row["message"] and "audit" in row["whatsapp_url"]
     assert [v["variant"] for v in on["restaurants"]["ab"]] == ["A", "B"]
@@ -121,9 +125,9 @@ async def test_no_email_to_restaurants_while_paused(db_session):
     db_session.add(_resto("m1", email="awa@exemple.ci", campaign_id=campaign.id))
     await db_session.commit()
     monday_10h_utc = datetime(2026, 11, 23, 10, 0, tzinfo=timezone.utc)
+    await _open(db_session)  # lot 138 : secteur Restaurant fermé
     assert (await mailer.next_candidate(db_session, monday_10h_utc))[0] is None
-    (await mailer.get_settings_row(db_session)).restaurants_enabled = True
-    await db_session.commit()
+    await _open(db_session, "RESTAURANT")
     assert (await mailer.next_candidate(db_session, monday_10h_utc))[0].code == "m1"
 
 
@@ -178,7 +182,7 @@ async def test_ab_stats(db_session):
 
 def test_super_admin_page_has_the_switch_and_the_table():
     page = (ROOT / "static" / "superadmin" / "index.html").read_text(encoding="utf-8")
-    assert "Lancer la prospection des restaurants" in page and "/api/v1/superadmin/prospects/today/restaurants" in page
+    assert "Ouvrir le secteur Restaurant" in page and "/api/v1/superadmin/prospects/today/restaurants" in page
     assert "<th>Diagnostic</th>" in page
 
 

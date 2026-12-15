@@ -2314,9 +2314,10 @@ async function loadSignupOptions() {
   if (signupState.options) return;
   const o = await fetch(API_BASE + "/api/v1/auth/signup-options").then((r) => r.json());
   signupState.options = o;
-  document.getElementById("signup-activity").innerHTML = o.business_types
+  // Lot 138 — seulement les secteurs ouverts (ou celui d'une invitation) ; aucun : « Bob arrive bientôt ».
+  document.getElementById("signup-activity").innerHTML = o.business_types.length ? o.business_types
     .map((b) => `<button type="button" class="segment-option" onclick="chooseSignupActivity(${jsArg(b.code)})"><strong>${sectorTitle(b)}</strong><span>${esc(b.description)}</span></button>`)
-    .join("");
+    .join("") : `<p class="muted" id="signup-closed" style="margin: 4px 0 12px;">${esc(o.closed_message || "")}</p>`;
   document.getElementById("signup-country").innerHTML = o.countries
     .map((c) => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join("");
   document.getElementById("signup-currency").innerHTML = o.currencies

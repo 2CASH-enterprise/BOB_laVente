@@ -373,7 +373,7 @@ async def test_link_is_the_demo_of_the_sector(client, db_session):
     r = await client.get(f"/p/{prospect.code}", headers={"User-Agent": BROWSER}, follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == f"{base}/demo/?secteur=concession&p={prospect.code}"
     demo = Path("app/static/instant-demo/index.html").read_text(encoding="utf-8")
-    assert 'get("secteur")' in demo and "concession: \"CAR_DEALERSHIP\"" in demo and "if (code && SECTORS[code]) chooseSector(code);" in demo
+    assert 'get("secteur")' in demo and "concession: \"CAR_DEALERSHIP\"" in demo and "if (!code || !SECTORS[code]) return;" in demo and "else chooseSector(code);" in demo
 
 
 @pytest.mark.asyncio

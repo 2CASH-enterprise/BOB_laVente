@@ -53,14 +53,18 @@ LOGIN_RATE_WINDOW_SECONDS = 60
 
 
 @router.get("/signup-options")
-async def signup_options() -> dict:
-    """Lot 41 — pays (avec devise habituelle), devises et activités proposés à l'inscription."""
+async def signup_options(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 41 — pays (avec devise habituelle), devises et activités proposés à l'inscription.
+    Lot 138 : seulement les secteurs ouverts (ou celui d'une invitation reconnue)."""
+    from app.services import sector_access
     from app.services.business_type import BUSINESS_TYPES
     from app.services.countries import signup_options as options
 
     from app.core.config import get_settings
 
-    return {**options(), "business_types": [{"code": c, **info} for c, info in BUSINESS_TYPES.items()],
+    allowed = await sector_access.allowed_sectors(db, request)
+    return {**options(), "business_types": [{"code": c, **info} for c, info in BUSINESS_TYPES.items() if c in allowed],
+            "closed_message": None if allowed else sector_access.CLOSED_MESSAGE,
             "team_available": bool(get_settings().naomy_platform_secret)}  # lot 121 : étape « Votre équipe »
 
 
@@ -114,7 +118,9 @@ async def register_tenant(
         raise HTTPException(status_code=422, detail="Devise non proposée : choisissez-la dans la liste")
     if payload.business_type is not None and payload.business_type not in BUSINESS_TYPES:
         raise HTTPException(status_code=422, detail="Type d'activité inconnu")
-    from app.services import cgu
+    from app.services import cgu, sector_access
+
+    await sector_access.check(db, request, payload.business_type)  # lot 138 : secteur ouvert ou invitation
 
     if payload.cgu_version != cgu.CGU_VERSION:  # lot 136 : case cochée, version en vigueur
         raise HTTPException(status_code=422, detail=cgu.MISSING)
@@ -168,6 +174,7 @@ async def register_tenant(
     from app.services import preregistration  # lot 65 : pendant le mode pré-inscription, compte pré-inscrit
 
     prereg = await preregistration.on_signup(db, tenant)
+    await sector_access.consume(db, request, tenant)  # lot 138 : l'invitation a servi
 
     await db.commit()
     from app.services import prospection  # lot 61 : inscription rattachée au prospect (lien, ou même email)

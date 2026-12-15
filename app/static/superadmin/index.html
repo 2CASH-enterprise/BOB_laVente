@@ -674,7 +674,7 @@ function showSection(name, opts) {
 var ME = null;
 const ALL_PERMS = ["self", "prospects.own", "prospects.work", "prospects.act", "overview", "shops.basic", "shops.view", "shops.figures", "shops.billing", "shops.suspend", "shops.sector",
   "prospects.view", "prospects.edit", "campaigns.view", "campaigns.edit", "prereg.view", "prereg.edit", "aicosts.view",
-  "tech.view", "tech.edit", "plans.view", "plans.edit", "team.manage"];
+  "tech.view", "tech.edit", "plans.view", "plans.edit", "team.manage", "sectors.manage"];
 const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
 function can(perm) { return !!(ME && ME.perms.includes(perm)); }
 
@@ -1336,6 +1336,9 @@ function renderProspect(p) {
         <div class="muted">${esc(p.sector_label)}${p.source ? " · " + esc(p.source) : ""}${p.owner ? " · suivi par " + esc(p.owner) : ""}</div></div>
       <div>${stageBadge(p)}</div></div>
     <div class="steps">${steps}</div>
+    ${p.sector_open === false ? `<div class="box" style="border-color: var(--warning, #d97706);"><h4>Secteur fermé</h4>
+      <p class="muted" style="margin: 0 0 8px;">${p.invited_at ? `Invité malgré le secteur fermé${p.invited_by ? " par " + esc(p.invited_by) : ""}, le ${new Date(p.invited_at).toLocaleDateString("fr-FR")} : il est prospecté et peut s'inscrire par son lien.` : "Ce prospect n'est ni dans la liste du jour ni dans les e-mails, et son lien n'ouvre pas l'inscription."}</p>
+      <button class="btn ${p.invited_at ? "" : "primary"}" data-perm="sectors.manage" onclick="inviteProspect(${p.invited_at ? "false" : "true"})">${p.invited_at ? "Retirer l'invitation" : "Inviter malgré le secteur fermé"}</button></div>` : ""}
     <div class="box"><h4>Son lien personnel</h4>
       <div class="row"><input id="pd-link" class="input" readonly value="${esc(p.link)}"><button class="btn" onclick="copyField('pd-link')">Copier</button></div>
       <p class="muted" style="margin: 6px 0 0;">${p.click_count ? `Ouvert ${Number(p.click_count)} fois.` : "Pas encore ouvert."} Il ouvre la démo de Bob sur son secteur ; la démo et l'inscription faites ensuite lui sont rattachées. Dans WhatsApp, l'aperçu du lien montre le visuel de son secteur.</p></div>
@@ -1363,6 +1366,72 @@ function renderProspect(p) {
     <div class="row" style="justify-content: space-between; margin-top: 8px;">
       <button class="btn danger" data-perm="prospects.edit" onclick="deleteProspect()">Effacer ce prospect</button>
       <div class="row"><button class="btn" data-perm="prospects.act" onclick="openProspectForm(currentProspect)">Modifier</button><button class="btn primary" onclick="closeProspectModal()">Fermer</button></div></div>`);
+}
+
+// Lot 138 — inviter un prospect malgré son secteur fermé (Propriétaire seulement).
+async function inviteProspect(invited) {
+  const ok = await saConfirm(invited ? "Inviter ce prospect malgré son secteur fermé ?" : "Retirer l'invitation ?",
+    invited ? "Il entrera dans la liste du jour et dans les e-mails de campagne, et pourra s'inscrire par son lien personnel." : "Il sort de la liste du jour et des e-mails ; son lien n'ouvre plus l'inscription.",
+    { confirmLabel: invited ? "Inviter" : "Retirer" });
+  if (!ok) return;
+  try {
+    await api(`/api/v1/superadmin/prospects/${currentProspect.id}/invite`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ invited }) });
+    toast(invited ? "Prospect invité." : "Invitation retirée.");
+    openProspect(currentProspect.id);
+  } catch (e) { toast(e.message, "error"); }
+}
+
+// Lot 138 — secteurs ouverts (inscription ET prospection) et liens d'invitation.
+async function openSectors() {
+  let d;
+  try { d = await api("/api/v1/superadmin/sectors"); } catch (e) { toast(e.message, "error"); return; }
+  const when = d.changed_at ? `Dernier changement le ${new Date(d.changed_at).toLocaleString("fr-FR")}${d.changed_by ? " par " + esc(d.changed_by) : ""}.` : "";
+  const rows = d.sectors.map((s) => `<tr><td><b>${esc(s.label)}</b></td><td><span class="badge ${s.open ? "active" : "muted"}">${s.open ? "Ouvert" : "Fermé"}</span></td>
+    <td style="text-align: right;"><button class="btn small-btn ${s.open ? "danger" : "primary"}" data-perm="sectors.manage" onclick="toggleSector(${jsArg(s.code)}, ${s.open ? "false" : "true"}, ${jsArg(s.label)})">${s.open ? "Fermer" : "Ouvrir"}</button></td></tr>`).join("");
+  const invitations = d.invitations.length ? d.invitations.map((i) => `<tr><td><b>${esc(i.company)}</b><div class="muted">${esc(i.sector_label)}${i.note ? " · " + esc(i.note) : ""}</div></td>
+    <td><span class="badge ${i.state === "ACTIVE" ? "active" : "muted"}">${esc(i.state_label)}</span><div class="muted">${i.state === "ACTIVE" ? "jusqu'au " + new Date(i.expires_at).toLocaleDateString("fr-FR") : i.used_at ? "le " + new Date(i.used_at).toLocaleDateString("fr-FR") : ""}</div></td>
+    <td style="text-align: right;">${i.link ? `<button class="btn small-btn" onclick="copyText(${jsArg(i.link)})">Copier le lien</button> <button class="btn small-btn danger" data-perm="sectors.manage" onclick="revokeInvitation(${jsArg(i.id)})">Désactiver</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="3" class="muted">Aucune invitation pour l'instant.</td></tr>`;
+  openModal(`<h3>Secteurs ouverts</h3>
+    <p class="muted">Un secteur fermé est fermé partout : il n'apparaît pas à l'inscription ni dans la démo, ses prospects ne sont ni dans la liste du jour ni dans les e-mails, et leurs liens n'ouvrent pas l'inscription. Les boutiques déjà inscrites et les comptes créés par Naomy ne changent pas. ${when}</p>
+    <div class="table-wrap"><table><tbody>${rows}</tbody></table></div>
+    <h3 style="margin-top: 18px;">Invitations</h3>
+    <p class="muted">Un lien personnel pour qu'une entreprise s'inscrive dans un secteur encore fermé : une seule fois, valable ${d.invite_days} jours. Pour un prospect déjà dans la liste, utilisez plutôt « Inviter malgré le secteur fermé » sur sa fiche.</p>
+    <div class="row" data-perm="sectors.manage" style="margin-bottom: 10px;"><select id="inv-sector" class="input" style="flex: 0 1 200px;">${d.sectors.filter((s) => !s.open).map((s) => `<option value="${esc(s.code)}">${esc(s.label)}</option>`).join("")}</select>
+      <input id="inv-company" class="input" maxlength="120" placeholder="Nom de l'entreprise"><input id="inv-note" class="input" maxlength="300" placeholder="Note (facultatif)">
+      <button class="btn primary" onclick="createInvitation()">Créer le lien</button></div>
+    <div class="table-wrap"><table><tbody>${invitations}</tbody></table></div>
+    <div class="row" style="justify-content: flex-end; margin-top: 10px;"><button class="btn primary" onclick="closeProspectModal()">Fermer</button></div>`);
+}
+
+async function toggleSector(code, open, label) {
+  const ok = await saConfirm(open ? `Ouvrir le secteur « ${label} » ?` : `Fermer le secteur « ${label} » ?`,
+    open ? "Il apparaîtra à l'inscription et dans la démo, et ses prospects entreront dans la liste du jour et dans les e-mails de campagne." : "Il disparaît de l'inscription et de la démo, et ses prospects (sauf invités) sortent de la liste du jour et des e-mails.",
+    { confirmLabel: open ? "Ouvrir" : "Fermer", danger: !open });
+  if (!ok) return;
+  try { await api(`/api/v1/superadmin/sectors/${code}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ open }) }); toast(open ? "Secteur ouvert." : "Secteur fermé."); openSectors(); if (typeof loadToday === "function" && todayData) loadToday(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function createInvitation() {
+  const body = { sector: document.getElementById("inv-sector").value, company: document.getElementById("inv-company").value.trim(),
+    note: document.getElementById("inv-note").value.trim() || null };
+  if (!body.sector) { toast("Tous les secteurs sont ouverts : aucune invitation n'est nécessaire.", "error"); return; }
+  if (!body.company) { toast("Indiquez le nom de l'entreprise.", "error"); return; }
+  try { const inv = await api("/api/v1/superadmin/sector-invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    await copyText(inv.link); toast("Lien d'invitation créé et copié."); openSectors(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function revokeInvitation(id) {
+  const ok = await saConfirm("Désactiver ce lien d'invitation ?", "L'entreprise ne pourra plus s'inscrire avec ce lien.", { confirmLabel: "Désactiver", danger: true });
+  if (!ok) return;
+  try { await api(`/api/v1/superadmin/sector-invitations/${id}`, { method: "DELETE" }); toast("Invitation désactivée."); openSectors(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); } catch (e) { /* le lien reste affiché */ }
 }
 
 async function copyField(id) {
@@ -1697,21 +1766,24 @@ async function loadToday() {
 // Lot 130 — prospection des restaurants par Naomy : interrupteur et test A / B du premier message.
 function restaurantsCard(r) {
   if (!r) return "";
-  const when = r.changed_at ? ` · ${r.enabled ? "lancée" : "mise en pause"} le ${new Date(r.changed_at).toLocaleDateString("fr-FR")}${r.changed_by ? " par " + esc(r.changed_by) : ""}` : "";
+  const when = r.changed_at ? ` · secteurs changés le ${new Date(r.changed_at).toLocaleDateString("fr-FR")}${r.changed_by ? " par " + esc(r.changed_by) : ""}` : "";
+  const labels = { ONLINE_STORE: "Commerce", CAR_DEALERSHIP: "Concession", INSURANCE_BROKER: "Assurance", REAL_ESTATE: "Immobilier", RESTAURANT: "Restaurant", SOFTWARE: "Logiciel" };
+  const opened = (r.open_sectors || []).map((c) => labels[c] || c).join(", ") || "aucun";
   const rate = (n, d) => d ? ` <span class="muted">(${Math.round(n * 100 / d)} %)</span>` : "";
   const ab = (r.ab || []).map((v) => `<tr><td><b>Version ${esc(v.variant)}</b></td><td>${v.contacted}</td><td>${v.clicked}${rate(v.clicked, v.contacted)}</td><td>${v.audit}${rate(v.audit, v.contacted)}</td><td>${v.signed_up}${rate(v.signed_up, v.contacted)}</td></tr>`).join("");
-  return `<div class="today-block"><h3>Prospection des restaurants <span class="count ${r.enabled ? "plain" : "warning"}">${r.enabled ? "Lancée" : "En pause"}</span></h3>
-    <p class="muted" style="margin: 0 0 8px;">${r.enabled ? "Les restaurants apparaissent dans la liste du jour ; leurs e-mails de campagne partent. Le lien ouvre le diagnostic gratuit chez Naomy." : "Aucun restaurant dans la liste du jour, aucun e-mail ne leur part, tant que vous n'avez pas lancé."}${when}</p>
-    <div class="row" style="margin-bottom: 10px;"><button class="btn small-btn ${r.enabled ? "danger" : "primary"}" data-perm="prospects.edit" onclick="toggleRestaurants(${r.enabled ? "false" : "true"})">${r.enabled ? "Mettre en pause" : "Lancer la prospection des restaurants"}</button></div>
+  return `<div class="today-block"><h3>Secteurs ouverts <span class="count ${r.enabled ? "plain" : "warning"}">Restaurant ${r.enabled ? "ouvert" : "fermé"}</span></h3>
+    <p class="muted" style="margin: 0 0 8px;">Ouverts à l'inscription et à la prospection : ${esc(opened)}. Les prospects des secteurs fermés (sauf invités) ne sont ni dans la liste du jour ni dans les e-mails.${when}</p>
+    <div class="row" style="margin-bottom: 10px;"><button class="btn small-btn ${r.enabled ? "danger" : "primary"}" data-perm="sectors.manage" onclick="toggleRestaurants(${r.enabled ? "false" : "true"})">${r.enabled ? "Fermer le secteur Restaurant" : "Ouvrir le secteur Restaurant"}</button>
+      <button class="btn small-btn" onclick="openSectors()">Secteurs et invitations</button></div>
     <div class="table-wrap"><table><thead><tr><th>Premier message</th><th>Contactés</th><th>Ont cliqué</th><th>Diagnostic</th><th>Comptes</th></tr></thead><tbody>${ab}</tbody></table></div></div>`;
 }
 
 async function toggleRestaurants(enabled) {
-  const ok = await saConfirm(enabled ? "Lancer la prospection des restaurants ?" : "Mettre en pause la prospection des restaurants ?",
-    enabled ? "Les restaurants entreront dans la liste du jour et les campagnes d'e-mails en cours leur écriront." : "Plus aucun restaurant dans la liste du jour, et plus aucun e-mail ne leur part.",
-    { confirmLabel: enabled ? "Lancer" : "Mettre en pause", danger: !enabled });
+  const ok = await saConfirm(enabled ? "Ouvrir le secteur Restaurant ?" : "Fermer le secteur Restaurant ?",
+    enabled ? "Les restaurants pourront s'inscrire, entreront dans la liste du jour et les campagnes d'e-mails en cours leur écriront." : "Les restaurants ne pourront plus s'inscrire (sauf invitation) ; plus aucun dans la liste du jour, et plus aucun e-mail ne leur part.",
+    { confirmLabel: enabled ? "Ouvrir" : "Fermer", danger: !enabled });
   if (!ok) return;
-  try { todayData = await api("/api/v1/superadmin/prospects/today/restaurants", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); loadToday(); toast(enabled ? "Prospection des restaurants lancée." : "Prospection des restaurants en pause."); }
+  try { todayData = await api("/api/v1/superadmin/prospects/today/restaurants", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); loadToday(); toast(enabled ? "Secteur Restaurant ouvert." : "Secteur Restaurant fermé."); }
   catch (e) { toast(e.message, "error"); }
 }
 

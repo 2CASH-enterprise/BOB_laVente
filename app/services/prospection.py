@@ -574,7 +574,7 @@ def reacted(prospect) -> bool:
                 or prospect.signed_up_at or prospect.tenant_id)
 
 
-async def today(db, now: datetime, daily_limit: int, restaurants_on: bool = True, owner_id=None) -> dict:
+async def today(db, now: datetime, daily_limit: int, open_sectors: set[str] | None = None, owner_id=None) -> dict:
     """
     Les trois listes de la routine : WhatsApp à envoyer (jamais contactés sur WhatsApp, dans la limite du jour),
     relances J7 (un seul WhatsApp il y a 7 jours ou plus, sans réaction ni appel) et appels J14 (premier contact il y a
@@ -593,8 +593,10 @@ async def today(db, now: datetime, daily_limit: int, restaurants_on: bool = True
                                                  aware(p.created_at) or now, p.import_rank or 0))
     blocked = await blocked_contacts(db)
     prospects = [p for p in prospects if not is_blocked(blocked, p.email, p.phone)]
-    if not restaurants_on:  # lots 130 / 137 : prospection par diagnostic pas encore lancée
-        prospects = [p for p in prospects if p.sector not in AUDIT_SECTORS]
+    if open_sectors is not None:  # lot 138 : secteur fermé = pas de prospection, sauf prospect invité
+        from app.services.sector_access import prospect_open
+
+        prospects = [p for p in prospects if prospect_open(p, open_sectors)]
     events = (await db.execute(select(ProspectEvent).where(ProspectEvent.kind == "CONTACT",
                                                            ProspectEvent.channel.in_(("WHATSAPP", "PHONE"))))).scalars().all()
     whatsapp, calls = {}, {}

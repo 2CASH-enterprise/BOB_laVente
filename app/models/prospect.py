@@ -29,6 +29,9 @@ class Prospect(Base):
     country: Mapped[str] = mapped_column(String(2), nullable=False, default="CI")
     city: Mapped[str | None] = mapped_column(String(120))
     sector: Mapped[str] = mapped_column(String(32), nullable=False, default="ONLINE_STORE")
+    # Lot 138 — invité malgré un secteur fermé (par la Propriétaire) : prospecté et autorisé à s'inscrire.
+    invited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invited_by: Mapped[str | None] = mapped_column(String(255))
     source: Mapped[str | None] = mapped_column(String(120))  # « Salon de l'auto 2026 », « Réseau », « Annuaire »…
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("superadmin_users.id", ondelete="SET NULL"), index=True

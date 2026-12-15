@@ -103,6 +103,47 @@ async def demo_page(request: Request, secteur: str | None = None, p: str | None 
     return response
 
 
+def contact_url(country: str | None = None) -> str | None:
+    """Lot 138 — écrire à AgenC'AI (numéro du pays) pour être prévenu de l'ouverture d'un secteur."""
+    from urllib.parse import quote
+
+    digits = pros.naomy_number_for(country)
+    return f"https://wa.me/{digits}?text={quote('Bonjour, je voudrais être prévenu(e) de l’ouverture de Bob pour mon secteur.')}" if digits else None
+
+
+def closed_page(country: str | None = None) -> HTMLResponse:
+    """Lot 138 — secteur fermé : pas d'inscription, un moyen d'écrire à AgenC'AI."""
+    from app.services.sector_access import CLOSED_MESSAGE
+
+    url = contact_url(country)
+    button = (f'<a href="{escape(url)}" style="display:inline-block;background:#25D366;color:#111F18;font-weight:800;'
+              f'padding:14px 26px;border-radius:999px;text-decoration:none;">Écrire à AgenC\'AI</a>') if url else ""
+    return HTMLResponse(f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Bientôt pour votre secteur</title></head>
+<body style="margin:0;background:#1B4332;color:#fff;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">
+<div style="max-width:460px;margin:0 auto;padding:48px 22px;text-align:center;">
+<p style="font-size:20px;font-weight:800;margin:0 0 10px;">Bob arrive bientôt pour vous</p>
+<p style="color:#D8F3DC;margin:0 0 24px;">{escape(CLOSED_MESSAGE)}</p>{button}
+</div></body></html>""", headers={"Cache-Control": "no-store"})
+
+
+@public_router.get("/invitation/{token}", include_in_schema=False)
+async def sector_invitation_link(token: str, request: Request, db: AsyncSession = Depends(get_db)) -> Response:
+    """Lot 138 — lien d'invitation : gardé 30 jours dans le navigateur, puis l'inscription (secteur de l'invitation)."""
+    from app.services import sector_access
+
+    inv = await sector_access.active_invitation(db, token)
+    if inv is None:
+        return HTMLResponse("<!DOCTYPE html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Invitation expirée</title>"
+                            "<p style=\"font-family:sans-serif;padding:40px;text-align:center\">Cette invitation n'est plus "
+                            "valable. Écrivez à AgenC'AI pour en recevoir une nouvelle.</p></html>",
+                            status_code=404, headers={"Cache-Control": "no-store"})
+    response = RedirectResponse("/dashboard/?preinscription=1", status_code=302, headers={"Cache-Control": "no-store"})
+    response.set_cookie(sector_access.INVITE_COOKIE, inv.token, max_age=sector_access.INVITE_DAYS * 86400, httponly=True,
+                        samesite="lax", secure=get_settings().public_base_url.startswith("https"), path="/")
+    return response
+
+
 @public_router.get("/essai/{token}", include_in_schema=False)
 async def software_trial_link(token: str, request: Request, db: AsyncSession = Depends(get_db)) -> Response:
     """Lot 137 — lien d'essai personnel envoyé par Bob (éditeur de logiciel) : premier clic noté, puis l'essai."""
@@ -124,6 +165,10 @@ async def prospect_audit_link(code: str, request: Request, db: AsyncSession = De
     du visuel restaurant, puis WhatsApp chez Naomy avec « audit P-CODE » déjà écrit. Sans numéro Naomy : la démo.
     """
     prospect = await pros.record_click(db, code, request.headers.get("user-agent"))
+    from app.services import sector_access
+
+    if prospect is not None and not sector_access.prospect_open(prospect, await sector_access.open_sectors(db)):
+        return closed_page(prospect.country)  # lot 138 : secteur fermé et prospect pas invité
     target = pros.audit_whatsapp_url(prospect.code if prospect is not None else None,
                                      prospect.country if prospect is not None else None)  # lot 130 b : +225 en CI
     sector = prospect.sector if prospect is not None and prospect.sector in pros.AUDIT_SECTORS else "RESTAURANT"  # lot 137
@@ -284,6 +329,7 @@ def _view(p: Prospect, stage: str, owners: dict, today: date) -> dict:
         "id": str(p.id), "code": p.code, "company": p.company, "contact_name": p.contact_name, "email": p.email,
         "phone": f"+{p.phone}" if p.phone else None, "city": p.city, "country": p.country,
         "sector": p.sector, "sector_label": pros.SECTORS.get(p.sector, p.sector), "source": p.source,
+        "invited_at": p.invited_at.isoformat() if p.invited_at else None, "invited_by": p.invited_by,  # lot 138
         "owner_id": str(p.owner_id) if p.owner_id else None, "owner": owners.get(p.owner_id),
         "status": p.status, "status_label": pros.STATUSES.get(p.status, p.status), "status_reason": p.status_reason,
         "stage": stage, "stage_label": dict(pros.STAGES)[stage], "stage_index": pros.STAGE_INDEX[stage],
@@ -410,9 +456,14 @@ async def prospect_today(admin: CurrentSuperAdmin = Depends(VIEW), db: AsyncSess
     now = datetime.now(timezone.utc)
     row = await prospect_mailer.get_settings_row(db)
     own = _own(admin)
-    lists = await pros.today(db, now, row.whatsapp_daily_limit, restaurants_on=row.restaurants_enabled, owner_id=own)
-    restaurants = None if own is not None else {"enabled": row.restaurants_enabled, "changed_at": row.restaurants_changed_at.isoformat() if row.restaurants_changed_at else None,
-                   "changed_by": row.restaurants_changed_by, "ab": await pros.ab_stats(db)}  # lot 130 (pas pour un ambassadeur)
+    from app.services import sector_access
+
+    opened = await sector_access.open_sectors(db)  # lot 138 : remplace l'interrupteur « restaurants » du lot 130
+    lists = await pros.today(db, now, row.whatsapp_daily_limit, open_sectors=opened, owner_id=own)
+    settings = await sector_access.settings_row(db)
+    restaurants = None if own is not None else {"enabled": "RESTAURANT" in opened, "open_sectors": sorted(opened),
+                   "changed_at": settings.sectors_changed_at.isoformat() if settings.sectors_changed_at else None,
+                   "changed_by": settings.sectors_changed_by, "ab": await pros.ab_stats(db)}  # lot 130 (pas pour un ambassadeur)
     await db.commit()
     offer, sender = await _offer(db), _first(me.full_name)
     return {"restaurants": restaurants,
@@ -444,15 +495,13 @@ class RestaurantsIn(BaseModel):
 
 
 @router.put("/today/restaurants")
-async def prospect_today_restaurants(payload: RestaurantsIn, admin: CurrentSuperAdmin = Depends(need("prospects.edit")),
+async def prospect_today_restaurants(payload: RestaurantsIn, admin: CurrentSuperAdmin = Depends(need("sectors.manage")),
                                      db: AsyncSession = Depends(get_db)) -> dict:
-    """Lot 130 — lance (ou met en pause) la prospection des restaurants : liste du jour et e-mails de campagne."""
-    from app.services import prospect_mailer
+    """Lots 130 / 138 — ouvre (ou ferme) le secteur Restaurant : inscription ET prospection. Propriétaire seulement."""
+    from app.services import sector_access
 
     me = await _me(db, admin)
-    row = await prospect_mailer.get_settings_row(db)
-    row.restaurants_enabled = payload.enabled
-    row.restaurants_changed_at, row.restaurants_changed_by = datetime.now(timezone.utc), me.full_name or me.email
+    await sector_access.set_open(db, "RESTAURANT", payload.enabled, me.full_name or me.email)
     await db.commit()
     return await prospect_today(admin, db)
 
@@ -556,6 +605,9 @@ async def prospect_detail(prospect_id: UUID, admin: CurrentSuperAdmin = Depends(
     offer = await _offer(db)  # lot 69 : l'offre et les places restantes dans le message prêt
     data["message"] = pros.message(prospect, _first(me.full_name), offer)
     data["visual_url"] = pros.visual_url(prospect.sector)  # lot 63 : à joindre au message WhatsApp
+    from app.services import sector_access
+
+    data["sector_open"] = prospect.sector in await sector_access.open_sectors(db)  # lot 138
     data["whatsapp_url"] = pros.whatsapp_url(prospect, _first(me.full_name), offer) if prospect.status == "ACTIVE" else None
     from app.services.audit import log_audit_event
 
