@@ -77,6 +77,7 @@ TASK_LABELS = {
     "app.workers.inbound_leads.purge_leads_task": "Demandes par email : effacement après un an",
     "app.workers.demo_purge.purge_demos_task": "Démos non transformées : effacement après 30 jours",
     "app.workers.positions.purge_positions_task": "Positions de livraison : effacement 30 jours après la livraison",
+    "app.workers.trainings.purge_trainings_task": "Formations : inscriptions et contacts de la plaquette effacés après 3 ans",  # lot 139
     "app.workers.photo_studio.retouch_photos_task": "Photos : fond blanc studio",
     "app.workers.photo_studio.collect_worn_task": "Photos portées (habits) : résultats",
     "app.workers.catalog_pdf.read_catalog_pdf_task": "Import de catalogue PDF (lecture par l'IA)",

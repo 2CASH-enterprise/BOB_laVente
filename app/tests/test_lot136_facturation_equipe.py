@@ -393,7 +393,7 @@ def test_subscription_event_ignores_a_value_set_again():
 
 def test_privacy_lists_subscription_and_payments():
     page = Path("app/static/legal/privacy.html").read_text(encoding="utf-8")
-    assert "Dernière mise à jour : 11 décembre 2026" in page and "Last updated: December 11, 2026" in page
+    assert "Dernière mise à jour : 16 décembre 2026" in page and "Last updated: December 16, 2026" in page  # lot 139
     assert "<strong>Abonnement et paiements</strong>" in page and "reçus : 10 ans" in page
     assert "<strong>Subscription and payments</strong>" in page and "receipts: 10 years" in page
     assert "état de l'abonnement partagé avec Bob (payeur, date payée, paiements de la formule Équipe)" in page
@@ -403,8 +403,8 @@ def test_privacy_lists_subscription_and_payments():
 def test_privacy_lists_google_drive_and_scheduled_posts():
     """Lot 136 c — textes de Naomy du 11/12 (dossier Google Drive en lecture seule, posts programmés)."""
     page = Path("app/static/legal/privacy.html").read_text(encoding="utf-8")
-    assert "Dernière mise à jour : 11 décembre 2026 (2e mise à jour)" in page
-    assert "Last updated: December 11, 2026 (2nd update)" in page
+    assert "Dernière mise à jour : 16 décembre 2026" in page  # lot 139 : formations
+    assert "Last updated: December 16, 2026" in page
     assert "<tr><td>Google (Google Drive)</td><td>Lecture seule des images et vidéos" in page
     assert "Naomy n'écrit rien dans le Drive et ne voit aucun autre fichier" in page
     assert "<tr><td>Google (Google Drive)</td><td>Read-only access" in page

@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     # Lot 130 b — numéro AgenC'AI par pays pour les liens de prospection (« PAYS=+numéro », séparés par des virgules) ;
     # pays absent : naomy_whatsapp_number (+33). Le +225 est servi par Naomy depuis son lot 9g (24/11).
     naomy_whatsapp_numbers: str = "CI=+2250509777333"
+    # Lot 139 — formations AgenC'AI : adresse qui reçoit les inscriptions et les demandes de plaquette ; numéro et
+    # opérateur Mobile Money de la masterclass (vides : « instructions de paiement envoyées sous 24 h »).
+    formations_notify_email: str = "contact@agenc-ai.com"
+    formations_momo_number: str = ""
+    formations_momo_operator: str = ""
     # Lot 120 — console Super Admin de Naomy (interrupteur « Bob / Naomy ») ; vide = {naomy_base_url}/superadmin/.
     naomy_console_url: str = ""
     # Lot 121 — « Rencontrer Naomy » ouvre WhatsApp avec le code de liaison déjà écrit (à allumer quand Naomy sait le

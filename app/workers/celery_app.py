@@ -37,6 +37,7 @@ TASK_MODULES = [
     "app.workers.pige",  # lot 81
     "app.workers.inbound_leads",  # lot 83
     "app.workers.demo_purge",  # lot 73
+    "app.workers.trainings",  # lot 139
     "app.workers.positions",  # lot 113
     "app.workers.photo_studio",  # lot 87
     "app.workers.catalog_pdf",  # lot 88
@@ -141,6 +142,11 @@ celery_app.conf.beat_schedule = {
     "demo-purge": {
         "task": "app.workers.demo_purge.purge_demos_task",
         "schedule": crontab(hour=4, minute=40),
+    },
+    # Lot 139 : formations — inscriptions 3 ans après la session, contacts de la plaquette 3 ans après leur demande.
+    "trainings-purge": {
+        "task": "app.workers.trainings.purge_trainings_task",
+        "schedule": crontab(hour=4, minute=45),
     },
     # Lot 113 : point exact des livraisons effacé 30 jours après la livraison.
     "positions-purge": {
