@@ -298,7 +298,7 @@ async def test_page_and_files_are_served(client):
 @pytest.mark.asyncio
 async def test_menus_and_legal_pages(client):
     home = (STATIC / "agencai" / "index.html").read_text(encoding="utf-8")
-    assert home.count('href="/formations/"') == 3
+    assert 'href="/formations/"' not in home  # 16/12 : page accessible seulement par lien direct
     terms = (await client.get("/legal/formations.html")).text
     assert "Conditions des formations" in terms and "50 pour la masterclass du 15 janvier 2027" in terms
     assert "remboursés intégralement" in terms and "Aucun enregistrement (replay)" in terms
