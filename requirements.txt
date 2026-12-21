@@ -13,6 +13,9 @@ bcrypt==4.0.1
 python-multipart==0.0.32
 redis==5.2.1
 celery==5.4.0
+# Lot 142 b (21/12) : kombu épinglé. Sans épinglage, une reconstruction de l'image a installé kombu 5.7, qui exige
+# redis-py 6.1 : le worker s'arrêtait au démarrage (« VersionMismatch »). 5.5.4 fonctionne avec redis 5.2.1.
+kombu==5.5.4
 httpx==0.28.1
 anthropic==0.40.0
 mistralai==2.10.1

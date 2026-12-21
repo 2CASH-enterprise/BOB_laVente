@@ -363,3 +363,10 @@ def test_screens_are_wired():
     assert "openJournal(${jsArg(a.id)})" in sa and "/image/${n}" in sa and 'id="j-instruction"' in sa
     worker = (ROOT / "workers" / "celery_app.py").read_text()
     assert '"app.workers.immo100.journal_task"' in worker and "crontab(minute=2)" in worker
+
+
+def test_celery_transport_is_pinned_to_a_version_that_works_with_redis_5():
+    """Lot 142 b — kombu 5.7 exige redis-py 6.1 : le worker ne démarrait plus après une reconstruction de l'image."""
+    lines = {line.split("==")[0]: line.split("==")[1] for line in (ROOT.parent / "requirements.txt").read_text().splitlines()
+             if "==" in line and not line.startswith("#")}
+    assert lines["kombu"] == "5.5.4" and lines["redis"] == "5.2.1" and lines["celery"] == "5.4.0"
