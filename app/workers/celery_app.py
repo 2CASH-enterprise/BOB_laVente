@@ -162,6 +162,11 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.immo100.purge_task",
         "schedule": crontab(hour=4, minute=55),
     },
+    # Lot 142 : journal Immo100 (calendrier, brouillons, rappels, publication du mardi à 8 h, heure de Paris).
+    "immo100-journal": {
+        "task": "app.workers.immo100.journal_task",
+        "schedule": crontab(minute=2),
+    },
     # Lot 113 : point exact des livraisons effacé 30 jours après la livraison.
     "positions-purge": {
         "task": "app.workers.positions.purge_positions_task",

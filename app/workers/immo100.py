@@ -29,3 +29,26 @@ def purge_task() -> dict:
     from app.services.immo100 import purge
 
     return asyncio.run(_with_db(purge))
+
+
+@celery_app.task(name="app.workers.immo100.journal_task")
+def journal_task() -> dict:
+    """Lot 142 — chaque heure : calendrier du journal, brouillons, rappels et publication du mardi à 8 h (Paris)."""
+    from app.services.immo100_journal import run
+
+    return asyncio.run(_with_db(run))
+
+
+@celery_app.task(name="app.workers.immo100.journal_draft_task")
+def journal_draft_task(article_id: str) -> bool:
+    """Lot 142 — nouvelle version demandée dans le Super Admin : préparée tout de suite."""
+    import uuid
+
+    from app.models.immo100 import JournalArticle
+    from app.services.immo100_journal import prepare_draft
+
+    async def run(db):
+        article = await db.get(JournalArticle, uuid.UUID(article_id))
+        return bool(article and article.status == "PLANNED" and await prepare_draft(db, article))
+
+    return asyncio.run(_with_db(run))

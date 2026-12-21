@@ -5,7 +5,7 @@ trouvés sur le site de chaque agence et validés dans le Super Admin, demandes 
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
+from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -149,3 +149,41 @@ class DirectoryClaim(Base):
     decided_by: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class JournalArticle(Base):
+    """Lot 142 — « Le journal Immo100 » : 4 articles par mois (prix ×2, guide, portrait), préparés par l'IA à partir des
+    données publiques, relus et validés par l'équipe, publiés le mardi à 8 h, partagés par Naomy (2 publications)."""
+
+    __tablename__ = "immo100_articles"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    slug: Mapped[str] = mapped_column(String(140), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)          # PRIX, GUIDE, QUARTIER
+    topic: Mapped[str] = mapped_column(String(60), nullable=False)         # ville, code du guide ou zone du portrait
+    city: Mapped[str | None] = mapped_column(String(40))
+    zone: Mapped[str | None] = mapped_column(String(40))
+    publish_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    # PLANNED (sujet prévu), DRAFT (brouillon à relire), VALIDATED (publication automatique), PUBLISHED
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="PLANNED", server_default="PLANNED")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    facts: Mapped[dict | None] = mapped_column(JSON)                       # chiffres calculés (DVF), jamais par l'IA
+    key_points: Mapped[list | None] = mapped_column(JSON)
+    sources: Mapped[list | None] = mapped_column(JSON)
+    to_check: Mapped[list | None] = mapped_column(JSON)                    # points à vérifier signalés par l'IA
+    checks: Mapped[list | None] = mapped_column(JSON)                      # vérifications automatiques
+    social: Mapped[list | None] = mapped_column(JSON)                      # 2 textes de publication (Naomy)
+    instruction: Mapped[str | None] = mapped_column(String(500))           # consigne pour une nouvelle version
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    draft_attempted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    draft_error: Mapped[str | None] = mapped_column(String(300))
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ai_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    validated_by: Mapped[str | None] = mapped_column(String(120))
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(),
+                                                 nullable=False)

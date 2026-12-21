@@ -156,10 +156,102 @@ async def media(name: str):
 
 @router.get("/immo100/sitemap.xml", include_in_schema=False)
 async def sitemap(request: Request, db: AsyncSession = Depends(get_db)) -> Response:
+    from app.services import immo100_journal
+
     if moved := _moved(request):
         return moved
     agencies = await immo100.agencies_of(db)
-    return Response(pages.sitemap(agencies, list(all_zones())), media_type="application/xml")
+    return Response(pages.sitemap(agencies, list(all_zones()), await immo100_journal.published(db)), media_type="application/xml")
+
+
+# --- Lot 142 : le journal ---------------------------------------------------------------------------------------------
+
+JOURNAL_PAGE = 12
+
+
+@router.get("/immo100/journal/", response_class=HTMLResponse, include_in_schema=False)
+async def journal(request: Request, rubrique: str = "", db: AsyncSession = Depends(get_db)):
+    from app.services import immo100_journal, immo100_journal_pages as jpages
+
+    if moved := _moved(request):
+        return moved
+    current = rubrique if rubrique in jpages.FILTER_KIND else ""
+    if current:
+        items = await immo100_journal.published(db, jpages.FILTER_KIND[current], limit=60)
+        return _html(jpages.index_page(items, current, 1, 1))
+    every = await immo100_journal.published(db)
+    pages_count = max(1, -(-len(every) // JOURNAL_PAGE))
+    page = min(_page_number(request), pages_count)
+    return _html(jpages.index_page(every[(page - 1) * JOURNAL_PAGE:page * JOURNAL_PAGE], "", page, pages_count))
+
+
+@router.get("/immo100/journal", include_in_schema=False)
+async def journal_slash() -> RedirectResponse:
+    return RedirectResponse(immo100.url("journal/"), status_code=301)
+
+
+@router.get("/immo100/journal/rss.xml", include_in_schema=False)
+async def journal_rss(request: Request, db: AsyncSession = Depends(get_db)) -> Response:
+    from app.services import immo100_journal, immo100_journal_pages as jpages
+
+    if moved := _moved(request):
+        return moved
+    return Response(jpages.rss(await immo100_journal.published(db, limit=30)), media_type="application/rss+xml")
+
+
+@router.get("/immo100/journal/partage/{name}", include_in_schema=False)
+async def journal_image(name: str, db: AsyncSession = Depends(get_db)) -> Response:
+    """Les 2 images carrées d'un article publié (publications de Naomy)."""
+    import re
+
+    from app.services import immo100_journal, immo100_journal_images
+
+    match = re.fullmatch(r"([a-z0-9-]{1,140})-([12])\.png", name)
+    article = await immo100_journal.by_slug(db, match.group(1)) if match else None
+    if article is None or article.status != "PUBLISHED":
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    png = immo100_journal_images.render(article, int(match.group(2)), immo100.site_label(immo100.url()))
+    return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/immo100/journal/{slug}/", response_class=HTMLResponse, include_in_schema=False)
+async def journal_article(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
+    from app.services import immo100_journal
+
+    if moved := _moved(request):
+        return moved
+    article = await immo100_journal.by_slug(db, slug)
+    if article is None or article.status != "PUBLISHED":
+        return _html(pages.message_page("Article introuvable", "Cet article n'est pas (ou plus) dans le journal Immo100."), 404)
+    return _html(await render_article(db, article))
+
+
+async def render_article(db, article, preview: bool = False) -> str:
+    from app.services import immo100_journal, immo100_journal_pages as jpages
+
+    related = [a for a in await immo100_journal.published(db, limit=4) if a.id != article.id][:3]
+    agencies = immo100.ranked(await immo100.agencies_of(db, city=article.city, zone=article.zone)) if article.zone else None
+    counts = await immo100.counts_by_zone(db) if article.kind == "PRIX" else None
+    return jpages.article_page(article, related=related, agencies=agencies, zone_counts=counts, preview=preview)
+
+
+@router.get("/api/v1/immo100/journal/partages", include_in_schema=False)
+async def naomy_shares(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    """Pour Naomy : les 2 publications de chaque article publié depuis 30 jours (requête signée avec le secret partagé)."""
+    from datetime import timedelta
+
+    from app.core.config import get_settings
+    from app.models.immo100 import JournalArticle
+    from app.services import immo100_journal, naomy_bridge
+
+    secret = get_settings().naomy_platform_secret
+    if not naomy_bridge.platform_signature_ok(secret, request.headers.get("x-platform-timestamp"),
+                                              request.headers.get("x-platform-signature"), b""):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Signature invalide")
+    since = immo100_journal.today_paris() - timedelta(days=30)
+    rows = (await db.execute(select(JournalArticle).where(JournalArticle.status == "PUBLISHED", JournalArticle.publish_on >= since)
+                             .order_by(JournalArticle.publish_on))).scalars().all()
+    return {"publications": immo100_journal.naomy_feed(list(rows))}
 
 
 # --- Formulaires ---------------------------------------------------------------------------------------------------

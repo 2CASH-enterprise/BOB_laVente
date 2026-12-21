@@ -165,6 +165,37 @@ footer.end .wrap{display:flex;justify-content:space-between;gap:12px 24px;flex-w
 .method em{grid-column:2;font-style:normal;font-size:13px;font-weight:700;color:var(--pine)}
 .code-input{font-family:'Bricolage Grotesque',system-ui,sans-serif!important;font-size:30px!important;letter-spacing:.3em;text-align:center;max-width:260px}
 .side-note{background:var(--mist);border-radius:20px;padding:24px}.side-note h3{margin:0 0 8px;font-size:19px}.side-note p{margin:0 0 10px;color:var(--text)}
+.jhead{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-top:8px}
+.jhead h1{font-size:clamp(44px,6vw,72px)}
+.filters{display:flex;gap:8px;flex-wrap:wrap}.filters a{padding:9px 14px;border-radius:10px;font-weight:600;border:1px solid var(--line);background:#fff;text-decoration:none;color:var(--ink)}
+.filters a[aria-current]{background:var(--pine);border-color:var(--pine);color:#fff}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:4px 10px;border-radius:8px;background:#DDF6E6;color:var(--pine)}
+.tag.GUIDE{background:var(--mist);color:var(--text)}.tag.QUARTIER{background:#FFF1D6;color:#7A4B00}
+.feature{margin-top:36px;background:var(--pine);color:#fff;border-radius:28px;padding:clamp(24px,4vw,44px);display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,520px);gap:clamp(24px,4vw,48px);align-items:center;text-decoration:none}
+.feature h2{margin:16px 0 12px;font-size:clamp(30px,3.6vw,46px);line-height:1.02;font-weight:800}.feature p{margin:0;color:var(--mint)}.feature:hover{color:#fff}
+@media(max-width:900px){.feature{grid-template-columns:1fr}}
+.jbars{display:grid;gap:9px}.jbar{display:grid;grid-template-columns:62px 1fr 112px;gap:12px;align-items:center;font-size:14.5px}
+.jbar i{display:block;height:14px;border-radius:4px;background:#BFE3D2}.jbar.on i{background:var(--leaf);height:18px}.jbar b,.jbar span{font-weight:600}.jbar span{text-align:right}
+.dark-bars .jbar{color:#E9F7EF}.dark-bars .jbar i{background:#1C7A6C}.dark-bars .jbar.on i{background:var(--leaf)}
+.panel-dark{background:var(--pine-2);border-radius:20px;padding:22px}
+.jcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:28px}@media(max-width:980px){.jcards{grid-template-columns:1fr 1fr}}@media(max-width:640px){.jcards{grid-template-columns:1fr}}
+.jcard{background:#fff;border:1px solid var(--line);border-radius:22px;padding:14px 14px 20px;text-decoration:none;color:var(--ink);display:block}
+.jcard:hover{border-color:var(--pine);color:var(--ink)}
+.jvis{height:170px;border-radius:16px;display:flex;align-items:flex-end;padding:18px;background:var(--mist);overflow:hidden}
+.jvis.PRIX{background:var(--pine);align-items:center}.jvis.QUARTIER{background:#FFF1D6}
+.jvis>b{font-size:40px;font-weight:800;line-height:.95;color:var(--pine)}.jvis.QUARTIER>b{color:#7A4B00}
+.jcard h3{margin:12px 6px 8px;font-size:22px;line-height:1.15;font-weight:700}.jcard p{margin:0 6px;color:var(--text);font-size:15px}.jcard .meta{margin-top:12px;color:var(--stone);font-size:13.5px}
+.article-grid{display:grid;grid-template-columns:minmax(0,760px) minmax(260px,380px);gap:clamp(32px,5vw,72px);align-items:start}@media(max-width:980px){.article-grid{grid-template-columns:1fr}}
+.article h1{font-size:clamp(36px,5vw,56px);line-height:1.02;margin-top:16px}
+.article .chapo{margin:18px 0 0;font-size:20px;color:var(--text);line-height:1.5}
+.article .meta{margin:16px 0 0;color:var(--stone);font-size:14.5px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:30px}@media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}.kpi span{color:var(--stone);font-size:14px}.kpi b{display:block;font-size:clamp(20px,2vw,26px);margin:6px 0 2px;font-weight:800;white-space:nowrap}.kpi small{font-size:13px;color:var(--stone)}
+.figure{margin:30px 0 0;background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px}.figure figcaption{font-weight:700;margin-bottom:16px}
+.prose-a h2{font-size:clamp(24px,2.6vw,30px);margin:36px 0 10px;font-weight:700;line-height:1.15}.prose-a p,.prose-a li{font-size:18px;line-height:1.65;color:var(--text)}.prose-a p{margin:0 0 16px}
+.note-box{margin-top:30px;background:var(--mist);border-radius:18px;padding:20px 22px;font-size:15.5px;color:var(--text)}
+.side{position:sticky;top:20px;display:flex;flex-direction:column;gap:18px}.side .box{background:#fff;border:1px solid var(--line);border-radius:22px;padding:22px}
+.side .box h2{margin:0 0 6px;font-size:22px;font-weight:700}.side .dark-box{background:var(--pine);color:#fff;border-radius:22px;padding:22px}.side .dark-box a{color:var(--mint);display:block;margin-top:12px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 """
 
@@ -192,8 +223,8 @@ def header(dark: bool = False) -> str:
     links = "".join(f'<a class="opt" href="{e(immo100.place_url(slug))}">{e(c["label"])}</a>' for slug, c in CITIES.items())
     return (f'<header class="top"><a class="brand" href="{e(immo100.url())}"><img src="{e(immo100.asset_url("icone.svg"))}" '
             f'alt="" width="38" height="38"><span><b class="d">Immo100</b><small>L\'annuaire des agences immobilières</small>'
-            f'</span></a><nav aria-label="Navigation principale">{links}<a class="opt" href="{e(immo100.url("classement/"))}">'
-            f'Comment nous classons</a><a class="pro" href="{e(immo100.url("agences/"))}">Vous êtes une agence</a></nav></header>')
+            f'</span></a><nav aria-label="Navigation principale">{links}<a class="opt" href="{e(immo100.url("journal/"))}">Le journal</a>'
+            f'<a class="opt" href="{e(immo100.url("classement/"))}">Comment nous classons</a><a class="pro" href="{e(immo100.url("agences/"))}">Vous êtes une agence</a></nav></header>')
 
 
 def layout(*, title: str, description: str, canonical: str, body: str, jsonld: list | None = None,
@@ -729,10 +760,10 @@ def message_page(title: str, text: str, status_label: str = "") -> str:
     return layout(title=f"{title} · Immo100", description=text, canonical=immo100.url(), body=body, robots="noindex,follow")
 
 
-def sitemap(agencies: list[DirectoryAgency], zone_slugs: list[str]) -> str:
-    urls = [immo100.url(), immo100.url("agences/"), immo100.url("classement/")] + \
+def sitemap(agencies: list[DirectoryAgency], zone_slugs: list[str], articles: list | None = None) -> str:
+    urls = [immo100.url(), immo100.url("agences/"), immo100.url("classement/"), immo100.url("journal/")] + \
         [immo100.place_url(c) for c in CITIES] + [immo100.place_url(z) for z in zone_slugs] + \
-        [immo100.agency_url(a) for a in agencies]
+        [immo100.url(f"journal/{a.slug}/") for a in articles or []] + [immo100.agency_url(a) for a in agencies]
     body = "".join(f"<url><loc>{e(u)}</loc></url>" for u in urls)
     return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
 
