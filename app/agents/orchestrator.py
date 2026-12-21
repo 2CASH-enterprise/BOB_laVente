@@ -87,6 +87,9 @@ async def _create_with_retries(llm_client: LLMClient, **kwargs) -> dict:
             return await llm_client.create_message(**kwargs)
         except Exception as exc:  # noqa: BLE001
             if attempt >= len(delays) or not is_transient_llm_error(exc):
+                from app.services import watchdog
+
+                watchdog.note_ai_failure(exc)  # lot 143 : clé refusée → le veilleur vérifie et prévient tout de suite
                 raise
             logger.warning("Erreur passagère du service d'IA (%s), nouvel essai dans %ss", type(exc).__name__, delays[attempt])
             await asyncio.sleep(delays[attempt])

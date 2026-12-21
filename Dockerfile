@@ -7,8 +7,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Lot 143 — constraints.txt fige les versions de TOUTES les bibliothèques (y compris celles installées en cascade).
+COPY requirements.txt constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # Lot 87 — modèle de détourage (IS-Net « isnet-general-use », licence Apache 2.0) intégré à l'image, vérifié par son
 # empreinte : jamais téléchargé pendant que Bob sert les clients.

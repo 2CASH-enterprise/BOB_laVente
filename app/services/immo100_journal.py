@@ -369,7 +369,10 @@ async def ai_write(prompt: str) -> tuple[dict | None, int, str | None]:
         raw = json.loads(content or "{}")
         return (raw if isinstance(raw, dict) else None), tokens, None if isinstance(raw, dict) else "Réponse illisible."
     except Exception as exc:  # noqa: BLE001
-        logger.warning("Journal Immo100 : brouillon non préparé (%s)", type(exc).__name__)
+        from app.services import watchdog
+
+        watchdog.note_ai_failure(exc)  # lot 143
+        logger.warning("Journal Immo100 : brouillon non préparé (%s, %s)", type(exc).__name__, getattr(exc, "status_code", "-"))
         return None, 0, f"L'IA n'a pas répondu ({type(exc).__name__})."
 
 

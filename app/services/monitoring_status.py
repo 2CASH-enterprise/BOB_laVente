@@ -171,6 +171,9 @@ async def checks(db, now: datetime | None = None) -> dict:
         out.append(_check("ai", "IA (Mistral)" if settings.llm_provider == "mistral" else "IA", "warn" if ai_errors else "ok",
                           (f"{ai_errors} erreur{'s' if ai_errors > 1 else ''} en 1 h · " if ai_errors else "")
                           + (f"dernière réponse {_ago(last_ai, now)}" if last_ai else "aucune réponse encore")))
+    from app.services import watchdog
+
+    out.append(await asyncio.to_thread(watchdog.ai_check_view, now))  # lot 143 : clé acceptée, refusée, échéance
 
     # Jetons WhatsApp / Meta : boutiques dont un envoi a été refusé pour jeton expiré ces dernières 24 h.
     accounts = (await db.execute(select(func.count(WhatsAppAccount.id)).join(Tenant, Tenant.id == WhatsAppAccount.tenant_id)

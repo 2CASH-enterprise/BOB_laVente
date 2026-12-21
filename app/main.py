@@ -158,6 +158,17 @@ app.include_router(superadmin_immo100_router)  # lot 140
 app.include_router(immo100_space_router)  # lot 141
 app.include_router(superadmin_journal_router)  # lot 142
 
+
+@app.on_event("startup")
+async def _start_watchdog() -> None:
+    """Lot 143 — le veilleur tourne dans l'API : il prévient même quand le worker est arrêté."""
+    import asyncio
+
+    from app.services import watchdog
+
+    if get_settings().watchdog_enabled:
+        app.state.watchdog_task = asyncio.create_task(watchdog.loop())
+
 class FreshPages(StaticFiles):
     """
     Lot 78 C — pages (HTML), service worker et manifeste toujours revalidés auprès du serveur (« no-cache » + ETag :
