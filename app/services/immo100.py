@@ -350,7 +350,7 @@ def outcome_message(agency: DirectoryAgency, outcome: str) -> str:
 
 async def submit_request(db, agency: DirectoryAgency, *, project: str, message: str, name: str | None,
                          email: str | None, phone: str | None, now: datetime | None = None,
-                         confirm_client: bool = True) -> DirectoryRequest:
+                         confirm_client: bool = True, qr_id=None) -> DirectoryRequest:
     """Enregistre la demande ; la transmet si l'agence est joignable, que ce n'est pas un vendeur et que le quota du
     mois n'est pas atteint ; sinon, au plus un message sans données par mois à l'agence."""
     now = now or now_utc()
@@ -364,7 +364,7 @@ async def submit_request(db, agency: DirectoryAgency, *, project: str, message: 
     else:
         outcome = "SENT"
     req = DirectoryRequest(agency_id=agency.id, month=month, project=project, message=message, client_name=name,
-                           client_email=email, client_phone=phone, consent_at=now, outcome=outcome)
+                           client_email=email, client_phone=phone, consent_at=now, outcome=outcome, qr_id=qr_id)
     db.add(req)
     notice = outcome != "SENT" and agency.notice_month != month
     if notice:

@@ -60,3 +60,11 @@ def alerts_task() -> dict:
     from app.services.immo100_alerts import run
 
     return asyncio.run(_with_db(run))
+
+
+@celery_app.task(name="app.workers.immo100.kit_report_task")
+def kit_report_task() -> dict:
+    """Lot 145 — le 1er du mois : rapport des QR codes du mois écoulé à chaque agence."""
+    from app.services.immo100_kit import monthly_reports
+
+    return asyncio.run(_with_db(monthly_reports))

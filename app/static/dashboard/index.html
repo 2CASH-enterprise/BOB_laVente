@@ -1100,6 +1100,7 @@
           </div>
         </div>
       </div>
+          <div class="card" id="immo-kit" style="margin-top: 16px;"></div>
     </section>
     <section id="tab-conversations" class="hidden">
       <div id="conv-list">
@@ -5634,6 +5635,87 @@ function renderImmoFiche(f) {
 
 async function loadImmoFiche() {
   try { renderImmoFiche(await api("/api/v1/tenants/me/immo100")); } catch (e) { toast(e.message, "error"); }
+  loadImmoKit();
+}
+
+// ---- Lot 145 : « Mon kit Immo100 » ----
+const IMMO_KIT_ACTIONS = {
+  VITRINE: [["A4", () => openImmoKitPage("VITRINE", "A4")], ["A3", () => openImmoKitPage("VITRINE", "A3")]],
+  AUTOCOLLANT: [["Ouvrir", () => openImmoKitPage("AUTOCOLLANT")]],
+  CARTE: [["Ouvrir", () => openImmoKitPage("CARTE")]],
+  ENTETE: [["Télécharger", () => downloadImmoKit("ENTETE", "png", "bandeau-en-tete-immo100.png")]],
+  SIGNATURE: [["Copier", () => copyImmoKit("SIGNATURE")]],
+  BADGE: [["Copier le code", () => copyImmoKit("BADGE")]],
+  RESEAUX: [["Télécharger", () => downloadImmoKit("RESEAUX", "png", "immo100-reseaux.png")]],
+  QR: [["PNG", () => downloadImmoKit("QR", "png", "qr-immo100.png")], ["SVG", () => downloadImmoKit("QR", "svg", "qr-immo100.svg")]],
+};
+
+function runImmoKit(support, i) {
+  const action = (IMMO_KIT_ACTIONS[support] || [])[i];
+  if (action) action[1]();
+}
+
+async function loadImmoKit() {
+  const box = document.getElementById("immo-kit");
+  if (!box) return;
+  let k;
+  try { k = await api("/api/v1/tenants/me/immo100/kit"); } catch (e) { box.innerHTML = ""; return; }
+  if (!k.available) {
+    box.innerHTML = `<div class="label" style="font-weight: 600;">Mon kit Immo100</div><p style="margin: 6px 0 0; font-size: 13px; color: var(--muted);">Affiche vitrine, autocollant, cartes de visite, papier à en-tête, signature e-mail, affiches de vos biens : votre kit QR sera disponible dès l'ouverture d'immo100.fr.</p>`;
+    return;
+  }
+  const scans = (s) => `${s.scans} scan${s.scans > 1 ? "s" : ""}`;
+  const bySupport = k.month.supports.length ? k.month.supports.map((x) => `<tr><td>${esc(x.label)}</td><td style="text-align: right;">${x.scans}</td><td style="text-align: right;">${x.requests}</td></tr>`).join("")
+    : `<tr><td colspan="3" style="color: var(--muted);">Aucun scan pour l'instant ce mois-ci.</td></tr>`;
+  const biens = k.month.biens.length ? `<p style="margin: 10px 0 4px; font-weight: 600;">Affiches de biens les plus scannées</p>` + k.month.biens.map((b) => `<div>${esc(b.label)} · ${b.scans} scan${b.scans > 1 ? "s" : ""}</div>`).join("") : "";
+  const cards = k.supports.map((x) => `<div style="border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px;">
+      <b style="font-size: 14px;">${esc(x.label)}</b><span style="font-size: 12px; color: var(--muted);">${esc(x.description)}</span>
+      <span style="font-size: 12px; color: var(--muted);">${esc(x.url)}</span>
+      <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">${(IMMO_KIT_ACTIONS[x.support] || []).map(([label], i) => `<button class="action secondary" onclick="runImmoKit(${jsArg(x.support)}, ${i})">${esc(label)}</button>`).join("")}</div></div>`).join("");
+  const listings = k.listings.length ? k.listings.map((l) => `<div style="display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border);">
+      <div style="flex: 1;"><b>${esc(l.title)}</b>${l.missing.length ? `<div style="font-size: 12px; color: var(--muted);">Pour une affiche complète, ajoutez : ${esc(l.missing.join(", "))}.</div>` : `<div style="font-size: 12px; color: var(--muted);">Mentions principales renseignées.</div>`}</div>
+      <button class="action secondary" onclick="openImmoKitBien(${jsArg(l.id)}, 'A4')">A4</button><button class="action secondary" onclick="openImmoKitBien(${jsArg(l.id)}, 'A3')">A3</button></div>`).join("")
+    : `<p style="margin: 0; color: var(--muted);">Aucun bien disponible. Ajoutez un bien dans Annonces pour créer son affiche.</p>`;
+  box.innerHTML = `<div class="label" style="font-weight: 600;">Mon kit Immo100</div>
+    <p style="margin: 4px 0 12px; font-size: 13px; color: var(--muted);">Un QR code par support : chacun mène à votre fiche Immo100, et plus tard à Bob, sans rien réimprimer. Les scans sont comptés sans aucune donnée personnelle.</p>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">${cards}</div>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px;">
+      <div style="flex: 1; min-width: 260px;"><p style="margin: 0 0 6px; font-weight: 600;">Affiches de vos biens</p>${listings}<p style="margin: 6px 0 0; font-size: 11.5px; color: var(--muted);">Cette liste est une aide : vous restez responsable des mentions de vos annonces.</p></div>
+      <div style="flex: 1; min-width: 260px; font-size: 13px;"><p style="margin: 0 0 6px; font-weight: 600;">D'où viennent vos visiteurs ce mois-ci : ${scans(k.month)}, ${k.month.requests} demande${k.month.requests > 1 ? "s" : ""} après un scan</p>
+        <table style="width: 100%; font-size: 13px;"><thead><tr><th style="text-align: left;">Support</th><th style="text-align: right;">Scans</th><th style="text-align: right;">Demandes</th></tr></thead><tbody>${bySupport}</tbody></table>${biens}
+        <p style="margin: 8px 0 0; color: var(--muted); font-size: 12px;">Le mois dernier : ${scans(k.previous)}, ${k.previous.requests} demande${k.previous.requests > 1 ? "s" : ""}. Un rapport vous est envoyé par e-mail le 1er de chaque mois.</p></div></div>`;
+}
+
+function openImmoKitPage(support, size) {
+  openPosterPage(`/api/v1/tenants/me/immo100/kit/${support}${size ? "?taille=" + size : ""}`);
+}
+
+function openImmoKitBien(id, size) {
+  openPosterPage(`/api/v1/tenants/me/immo100/kit/bien/${encodeURIComponent(id)}?taille=${size}`);
+}
+
+async function downloadImmoKit(support, format, filename) {
+  try {
+    const r = await fetch(API_BASE + `/api/v1/tenants/me/immo100/kit/${support}?format=${format}`, { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Téléchargement impossible.");
+    const url = URL.createObjectURL(await r.blob());
+    const link = document.createElement("a");
+    link.href = url; link.download = filename; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function copyImmoKit(support) {
+  try {
+    const { html } = await api(`/api/v1/tenants/me/immo100/kit/${support}`);
+    if (support === "SIGNATURE" && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([html], { type: "text/plain" }) })]);
+      toast("Signature copiée : collez-la dans les réglages de signature de Gmail ou d'Outlook.");
+    } else {
+      await navigator.clipboard.writeText(html);
+      toast(support === "BADGE" ? "Code copié : collez-le sur votre site, là où vous voulez afficher le badge." : "Copié.");
+    }
+  } catch (e) { toast(e.message || "Copie impossible.", "error"); }
 }
 
 async function saveImmoFiche() {

@@ -112,6 +112,8 @@ _LIVING = [
     ("parking", "Stationnement", "Ex. place en sous-sol"), ("heating", "Chauffage", "Ex. individuel gaz"),
     ("furnished", "Meublé", ""), ("charges", "Charges", "Location : charges mensuelles ; vente : charges de copropriété par an"),
     ("deposit", "Dépôt de garantie (location)", ""), _GES, _ENERGY, ("available_from", "Disponible à partir du", ""),
+    # Lot 145 — mention obligatoire des annonces de location en zone à loyer encadré (Lyon, Villeurbanne…).
+    ("rent_reference", "Loyer de référence majoré (zone encadrée)", "Location à Lyon : ex. 14,20 €/m²"),
 ]
 PROPERTY_COMMON_FIELDS = [
     ("highlights", "Points forts", "3 au plus, une ligne chacun"),
@@ -123,7 +125,10 @@ PROPERTY_CATEGORIES: dict[str, dict] = {
         "label": "Appartement",
         "key": _PROPERTY_BASE + [("surface", "Surface habitable (m²)", ""), ("rooms", "Pièces", "Ex. 3 pour un T3"), _DPE],
         "optional": _LIVING[:1] + [("floor", "Étage", "Ex. 3e sur 5"), ("elevator", "Ascenseur", "")] + _LIVING[1:]
-                    + [("condo", "Copropriété", "Nombre de lots, procédure en cours")],
+                    + [("condo", "Copropriété", "Nombre de lots, procédure en cours"),
+                       # Lot 145 — mentions obligatoires d'une annonce de vente en copropriété (affiche du bien).
+                       ("condo_lots", "Copropriété : nombre de lots", "Ex. 24"),
+                       ("condo_procedure", "Procédure en cours sur la copropriété", "Ex. aucune")],
         "questions": [],
     },
     "MAISON": {

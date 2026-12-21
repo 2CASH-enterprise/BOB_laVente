@@ -132,7 +132,9 @@ async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)
     near = [] if immo100.reachable(found) else await immo100.nearby(db, found)
     ads = await immo100.listings(db, found) if immo100.verified(found) else []
     listing = await _listing_of(db, found, request.query_params.get("bien"))
-    return _html(pages.agency_page(found, near, await _last_import(db, found.city), ads, listing))
+    src = (request.query_params.get("src") or "")[:10].upper()
+    return _html(pages.agency_page(found, near, await _last_import(db, found.city), ads, listing,
+                                   src if src.isalnum() else ""))
 
 
 async def _listing_of(db, agency, product_id: str | None) -> dict | None:
@@ -285,6 +287,7 @@ class RequestIn(BaseModel):
     phone: str = Field("", max_length=40)
     consent: bool = False
     website: str = Field("", max_length=200)  # piège à robots
+    src: str = Field("", max_length=12)  # lot 145 : QR code d'origine
 
 
 class ReportIn(BaseModel):
@@ -342,7 +345,10 @@ async def create_request(payload: RequestIn, request: Request, db: AsyncSession 
         raise _bad("email", "Indiquez votre e-mail ou votre téléphone, pour que l'agence puisse vous répondre.")
     if not payload.consent:
         raise _bad("consent", "Cochez la case pour accepter que vos coordonnées soient transmises à l'agence.")
-    req = await immo100.submit_request(db, agency, project=payload.project, message=message,
+    from app.services import immo100_kit
+
+    origin = await immo100_kit.source_of(db, agency, payload.src) if payload.src else None
+    req = await immo100.submit_request(db, agency, project=payload.project, message=message, qr_id=origin.id if origin else None,
                                        name=immo100.clean_text(payload.name, 80), email=email, phone=phone)
     near_html = "" if req.outcome == "SENT" else pages.nearby_html(await immo100.nearby(db, agency))
     return {"outcome": req.outcome, "message": immo100.outcome_message(agency, req.outcome), "nearby_html": near_html}
@@ -692,3 +698,32 @@ async def find_agency(request: Request, nom: str = "", db: AsyncSession = Depend
     return {"agences": [{"name": a.name, "place": zones.get(a.zone or "", {}).get("label") or a.commune or "",
                          "url": immo100.agency_url(a), "claim_url": immo100.claim_url(a), "verified": immo100.verified(a)}
                         for a in found]}
+
+
+
+# --- Lot 145 : kit QR ---------------------------------------------------------------------------------------------
+
+@router.get("/immo100/q/{code}", include_in_schema=False)
+async def short_link(code: str, request: Request, db: AsyncSession = Depends(get_db)) -> RedirectResponse:
+    """L'adresse courte d'un QR code : un scan compté (jamais de donnée personnelle), puis la destination du moment."""
+    from app.services import immo100_kit
+
+    qr = await immo100_kit.by_code(db, code)
+    if qr is None:
+        return RedirectResponse(immo100.url(), status_code=302)
+    await immo100_kit.scan(db, qr, request.headers.get("user-agent"))
+    return RedirectResponse(await immo100_kit.target(db, qr), status_code=302)  # 302 : la destination peut changer
+
+
+@router.get("/immo100/badge.svg", include_in_schema=False)
+async def badge_svg() -> Response:
+    from app.services import immo100_kit
+
+    return Response(immo100_kit.badge_svg(), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@router.get("/immo100/badge.png", include_in_schema=False)
+async def badge_png() -> Response:
+    from app.services import immo100_kit
+
+    return Response(immo100_kit.badge_png(), media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})

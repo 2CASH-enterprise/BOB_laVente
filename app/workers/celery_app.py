@@ -172,6 +172,11 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.immo100.alerts_task",
         "schedule": crontab(hour=7, minute=40),
     },
+    # Lot 145 : rapport mensuel des QR codes aux agences (le 1er du mois).
+    "immo100-kit-report": {
+        "task": "app.workers.immo100.kit_report_task",
+        "schedule": crontab(day_of_month=1, hour=8, minute=5),
+    },
     # Lot 113 : point exact des livraisons effacé 30 jours après la livraison.
     "positions-purge": {
         "task": "app.workers.positions.purge_positions_task",

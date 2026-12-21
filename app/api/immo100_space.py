@@ -117,3 +117,109 @@ async def delete_image(kind: str, user: CurrentUser = Depends(get_current_user),
     setattr(agency, field, None)
     await db.commit()
     return await _out(db, agency)
+
+
+# --- Lot 145 : « Mon kit Immo100 » ---------------------------------------------------------------------------------
+
+KIT_SUPPORTS = ("VITRINE", "AUTOCOLLANT", "CARTE", "ENTETE", "SIGNATURE", "BADGE", "RESEAUX", "QR")
+
+
+async def _kit_agency(db, user: CurrentUser):
+    from app.services import immo100_kit
+
+    agency = await _mine(db, user)
+    if not immo100.verified(agency):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Le kit est réservé aux agences vérifiées.")
+    if not immo100_kit.available():
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Votre kit sera disponible dès l'ouverture d'immo100.fr.")
+    return agency
+
+
+async def _profile(db, agency) -> dict:
+    from app.models.tenant import Tenant
+
+    tenant = await db.get(Tenant, agency.tenant_id)
+    return (tenant.real_estate_profile or {}) if tenant else {}
+
+
+@router.get("/kit")
+async def kit(user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from app.models.product import Product
+    from app.services import immo100_kit as k
+    from app.services.product_sheets import estate_status
+
+    agency = await _mine(db, user)
+    if not k.available() or not immo100.verified(agency):
+        return {"available": False}
+    supports = []
+    today = k.now_utc().astimezone(immo100.PARIS).date()
+    first, end = k.month_bounds(today)
+    prev_first, prev_end = k.month_bounds(first - timedelta(days=1))
+    for code in KIT_SUPPORTS:
+        qr = await k.qr_for(db, agency, code)
+        label, desc = k.SUPPORTS[code]
+        supports.append({"support": code, "label": label, "description": desc, "url": k.short_label(qr)})
+    rows = (await db.execute(select(Product).where(Product.tenant_id == agency.tenant_id, Product.active.is_(True))
+                             .order_by(Product.created_at.desc()).limit(100))).scalars().all()
+    listings = [{"id": str(p.id), "title": p.name, "missing": k.compliance(p)} for p in rows if estate_status(p) == "Disponible"]
+    return {"available": True, "supports": supports, "listings": listings,
+            "month": await k.stats(db, agency, first, end), "previous": await k.stats(db, agency, prev_first, prev_end)}
+
+
+@router.get("/kit/bien/{product_id}")
+async def kit_bien(product_id: str, taille: str = "A4", user: CurrentUser = Depends(get_current_user),
+                   db: AsyncSession = Depends(get_db)):
+    import uuid as _uuid
+
+    from fastapi.responses import HTMLResponse
+
+    from app.models.product import Product
+    from app.services import immo100_kit as k
+
+    agency = await _kit_agency(db, user)
+    try:
+        product = await db.get(Product, _uuid.UUID(product_id[:36]))
+    except ValueError:
+        product = None
+    if product is None or product.tenant_id != agency.tenant_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Bien introuvable.")
+    qr = await k.qr_for(db, agency, "BIEN", product)
+    return HTMLResponse(k.bien(agency, product, qr, await _profile(db, agency), "A3" if taille == "A3" else "A4"),
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.get("/kit/{support}")
+async def kit_support(support: str, taille: str = "A4", format: str = "png", user: CurrentUser = Depends(get_current_user),
+                      db: AsyncSession = Depends(get_db)):
+    from fastapi.responses import HTMLResponse, Response
+
+    from app.models.user import User
+    from app.services import immo100_kit as k
+
+    if support not in KIT_SUPPORTS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    agency = await _kit_agency(db, user)
+    qr = await k.qr_for(db, agency, support)
+    no_store = {"Cache-Control": "no-store"}
+    if support == "VITRINE":
+        return HTMLResponse(k.vitrine(agency, qr, "A3" if taille == "A3" else "A4"), headers=no_store)
+    if support == "AUTOCOLLANT":
+        return HTMLResponse(k.autocollant(agency, qr), headers=no_store)
+    if support == "CARTE":
+        return HTMLResponse(k.carte(agency, qr), headers=no_store)
+    if support == "ENTETE":
+        return Response(k.entete_png(agency, qr, await _profile(db, agency)), media_type="image/png", headers=no_store)
+    if support == "RESEAUX":
+        return Response(k.reseaux_png(agency, qr), media_type="image/png", headers=no_store)
+    if support == "QR":
+        if format == "svg":
+            return Response(k.qr_svg(k.short_url(qr)), media_type="image/svg+xml", headers=no_store)
+        return Response(k.qr_png(k.short_url(qr)), media_type="image/png", headers=no_store)
+    if support == "SIGNATURE":
+        me = await db.get(User, user.user_id)
+        return {"html": k.signature_html(agency, qr, me.full_name if me else None, None)}
+    return {"html": k.badge_snippet(qr)}

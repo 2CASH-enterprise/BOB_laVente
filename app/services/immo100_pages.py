@@ -481,7 +481,7 @@ def place_page(*, city: str, zone: dict | None, agencies: list[DirectoryAgency],
                   next_url=f"{base}?page={page + 1}" if page < pages else None)
 
 
-def _request_panel(agency: DirectoryAgency, listing: dict | None = None) -> str:
+def _request_panel(agency: DirectoryAgency, listing: dict | None = None, src: str = "") -> str:
     chosen = "LOCATION" if listing and listing["price"].endswith("/ mois") else "ACHAT"
     pills = "".join(f'<label><input type="radio" name="project" value="{k}"{" checked" if k == chosen else ""}>'
                     f'<span>{e(v.split(" (")[0])}</span></label>' for k, v in immo100.PROJECTS.items())
@@ -492,7 +492,7 @@ def _request_panel(agency: DirectoryAgency, listing: dict | None = None) -> str:
 <p class="state"><i></i>Reçoit les demandes sur Immo100</p>
 <h2 class="d" id="ask-title">Écrire à cette agence</h2>
 <p class="muted" style="margin:0 0 16px">Votre demande lui est transmise par e-mail. Elle vous répond directement.</p>
-{about}<form id="ask" novalidate>
+{about}<form id="ask" novalidate>{f'<input type="hidden" name="src" value="{e(src)}">' if src else ""}
 <fieldset class="pills"><legend>Votre projet</legend>{pills}</fieldset>
 <label class="field">Votre demande<textarea name="message" maxlength="1500" required placeholder="Par exemple : un T3 à acheter dans le quartier">{e(prefill)}</textarea></label>
 <label class="field">Votre prénom (facultatif)<input name="name" maxlength="80" autocomplete="given-name"></label>
@@ -595,7 +595,7 @@ def _listing_cards(listings: list[dict]) -> str:
 
 
 def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listings: list[dict] | None = None,
-                listing: dict | None = None) -> str:
+                listing: dict | None = None, src: str = "") -> str:
     zone = all_zones().get(agency.zone or "")
     conf = CITIES.get(agency.city, {})
     items = [("Immo100", immo100.url())]
@@ -616,7 +616,7 @@ def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listin
                       ("Site", immo100.site_label(agency.public_website))]
     facts_html = "".join(f"<dt>{e(k)}</dt><dd>{e(v)}</dd>" for k, v in facts if v)
     source = f"Données Sirene (Insee){', mises à jour le ' + updated if updated else ''}."
-    panel = _request_panel(agency, listing) if immo100.reachable(agency) else _unreachable_panel(near)
+    panel = _request_panel(agency, listing, src) if immo100.reachable(agency) else _unreachable_panel(near)
     if is_verified:
         logo = f'<img src="{e(immo100.media_url(agency.logo_url))}" alt="Logo de {e(agency.name)}">' if agency.logo_url else ""
         contact = []

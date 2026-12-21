@@ -65,6 +65,7 @@ class DirectoryAgency(Base):
     description: Mapped[str | None] = mapped_column(Text)
     logo_url: Mapped[str | None] = mapped_column(String(500))
     photo_url: Mapped[str | None] = mapped_column(String(500))
+    qr_report_month: Mapped[str | None] = mapped_column(String(7))  # lot 145 : dernier rapport mensuel des QR codes
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -84,6 +85,7 @@ class DirectoryRequest(Base):
     client_phone: Mapped[str | None] = mapped_column(String(20))
     consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     outcome: Mapped[str] = mapped_column(String(10), nullable=False)        # SENT, QUOTA, SELLER
+    qr_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_qr_codes.id", ondelete="SET NULL"))  # lot 145
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -206,3 +208,32 @@ class DirectoryAlert(Base):
     sent_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AgencyQrCode(Base):
+    """Lot 145 — un QR code d'une agence vérifiée : un par support (vitrine, carte de visite…) et un par affiche de bien.
+    Adresse courte /q/<code> qui ne change jamais ; la destination, elle, peut changer (fiche aujourd'hui, Bob demain)."""
+
+    __tablename__ = "immo100_qr_codes"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agency_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_agencies.id", ondelete="CASCADE"),
+                                                 nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(10), nullable=False, unique=True)
+    support: Mapped[str] = mapped_column(String(12), nullable=False)
+    product_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("products.id", ondelete="SET NULL"))
+    label: Mapped[str | None] = mapped_column(String(160))
+    scans: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_scan_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AgencyQrScan(Base):
+    """Lot 145 — scans comptés par jour et par QR code : aucun identifiant, aucune adresse IP."""
+
+    __tablename__ = "immo100_qr_scans"
+
+    qr_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_qr_codes.id", ondelete="CASCADE"),
+                                             primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
