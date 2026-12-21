@@ -5,7 +5,9 @@ Lot 140 — Immo100 : pages publiques de l'annuaire (servies sous agenc-ai.com/i
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from pathlib import Path
+
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +22,17 @@ from app.services.immo100_sirene import CITIES, all_zones
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["immo100"])
 HTML_HEADERS = {"Cache-Control": "public, max-age=300"}
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static" / "immo100"
+ASSETS = {"icone.svg": "image/svg+xml", "icone-32.png": "image/png", "icone-512.png": "image/png",
+          "apple-touch-icon.png": "image/png", "immo100-logo.jpg": "image/jpeg"}
+
+
+def _moved(request: Request) -> RedirectResponse | None:
+    """Lot 140 b : une page demandée ailleurs que sur le domaine d'Immo100 y est redirigée (301), à la même adresse."""
+    path = request.url.path
+    after = path.split("/immo100/", 1)[1] if "/immo100/" in path else ""
+    target = immo100.canonical_redirect(request.headers.get("host"), after, request.url.query)
+    return RedirectResponse(target, status_code=301) if target else None
 
 
 def _html(content: str, code: int = 200) -> HTMLResponse:
@@ -42,8 +55,39 @@ async def _last_import(db, city: str) -> str | None:
 # --- Pages ---------------------------------------------------------------------------------------------------------
 
 @router.get("/immo100/", response_class=HTMLResponse, include_in_schema=False)
-async def home(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
-    return _html(pages.home_page(await immo100.counts_by_city(db)))
+async def home(request: Request, db: AsyncSession = Depends(get_db)):
+    if moved := _moved(request):
+        return moved
+    return _html(pages.home_page(await immo100.counts_by_city(db), await immo100.counts_by_zone(db)))
+
+
+@router.get("/immo100/agences/", response_class=HTMLResponse, include_in_schema=False)
+async def for_agencies(request: Request):
+    return _moved(request) or _html(pages.agencies_page())
+
+
+@router.get("/immo100/recherche/", response_class=HTMLResponse, include_in_schema=False)
+async def search(request: Request, q: str = "", db: AsyncSession = Depends(get_db)):
+    """Un quartier, un arrondissement, un code postal ou une ville mènent à leur page ; sinon les agences par nom."""
+    if moved := _moved(request):
+        return moved
+    query = " ".join(q.split())[:80]
+    place_slug = immo100.resolve_place(query)
+    if place_slug:
+        return RedirectResponse(immo100.place_url(place_slug), status_code=303)
+    return HTMLResponse(pages.search_page(query, await immo100.search_agencies(db, query)))
+
+
+@router.get("/immo100/robots.txt", include_in_schema=False)
+async def robots() -> PlainTextResponse:
+    return PlainTextResponse(pages.robots_txt())
+
+
+@router.get("/immo100/static/{name}", include_in_schema=False)
+async def asset(name: str):
+    if name not in ASSETS:
+        return Response(status_code=404)
+    return FileResponse(STATIC_DIR / name, media_type=ASSETS[name], headers={"Cache-Control": "public, max-age=604800"})
 
 
 @router.get("/immo100", include_in_schema=False)
@@ -52,12 +96,14 @@ async def home_slash() -> RedirectResponse:
 
 
 @router.get("/immo100/classement/", response_class=HTMLResponse, include_in_schema=False)
-async def ranking() -> HTMLResponse:
-    return _html(pages.ranking_page())
+async def ranking(request: Request):
+    return _moved(request) or _html(pages.ranking_page())
 
 
 @router.get("/immo100/agences-immobilieres/{slug}/", response_class=HTMLResponse, include_in_schema=False)
-async def place(slug: str, request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+async def place(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
+    if moved := _moved(request):
+        return moved
     zone = all_zones().get(slug)
     city = zone["city"] if zone else (slug if slug in CITIES else None)
     if city is None:
@@ -73,6 +119,8 @@ async def place(slug: str, request: Request, db: AsyncSession = Depends(get_db))
 
 @router.get("/immo100/agence/{slug}/", response_class=HTMLResponse, include_in_schema=False)
 async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
+    if moved := _moved(request):
+        return moved
     found = await immo100.by_slug(db, slug)
     if found is None:
         return _html(pages.message_page("Fiche introuvable", "Cette agence n'est pas dans l'annuaire Immo100."), 404)
@@ -86,7 +134,9 @@ async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)
 
 
 @router.get("/immo100/sitemap.xml", include_in_schema=False)
-async def sitemap(db: AsyncSession = Depends(get_db)) -> Response:
+async def sitemap(request: Request, db: AsyncSession = Depends(get_db)) -> Response:
+    if moved := _moved(request):
+        return moved
     agencies = await immo100.agencies_of(db)
     return Response(pages.sitemap(agencies, list(all_zones())), media_type="application/xml")
 

@@ -59,12 +59,39 @@ def site_root() -> str:
     return base[:-4] if base.endswith("/bob") else base
 
 
+def own_site() -> str:
+    """Le domaine propre d'Immo100 (lot 140 b), sans barre finale ; vide tant qu'il n'est pas en service."""
+    return get_settings().immo100_site_url.strip().rstrip("/")
+
+
 def url(path: str = "") -> str:
-    return f"{site_root()}/immo100/{path.lstrip('/')}"
+    site = own_site()
+    return f"{site}/{path.lstrip('/')}" if site else f"{site_root()}/immo100/{path.lstrip('/')}"
 
 
 def api_url(path: str = "") -> str:
+    """Sur le domaine propre, nginx relaie /api/ vers /api/v1/immo100/ (même domaine que la page)."""
+    site = own_site()
+    if site:
+        return f"{site}/api/{path.lstrip('/')}"
     return f"{get_settings().public_base_url.rstrip('/')}/api/v1/immo100/{path.lstrip('/')}"
+
+
+def asset_url(name: str) -> str:
+    return url(f"static/{name}")
+
+
+def canonical_redirect(host: str | None, path_after_prefix: str, query: str = "") -> str | None:
+    """Adresse du domaine propre si la page a été demandée ailleurs (agenc-ai.com/immo100/…, www.) ; sinon None."""
+    site = own_site()
+    if not site:
+        return None
+    from urllib.parse import urlparse
+
+    if (host or "").split(":")[0].lower() == (urlparse(site).hostname or "").lower():
+        return None
+    target = url(path_after_prefix)
+    return f"{target}?{query}" if query else target
 
 
 def agency_url(agency: DirectoryAgency) -> str:
@@ -379,3 +406,55 @@ def city_of_zone(zone: str | None) -> str | None:
 
 def city_label(city: str) -> str:
     return CITIES.get(city, {}).get("label", city)
+
+
+# --- Recherche (lot 140 b) -----------------------------------------------------------------------------------------
+
+# Quartiers connus → arrondissement (Lyon). Un nom de quartier mène à la page de son arrondissement.
+PLACE_ALIASES = {
+    "terreaux": "lyon-1er", "pentes": "lyon-1er", "presqu ile": "lyon-2e", "bellecour": "lyon-2e",
+    "confluence": "lyon-2e", "perrache": "lyon-2e", "ainay": "lyon-2e", "part dieu": "lyon-3e",
+    "montchat": "lyon-3e", "croix rousse": "lyon-4e", "vieux lyon": "lyon-5e", "fourviere": "lyon-5e",
+    "point du jour": "lyon-5e", "brotteaux": "lyon-6e", "tete d or": "lyon-6e", "guillotiere": "lyon-7e",
+    "gerland": "lyon-7e", "jean mace": "lyon-7e", "monplaisir": "lyon-8e", "etats unis": "lyon-8e",
+    "vaise": "lyon-9e", "la duchere": "lyon-9e",
+}
+
+
+def _words(text: str | None) -> str:
+    from app.services.immo100_sirene import plain
+
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", plain(text)).split())
+
+
+def resolve_place(query: str | None) -> str | None:
+    """« Lyon 3e », « lyon 3 », « 69003 », « Croix-Rousse », « Rennes 35200 », « Lyon » → slug de la page ; sinon None."""
+    q = _words(query)
+    if not q:
+        return None
+    zones = all_zones()
+    for code in re.findall(r"\b\d{5}\b", q):
+        for slug, zone in zones.items():
+            if zone["postal_code"] == code:
+                return slug
+    match = re.search(r"\blyon\s*([1-9])\s*(?:e|er|eme|ieme|em)?\b", q) or re.fullmatch(r"([1-9])\s*(?:e|er|eme|ieme)", q)
+    if match:
+        n = match.group(1)
+        return "lyon-1er" if n == "1" else f"lyon-{n}e"
+    for alias, slug in PLACE_ALIASES.items():
+        if re.search(rf"\b{alias}\b", q):
+            return slug
+    for city, conf in CITIES.items():
+        if q == _words(conf["label"]):
+            return city
+    return None
+
+
+async def search_agencies(db, query: str | None, limit: int = 40) -> list[DirectoryAgency]:
+    """Agences dont le nom (ou la raison sociale) contient tous les mots cherchés, sans accents ni majuscules."""
+    words = [w for w in _words(query).split() if len(w) >= 2]
+    if not words:
+        return []
+    found = [a for a in await agencies_of(db)
+             if all(w in _words(f"{a.name} {a.legal_name or ''}") for w in words)]
+    return ranked(found)[:limit]

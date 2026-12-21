@@ -1,6 +1,9 @@
 """
-Lot 140 — Immo100 : pages publiques de l'annuaire, écrites par le serveur pour que Google les lise
-(agenc-ai.com/immo100/…). Charte du site AgenC'AI (Plus Jakarta Sans, vert #075E54), maquette validée le 20/12.
+Lot 140 / 140 b — Immo100 : pages publiques de l'annuaire, écrites par le serveur pour que Google les lise.
+Design « premium » validé le 21/12 : le plan de la ville (arrondissements de Lyon de part et d'autre du Rhône,
+secteurs de Rennes de part et d'autre de la Vilaine) est l'élément signature ; couleurs du logo Immo100 (vert
+profond #0A4F45, vert vif #2FD16B réservé aux actions et au quartier choisi) ; Bricolage Grotesque pour les titres,
+Instrument Sans pour le texte. Pas de photos d'illustration.
 """
 import json
 from html import escape
@@ -9,82 +12,168 @@ from app.models.immo100 import DirectoryAgency
 from app.services import immo100
 from app.services.immo100_sirene import CITIES, all_zones
 
-FAVICONS = ('<link rel="icon" href="/bob/brand/favicon.ico" sizes="any">'
-            '<link rel="icon" type="image/png" href="/bob/brand/icone-32.png">'
-            '<link rel="apple-touch-icon" href="/bob/brand/apple-touch-icon.png">')
+FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
+         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+         '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;'
+         '12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">')
 
 CSS = """
+:root{--pine:#0A4F45;--pine-2:#0F6357;--leaf:#2FD16B;--leaf-ink:#0A2E28;--paper:#F5F8F6;--mist:#E7F0EB;--ink:#10221D;--text:#3F514B;--stone:#586A64;--line:#D5E0DA;--mint:#CBEBDA}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#F5FCF8;color:#111F18;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:16px;line-height:1.55}
-a{color:#075E54}a:hover{color:#111F18}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-header.top{background:#075E54;color:#fff}
-header.top .wrap{display:flex;align-items:center;gap:12px;min-height:64px}
-.logo{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}
-.logo b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em}.logo small{display:block;font-size:11px;color:#DCF8C6}
-.mark{width:36px;height:36px;border-radius:11px;background:#25D366;display:flex;align-items:center;justify-content:center;flex:0 0 36px}
-.top nav{margin-left:auto;display:flex;gap:18px;font-size:14px;font-weight:600}.top nav a{color:#fff;text-decoration:none}
-main{padding:22px 0 48px}
-.crumbs{font-size:13px;color:#3D5A4F;margin:0 0 6px}.crumbs a{color:#3D5A4F}
-h1{margin:0 0 6px;font-size:clamp(26px,5vw,34px);line-height:1.15;font-weight:800;letter-spacing:-.01em}
-h2{margin:0 0 12px;font-size:19px;font-weight:800}
-.lead{margin:0 0 18px;color:#3D5A4F}
-.grid{display:grid;gap:22px;align-items:start}@media(min-width:900px){.grid.two{grid-template-columns:minmax(0,1fr) 320px}}
-.card{background:#fff;border:1px solid #C9DDD3;border-radius:18px;padding:18px}
-.card.dashed{border-style:dashed;border-color:#9CB8AA}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-.chip{display:inline-flex;gap:6px;align-items:center;text-decoration:none;background:#fff;border:1.5px solid #C9DDD3;color:#111F18;font-size:14px;font-weight:700;padding:7px 14px;border-radius:999px}
-.chip.on{background:#075E54;border-color:#075E54;color:#fff}.chip span{font-weight:500;color:inherit;opacity:.8}
-.list{display:flex;flex-direction:column;gap:10px}
-.row{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid #C9DDD3;border-radius:16px;padding:14px 16px;text-decoration:none;color:#111F18}
-.row.dashed{border-style:dashed;border-color:#9CB8AA}.row:hover{border-color:#075E54}
-.logo-box{width:48px;height:48px;flex:0 0 48px;border-radius:12px;background:#EEF2F0;display:flex;align-items:center;justify-content:center}
-.row .info{flex:1;min-width:0}.row strong{display:block;font-size:16px}.row .meta{font-size:13px;color:#3D5A4F}
-.badge{display:inline-block;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:#F1F3F2;color:#46524C}
-.badge.ok{background:#DCF8C6;color:#075E54}
-.go{font-size:14px;font-weight:800;color:#075E54;white-space:nowrap}
-.pager{display:flex;gap:8px;justify-content:center;margin:18px 0 0;flex-wrap:wrap}
-.pager a,.pager span{padding:7px 13px;border-radius:999px;border:1.5px solid #C9DDD3;text-decoration:none;font-weight:700;font-size:14px;background:#fff}
-.pager span{background:#075E54;border-color:#075E54;color:#fff}
-.note{font-size:12.5px;color:#3D5A4F;line-height:1.55}
-.dark{background:#111F18;color:#fff;border-radius:18px;padding:18px}.dark .k{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#DCF8C6;margin:0 0 8px}
-.dark p{margin:0 0 12px;color:#E4F6ED;font-size:14.5px}.dark a{color:#A9C2B6}
-.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;font:inherit;font-weight:800;font-size:15px;padding:12px 18px;border-radius:999px;border:0;cursor:pointer;text-decoration:none;min-height:46px}
-.btn.green{background:#25D366;color:#111F18}.btn.white{background:#fff;color:#075E54}.btn.line{background:#fff;color:#075E54;border:1.5px solid #075E54}
-.btn:focus-visible,.chip:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #25D366;outline-offset:2px}
-.facts{display:flex;flex-direction:column;gap:9px;font-size:14.5px;margin:14px 0}
-.facts div{display:flex;justify-content:space-between;gap:14px}.facts span{color:#3D5A4F}.facts strong{text-align:right}
-.src{margin:0;font-size:12.5px;line-height:1.5;color:#3D5A4F;background:#F5FCF8;border-radius:10px;padding:10px 12px}
-label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:700;margin:0 0 12px}
-input,textarea,select{font:inherit;font-weight:400;font-size:15px;border:1px solid #C9DDD3;border-radius:10px;padding:10px;min-height:44px;background:#fff;color:#111F18;width:100%}
-textarea{min-height:90px;resize:vertical}
-.check{flex-direction:row;align-items:flex-start;gap:10px;font-weight:500;font-size:13.5px}.check input{width:20px;min-height:20px;margin-top:2px}
-.msg{margin:12px 0 0;padding:12px 14px;border-radius:12px;font-size:14.5px}.msg.ok{background:#DCF8C6}.msg.err{background:#FDE7E4;color:#8A1C10}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;font-size:16.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--pine)}a:hover{color:var(--ink)}
+.d{font-family:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;letter-spacing:-.02em}
+.wrap{max-width:1312px;margin:0 auto;padding:0 clamp(20px,4.4vw,64px)}
+:focus-visible{outline:3px solid var(--leaf);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;background:#fff;padding:8px 12px;z-index:9}
+.top{display:flex;align-items:center;gap:14px;padding:22px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:inherit}
+.brand img{width:38px;height:38px;border-radius:10px;display:block}
+.brand b{display:block;font-size:21px;font-weight:800;line-height:1}.brand small{display:block;font-size:12px;margin-top:3px;color:var(--stone)}
+.top nav{margin-left:auto;display:flex;gap:26px;align-items:center;font-size:15px;font-weight:600}
+.top nav a{text-decoration:none;color:inherit}
+.top nav a.pro{padding:9px 15px;border:1.5px solid currentColor;border-radius:12px}
+.dark{background:var(--pine);color:#fff}.dark .brand small{color:#9FD9B8}.dark a{color:#fff}.dark .top nav a.pro{color:var(--leaf)}
+@media(max-width:480px){.brand small{display:none}}
+@media(max-width:760px){.top nav a.opt{display:none}.top nav{gap:14px}.top nav a.pro{padding:7px 11px;font-size:14px}}
+h1{margin:0;font-weight:800;line-height:.98}
+.hero h1{font-size:clamp(40px,6.2vw,76px)}
+.page h1{font-size:clamp(36px,5vw,64px);line-height:1}
+.lead{margin:20px 0 0;font-size:clamp(17px,1.6vw,20px);line-height:1.55;max-width:60ch}
+.dark .lead{color:var(--mint)}
+.muted{color:var(--stone)}
+.crumbs{font-size:14px;color:var(--stone);margin:6px 0 12px}.crumbs a{color:var(--stone)}
+.search{display:flex;background:#fff;border-radius:16px;padding:8px;max-width:640px;box-shadow:0 18px 40px rgba(3,30,26,.28);margin-top:32px}
+.search label{flex:1;padding:8px 14px;display:flex;flex-direction:column;gap:2px;font-size:12.5px;font-weight:600;color:var(--stone)}
+.search input{border:0;font:inherit;font-size:18px;color:var(--ink);padding:0;outline:none;background:transparent;width:100%}
+.search button,.btn{font:inherit;font-weight:700;border:0;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:48px}
+.search button{background:var(--leaf);color:var(--leaf-ink);padding:0 26px;font-size:17px}
+.search:focus-within{outline:3px solid var(--leaf);outline-offset:3px}
+.search.light{box-shadow:none;border:1px solid var(--line)}
+.try{margin-top:18px;display:flex;gap:12px;flex-wrap:wrap;font-size:15px}.dark .try{color:var(--mint)}.try a{font-weight:600}
+@media(max-width:560px){.search{flex-direction:column;gap:6px}.search button{width:100%}}
+.hero{padding-bottom:72px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,500px);gap:clamp(32px,5vw,72px);align-items:center;padding-top:40px}
+@media(max-width:980px){.hero-grid{grid-template-columns:1fr}}
+.plan-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+.plan-head b{font-size:22px}
+.plan{position:relative;display:grid;gap:clamp(6px,1vw,12px)}
+.plan.lyon{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);aspect-ratio:1}
+.plan.rennes{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);aspect-ratio:1.25}
+.plan .river{position:absolute;border-radius:3px;background:#1C7A6C;pointer-events:none}
+.plan.lyon .river{left:calc(50% - 3px);top:-12px;bottom:-12px;width:6px}
+.plan.rennes .river{top:calc(66.6% - 3px);left:-12px;right:-12px;height:6px}
+.plan a{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:space-between;border-radius:14px;padding:clamp(8px,1.1vw,14px);text-decoration:none;background:var(--pine-2);color:#E9F7EF;min-height:0}
+.plan a b{font-size:clamp(17px,2.4vw,32px);font-weight:800;line-height:1}
+.plan a span{font-size:clamp(11px,1vw,13px);opacity:.88}
+.plan a:hover{background:#127466}
+.plan a.on{background:var(--leaf);color:var(--leaf-ink)}
+.plan.light .river{background:#BFE3D2}.plan.light a{background:#fff;color:var(--ink);border:1px solid var(--line)}.plan.light a:hover{border-color:var(--pine)}
+.plan.light a.on{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink)}
+.plan-note{margin-top:14px;font-size:13px;color:#9FD9B8}.plan.light+.plan-note{color:var(--stone)}
+.pledges{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,48px);padding-top:64px}
+.pledges h2{margin:0 0 10px;font-size:24px;font-weight:700}.pledges p{margin:0;color:var(--text)}
+@media(max-width:800px){.pledges{grid-template-columns:1fr}}
+.how{margin-top:72px;background:#fff;border:1px solid var(--line);border-radius:28px;padding:clamp(24px,4vw,48px);display:grid;grid-template-columns:minmax(0,340px) 1fr;gap:48px}
+.how h2{margin:0;font-size:clamp(30px,3.4vw,44px);line-height:1.02;font-weight:800}
+.how ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.how li b{font-size:40px;font-weight:800;color:var(--pine);display:block;line-height:1}
+.how h3{margin:10px 0 6px;font-size:18px}.how p{margin:0;color:var(--text)}
+@media(max-width:900px){.how,.how ol{grid-template-columns:1fr}}
+.cities{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding-top:56px}
+.city{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;background:var(--mist);border-radius:24px;padding:30px;text-decoration:none;color:var(--ink)}
+.city b{display:block;font-size:40px;font-weight:800;line-height:1}.city:hover{background:#DCEBE3}
+@media(max-width:700px){.cities{grid-template-columns:1fr}}
+.page{padding-top:8px}
+.place-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,380px);gap:clamp(32px,5vw,64px);align-items:start}
+@media(max-width:900px){.place-grid{grid-template-columns:1fr}}
+.prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:640px;margin-top:28px}
+.price{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
+.price b{display:block;font-size:clamp(26px,3vw,36px);font-weight:800;margin:4px 0}
+@media(max-width:520px){.prices{grid-template-columns:1fr}}
+.list-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:48px 0 6px;flex-wrap:wrap}
+.list-head h2{margin:0;font-size:28px;font-weight:700}
+.rows{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 170px 200px 110px;gap:20px;align-items:center;padding:18px 4px;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.row:hover{background:#fff}
+.row .name{display:block;font-size:20px;font-weight:700;line-height:1.2}
+.row .go{text-align:right;font-weight:700;color:var(--pine)}
+.chip{justify-self:start;font-size:13px;font-weight:700;padding:4px 10px;border-radius:8px;background:#EDF1EF;color:var(--stone)}
+.chip.ok{background:#DDF6E6;color:var(--pine)}
+@media(max-width:820px){.row{grid-template-columns:1fr auto}.row .where,.row .go{display:none}.row .chip{grid-column:2;grid-row:1}}
+.pager{display:flex;gap:8px;justify-content:center;margin:24px 0 0;flex-wrap:wrap}
+.pager a,.pager span{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);text-decoration:none;font-weight:700;background:#fff}
+.pager span[aria-current]{background:var(--pine);border-color:var(--pine);color:#fff}
+.pager em{align-self:center;font-style:normal;color:var(--stone)}
+.note{font-size:13.5px;color:var(--stone)}
+.fiche-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,440px);gap:clamp(32px,5vw,64px);align-items:start}
+@media(max-width:940px){.fiche-grid{grid-template-columns:1fr}}
+.register{margin:32px 0 0;display:grid;grid-template-columns:minmax(120px,200px) 1fr;border-top:2px solid var(--ink)}
+.register dt,.register dd{margin:0;padding:15px 0;border-bottom:1px solid var(--line)}.register dt{color:var(--stone)}.register dd{font-weight:600}
+.claim{margin-top:36px;background:var(--mist);border-radius:22px;padding:26px;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center}
+.claim h2{margin:0;font-size:26px;font-weight:700}.claim p{margin:8px 0 0;color:var(--text)}
+@media(max-width:620px){.claim{grid-template-columns:1fr}}
+.btn.pine{background:var(--pine);color:#fff;padding:0 22px}.btn.leaf{background:var(--leaf);color:var(--leaf-ink);padding:0 22px;width:100%}
+.btn.line{background:#fff;color:var(--pine);border:1.5px solid var(--pine);padding:0 22px}
+.panel{position:sticky;top:20px;background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(20px,2.4vw,30px);box-shadow:0 24px 48px rgba(10,79,69,.08)}
+.panel h2{margin:12px 0 6px;font-size:28px;font-weight:700;line-height:1.1}
+.state{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--pine);margin:0}.state i{width:10px;height:10px;border-radius:50%;background:var(--leaf)}
+.state.off{color:var(--stone)}.state.off i{background:#B5C3BD}
+.pills{display:flex;flex-wrap:wrap;gap:8px;border:0;margin:0 0 12px;padding:0}
+.pills legend{position:absolute;left:-9999px}
+.pills label{position:relative}.pills input{position:absolute;opacity:0;inset:0;margin:0}
+.pills span{display:inline-block;padding:9px 14px;border-radius:10px;border:1px solid var(--line);font-weight:600;cursor:pointer}
+.pills input:checked+span{background:var(--pine);border-color:var(--pine);color:#fff}
+.pills input:focus-visible+span{outline:3px solid var(--leaf);outline-offset:2px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600;margin:0 0 10px;color:var(--text)}
+.field input,.field textarea,.field select{font:inherit;font-size:16px;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 13px;min-height:46px;background:#fff;width:100%}
+.field textarea{min-height:96px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:420px){.two{grid-template-columns:1fr}}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--text);margin:6px 0 16px}.check input{width:20px;height:20px;margin:1px 0 0;flex:0 0 20px}
+.msg{margin:12px 0 0;padding:12px 14px;border-radius:12px;font-size:15px}.msg.ok{background:#DDF6E6;color:var(--pine)}.msg.err{background:#FDE7E4;color:#8A1C10}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.price{display:flex;gap:12px;flex-wrap:wrap}.price div{flex:1 1 180px;background:#E4F6ED;border-radius:14px;padding:12px 14px}.price b{display:block;font-size:22px}
-.cities{display:grid;gap:14px}@media(min-width:700px){.cities{grid-template-columns:1fr 1fr}}
-.city{display:block;text-decoration:none;color:#111F18;background:#fff;border:1px solid #C9DDD3;border-radius:18px;padding:22px}.city b{font-size:24px;display:block}.city:hover{border-color:#075E54}
-@media(max-width:560px){.row .go{display:none}.row{gap:12px;padding:12px 14px}.logo-box{width:40px;height:40px;flex-basis:40px}.top nav{gap:12px}}
-footer.bottom{border-top:1px solid #C9DDD3;padding:18px 0 32px;font-size:12.5px;color:#3D5A4F}
-footer.bottom .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
+.near{display:flex;flex-direction:column;margin-top:8px}
+.near a{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.near a b{display:block;font-size:17px}.near a span{font-size:14px;color:var(--stone)}
+.forms form{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--pine);text-decoration:underline;cursor:pointer;min-height:44px}
+.prose{max-width:68ch}.prose p,.prose li{color:var(--text)}
+footer.end{margin-top:72px;border-top:1px solid var(--line);padding:26px 0 36px;font-size:14px;color:var(--stone)}
+footer.end .wrap{display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}footer.end a{color:var(--stone);margin-right:18px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 """
 
-MARK = ('<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#075E54" stroke-width="2.4" '
-        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path>'
-        '<path d="M5 10v10h14V10"></path></svg>')
-BUILDING = ('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6B7F76" stroke-width="2" '
-            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5h10v16"></path>'
-            '<path d="M14 9h6v12"></path><path d="M8 9h2M8 13h2M8 17h2"></path></svg>')
+# Plans : (slug de zone, étiquette, colonne, ligne, largeur, hauteur) sur une grille ; la rivière sépare les rives.
+PLANS = {
+    "lyon": {"river": "le Rhône", "tiles": [
+        ("lyon-9e", "9e", 1, 1, 1, 2), ("lyon-4e", "4e", 2, 1, 1, 1), ("lyon-1er", "1er", 2, 2, 1, 1),
+        ("lyon-6e", "6e", 3, 1, 1, 2), ("lyon-5e", "5e", 1, 3, 1, 1), ("lyon-2e", "2e", 2, 3, 1, 1),
+        ("lyon-3e", "3e", 3, 3, 1, 1), ("lyon-8e", "8e", 4, 3, 1, 2), ("lyon-7e", "7e", 2, 4, 2, 1)]},
+    "rennes": {"river": "la Vilaine", "tiles": [
+        ("rennes-35000", "35000", 1, 1, 2, 2), ("rennes-35700", "35700", 3, 1, 1, 2),
+        ("rennes-35200", "35200", 1, 3, 3, 1)]},
+}
 
 
 def e(value) -> str:
     return escape(str(value if value is not None else ""), quote=True)
 
 
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}{'s' if n > 1 else ''}"
+
+
+def header(dark: bool = False) -> str:
+    links = "".join(f'<a class="opt" href="{e(immo100.place_url(slug))}">{e(c["label"])}</a>' for slug, c in CITIES.items())
+    return (f'<header class="top"><a class="brand" href="{e(immo100.url())}"><img src="{e(immo100.asset_url("icone.svg"))}" '
+            f'alt="" width="38" height="38"><span><b class="d">Immo100</b><small>L\'annuaire des agences immobilières</small>'
+            f'</span></a><nav aria-label="Navigation principale">{links}<a class="opt" href="{e(immo100.url("classement/"))}">'
+            f'Comment nous classons</a><a class="pro" href="{e(immo100.url("agences/"))}">Vous êtes une agence</a></nav></header>')
+
+
 def layout(*, title: str, description: str, canonical: str, body: str, jsonld: list | None = None,
            robots: str = "index,follow", prev_url: str | None = None, next_url: str | None = None) -> str:
-    ld = "".join(f'<script type="application/ld+json">{json.dumps(item, ensure_ascii=False)}</script>'
-                 for item in (jsonld or []))
+    ld = "".join(f'<script type="application/ld+json">{json.dumps(item, ensure_ascii=False)}</script>' for item in (jsonld or []))
     links = (f'<link rel="prev" href="{e(prev_url)}">' if prev_url else "") + \
             (f'<link rel="next" href="{e(next_url)}">' if next_url else "")
     return f"""<!doctype html>
@@ -95,200 +184,209 @@ def layout(*, title: str, description: str, canonical: str, body: str, jsonld: l
 <title>{e(title)}</title>
 <meta name="description" content="{e(description)}">
 <meta name="robots" content="{e(robots)}">
+<meta name="theme-color" content="#0A4F45">
 <link rel="canonical" href="{e(canonical)}">{links}
-<meta property="og:type" content="website"><meta property="og:title" content="{e(title)}">
-<meta property="og:description" content="{e(description)}"><meta property="og:url" content="{e(canonical)}">
-<meta property="og:site_name" content="Immo100">
-{FAVICONS}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Immo100">
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">
+<meta property="og:url" content="{e(canonical)}"><meta property="og:image" content="{e(immo100.asset_url('immo100-logo.jpg'))}">
+<link rel="icon" href="{e(immo100.asset_url('icone.svg'))}" type="image/svg+xml">
+<link rel="icon" href="{e(immo100.asset_url('icone-32.png'))}" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="{e(immo100.asset_url('apple-touch-icon.png'))}">
+{FONTS}
 <style>{CSS}</style>{ld}
 </head>
 <body>
-<header class="top"><div class="wrap">
-<a class="logo" href="{e(immo100.url())}"><span class="mark">{MARK}</span><span><b>Immo100</b><small>l'annuaire des agences immobilières</small></span></a>
-<nav aria-label="Villes">{"".join(f'<a href="{e(immo100.place_url(slug))}">{e(conf["label"])}</a>' for slug, conf in CITIES.items())}</nav>
-</div></header>
-<main><div class="wrap">
+<a class="skip" href="#contenu">Aller au contenu</a>
 {body}
-</div></main>
-<footer class="bottom"><div class="wrap">
-<span>Immo100 ne vend pas de biens et ne touche aucune commission. Aucune agence ne paie pour être classée devant une autre.
-Fiches non revendiquées : données Sirene (Insee), licence ouverte.</span>
-<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a> · Édité par AgenC'AI ·
-<a href="{e(immo100.site_root())}/legal/mentions-legales.html">Mentions légales</a> ·
-<a href="{e(immo100.site_root())}/legal/privacy.html">Confidentialité</a></span>
-</div></footer>
+<footer class="end"><div class="wrap"><span>Immo100 est édité par AgenC'AI. Il ne vend pas de biens et ne touche aucune commission.</span>
+<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="https://agenc-ai.com/legal/mentions-legales.html">Mentions légales</a><a href="https://agenc-ai.com/legal/privacy.html">Confidentialité</a></span></div></footer>
 </body>
 </html>"""
 
 
+def search_form(value: str = "", light: bool = False) -> str:
+    return (f'<form class="search{" light" if light else ""}" action="{e(immo100.url("recherche/"))}" method="get" role="search">'
+            f'<label>Ville, quartier ou nom d\'agence<input name="q" value="{e(value)}" maxlength="80" '
+            f'placeholder="Lyon 3e, Croix-Rousse, Rennes…" autocomplete="off"></label>'
+            f'<button type="submit">Voir les agences</button></form>')
+
+
+def plan(city: str, zone_counts: dict, selected: str | None = None, light: bool = False, counts: bool = True) -> str:
+    conf = PLANS[city]
+    zones = all_zones()
+    tiles = []
+    for slug, label, col, row, w, h in conf["tiles"]:
+        n = zone_counts.get(slug, 0)
+        name = zones[slug]["label"]
+        sub = f"<span>{plural(n, 'agence')}</span>" if counts else ""
+        current = ' aria-current="page"' if slug == selected else ""
+        tiles.append(f'<a class="{"on" if slug == selected else ""}" href="{e(immo100.place_url(slug))}" '
+                     f'style="grid-column:{col} / span {w};grid-row:{row} / span {h}" '
+                     f'aria-label="{e(name)} : {plural(n, "agence")}"{current}><b class="d">{e(label)}</b>{sub}</a>')
+    return (f'<div class="plan {city}{" light" if light else ""}"><i class="river" aria-hidden="true"></i>{"".join(tiles)}</div>'
+            f'<p class="plan-note">Le trait clair suit {conf["river"]}. Choisissez un quartier pour voir ses agences.</p>')
+
+
 def crumbs(items: list[tuple[str, str | None]]) -> tuple[str, dict]:
-    html = " › ".join(f'<a href="{e(link)}">{e(label)}</a>' if link else f"<strong>{e(label)}</strong>"
+    html = " / ".join(f'<a href="{e(link)}">{e(label)}</a>' if link else f'<span aria-current="page">{e(label)}</span>'
                       for label, link in items)
     ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": label, **({"item": link} if link else {})}
         for i, (label, link) in enumerate(items)]}
-    return f'<p class="crumbs">{html}</p>', ld
-
-
-def _base_crumbs(city: str | None = None) -> list[tuple[str, str | None]]:
-    items = [("Immo100", immo100.url())]
-    if city:
-        conf = CITIES[city]
-        items += [(conf["region"], None), (conf["department_label"], None), (conf["label"], immo100.place_url(city))]
-    return items
+    return f'<nav class="crumbs" aria-label="Fil d\'Ariane">{html}</nav>', ld
 
 
 def agency_row(agency: DirectoryAgency, extra: str | None = None) -> str:
-    ok = immo100.reachable(agency)
     zone = all_zones().get(agency.zone or "")
-    place = " · ".join(filter(None, [agency.address, zone["label"] if zone else agency.commune]))
-    badge = '<span class="badge ok">Joignable via Immo100</span>' if ok else '<span class="badge">Fiche non revendiquée</span>'
-    meta = " · ".join(filter(None, [extra, place]))
-    return (f'<a class="row{"" if ok else " dashed"}" href="{e(immo100.agency_url(agency))}">'
-            f'<span class="logo-box">{BUILDING}</span><span class="info"><strong>{e(agency.name)}</strong>'
-            f'<span class="meta">{e(meta)}</span><br>{badge}</span><span class="go">Voir la fiche</span></a>')
+    where = extra or (zone["label"] if zone else agency.commune or "")
+    chip = ('<span class="chip ok">Reçoit les demandes</span>' if immo100.reachable(agency)
+            else '<span class="chip">Pas encore joignable</span>')
+    return (f'<a class="row" href="{e(immo100.agency_url(agency))}"><span><span class="name d">{e(agency.name)}</span>'
+            f'<span class="muted">{e(agency.address or "")}</span></span><span class="where muted">{e(where)}</span>'
+            f'{chip}<span class="go">Voir la fiche</span></a>')
 
 
 def pager(base: str, page: int, pages: int) -> str:
     if pages <= 1:
         return ""
-    parts = []
+    parts, last = [], 0
     for n in range(1, pages + 1):
-        if n == page:
-            parts.append(f'<span aria-current="page">{n}</span>')
-        elif n in (1, pages) or abs(n - page) <= 2:
-            parts.append(f'<a href="{e(base if n == 1 else f"{base}?page={n}")}">{n}</a>')
-        elif parts and parts[-1] != "…":
-            parts.append("…")
-    return f'<nav class="pager" aria-label="Pages">{"".join(p if p != "…" else "<em>…</em>" for p in parts)}</nav>'
+        if n in (1, pages) or abs(n - page) <= 2:
+            if last and n - last > 1:
+                parts.append("<em>…</em>")
+            parts.append(f'<span aria-current="page">{n}</span>' if n == page
+                         else f'<a href="{e(base if n == 1 else f"{base}?page={n}")}">{n}</a>')
+            last = n
+    return f'<nav class="pager" aria-label="Pages">{"".join(parts)}</nav>'
 
 
-def order_note() -> str:
-    return (f'<p class="note">Ordre d\'affichage : les agences joignables via Immo100 d\'abord, puis un ordre qui change '
-            f'chaque jour. Aucune agence ne paie pour être classée devant une autre. '
-            f'<a href="{e(immo100.url("classement/"))}">Comment nous classons les agences</a></p>')
-
-
-def claim_aside() -> str:
-    return ('<aside class="dark"><p class="k">Vous êtes une agence ?</p><p>Votre agence est peut-être déjà dans '
-            "l'annuaire. Ouvrez sa fiche et cliquez sur « C'est mon agence » : c'est gratuit.</p></aside>")
-
-
-def home_page(counts: dict) -> str:
-    cards = "".join(
-        f'<a class="city" href="{e(immo100.place_url(slug))}"><b>{e(conf["label"])}</b>'
-        f'<span class="meta">{counts.get(slug, 0)} agences immobilières · {e(conf["department_label"])}</span></a>'
-        for slug, conf in CITIES.items())
-    body = (f'<h1>Trouvez votre agence immobilière</h1><p class="lead">Toutes les agences immobilières de votre ville, '
-            f"même celles qui ne sont pas encore inscrites. Immo100 ne vend pas de biens : il vous met en relation avec "
-            f"les agences, gratuitement.</p><div class=\"cities\">{cards}</div>"
-            f'<div class="card" style="margin-top:22px"><h2>Comment ça marche</h2><p style="margin:0">Chaque agence a sa '
-            f"fiche, créée à partir des données publiques de l'Insee. Quand l'agence est joignable, vous pouvez lui "
-            f"écrire depuis sa fiche : Immo100 lui transmet votre demande par e-mail, et elle vous répond directement."
-            f"</p></div>")
-    return layout(title="Immo100 — l'annuaire des agences immobilières",
-                  description="Toutes les agences immobilières de Lyon et de Rennes : trouvez la vôtre et écrivez-lui "
-                              "gratuitement. Immo100 ne vend pas de biens.",
-                  canonical=immo100.url(), body=body)
+def home_page(counts: dict, zone_counts: dict | None = None) -> str:
+    zone_counts = zone_counts or {}
+    lyon = counts.get("lyon", 0)
+    city_cards = "".join(
+        f'<a class="city" href="{e(immo100.place_url(slug))}"><span><b class="d">{e(c["label"])}</b>'
+        f'<span class="muted">{plural(len(c["zones"]), "arrondissement" if slug == "lyon" else "secteur")}</span></span>'
+        f'<span class="d" style="font-size:22px;font-weight:700">{plural(counts.get(slug, 0), "agence")}</span></a>'
+        for slug, c in CITIES.items())
+    body = f"""<div class="dark hero"><div class="wrap">{header(dark=True)}
+<main id="contenu" class="hero-grid"><div>
+<h1 class="d">Toutes les agences immobilières de votre ville.</h1>
+<p class="lead">Même celles qui ne sont pas encore inscrites. Choisissez un quartier, comparez les agences et écrivez-leur, gratuitement.</p>
+{search_form()}
+<p class="try">Essayez <a href="{e(immo100.place_url('lyon-6e'))}">Lyon 6e</a> <a href="{e(immo100.place_url('lyon-4e'))}">Croix-Rousse</a> <a href="{e(immo100.place_url('rennes'))}">Rennes</a></p>
+</div><div><div class="plan-head"><b class="d">Lyon</b><span style="color:var(--mint)">{plural(lyon, 'agence')} recensée{'s' if lyon > 1 else ''}</span></div>
+{plan('lyon', zone_counts)}</div></main></div></div>
+<div class="wrap">
+<section class="pledges" aria-label="Nos engagements">
+<div><h2 class="d">Aucune commission</h2><p>Immo100 ne vend pas de biens. Nous transmettons votre demande à l'agence, et c'est elle qui vous répond.</p></div>
+<div><h2 class="d">Un classement sans paiement</h2><p>Aucune agence ne paie pour passer devant une autre. <a href="{e(immo100.url('classement/'))}">Nos critères sont publiés</a>.</p></div>
+<div><h2 class="d">Des données publiques</h2><p>Chaque fiche part du registre officiel des entreprises (Sirene, Insee), puis l'agence la complète elle-même.</p></div>
+</section>
+<section class="how"><h2 class="d">Comment écrire à une agence</h2><ol>
+<li><b class="d">1</b><h3>Choisissez un quartier</h3><p>Sur le plan ou par la recherche.</p></li>
+<li><b class="d">2</b><h3>Ouvrez la fiche d'une agence</h3><p>Adresse, ancienneté, et si elle reçoit les demandes sur Immo100.</p></li>
+<li><b class="d">3</b><h3>Écrivez votre demande</h3><p>L'agence la reçoit par e-mail et vous répond directement.</p></li></ol></section>
+<section class="cities" aria-label="Villes">{city_cards}</section></div>"""
+    return layout(title="Immo100 — l'annuaire des agences immobilières de Lyon et de Rennes",
+                  description="Toutes les agences immobilières de Lyon et de Rennes, quartier par quartier : trouvez la "
+                              "vôtre et écrivez-lui gratuitement. Immo100 ne vend pas de biens.",
+                  canonical=immo100.url(), body=body,
+                  jsonld=[{"@context": "https://schema.org", "@type": "WebSite", "name": "Immo100", "url": immo100.url(),
+                           "potentialAction": {"@type": "SearchAction", "target": immo100.url("recherche/") + "?q={q}",
+                                               "query-input": "required name=q"}}])
 
 
 def place_page(*, city: str, zone: dict | None, agencies: list[DirectoryAgency], total: int, reachable_count: int,
                page: int, pages: int, zone_counts: dict, prices: dict | None) -> str:
     conf = CITIES[city]
     label = zone["label"] if zone else conf["label"]
-    slug = zone["slug"] if zone else city
-    base = immo100.place_url(slug)
-    items = _base_crumbs(city)
+    base = immo100.place_url(zone["slug"] if zone else city)
+    items = [("Immo100", immo100.url()), (conf["label"], immo100.place_url(city) if zone else None)]
     if zone:
         items.append((zone["label"], None))
-    else:
-        items[-1] = (conf["label"], None)
     crumb_html, crumb_ld = crumbs(items)
-    chips = "".join(
-        f'<a class="chip{" on" if zone and z["slug"] == zone["slug"] else ""}" href="{e(immo100.place_url(z["slug"]))}">'
-        f'{e(z["label"])} <span>{zone_counts.get(z["slug"], 0)}</span></a>'
-        for z in conf["zones"].values())
-    chips = f'<a class="chip{"" if zone else " on"}" href="{e(immo100.place_url(city))}">Toute la ville</a>' + chips
     price_html = ""
     if zone and prices:
         boxes = "".join(
-            f'<div><span class="meta">Prix médian des {kind_label} vendus</span><b>{immo100.euros(p["median_m2"])}/m²</b>'
-            f'<span class="meta">{p["count"]} ventes, de {p["first"].strftime("%m/%Y")} à {p["last"].strftime("%m/%Y")}</span></div>'
-            for kind, kind_label in (("APPARTEMENT", "appartements"), ("MAISON", "maisons")) if (p := prices.get(kind)))
-        price_html = (f'<section class="card" style="margin:0 0 18px"><h2>Prix de vente dans le quartier</h2>'
-                      f'<div class="price">{boxes}</div><p class="note" style="margin:10px 0 0">Ventes réelles publiées par '
-                      f"l'État (DVF), avec plusieurs mois de retard. Ce n'est pas une estimation de votre bien : seule "
-                      f"une agence peut l'estimer.</p></section>")
-    rows = "".join(agency_row(a) for a in agencies) or '<p class="note">Aucune agence recensée ici pour le moment.</p>'
-    body = (f'{crumb_html}<h1>Agences immobilières à {e(label)}</h1>'
-            f'<p class="lead">{total} agence{"s" if total > 1 else ""} recensée{"s" if total > 1 else ""} · '
-            f'{reachable_count} joignable{"s" if reachable_count > 1 else ""} via Immo100</p>'
-            f'<div class="chips">{chips}</div>{price_html}'
-            f'<div class="grid two"><div><div class="list">{rows}</div>{pager(base, page, pages)}{order_note()}</div>'
-            f'{claim_aside()}</div>')
-    title = f"Agences immobilières à {label}" + (f" — page {page}" if page > 1 else "") + " · Immo100"
-    return layout(title=title, description=f"Les {total} agences immobilières de {label} : adresses et contact. "
-                                           f"Écrivez gratuitement aux agences joignables via Immo100.",
+            f'<div class="price"><span class="muted">{kind_label}</span><b class="d">{immo100.euros(p["median_m2"])}/m²</b>'
+            f'<span class="note">Prix médian, {p["count"]} ventes de {p["first"].strftime("%m/%Y")} à {p["last"].strftime("%m/%Y")}</span></div>'
+            for kind, kind_label in (("APPARTEMENT", "Appartements vendus"), ("MAISON", "Maisons vendues")) if (p := prices.get(kind)))
+        price_html = (f'<div class="prices">{boxes}</div><p class="note" style="max-width:640px">Ventes publiées par l\'État '
+                      f'(DVF), avec plusieurs mois de retard. Ce n\'est pas une estimation : seule une agence peut estimer votre bien.</p>')
+    rows = "".join(agency_row(a) for a in agencies)
+    rows = f'<div class="rows">{rows}</div>' if rows else '<p class="muted">Aucune agence recensée ici pour le moment.</p>'
+    change = "Changer d'arrondissement" if city == "lyon" else "Changer de secteur"
+    side = (f'<div><p class="muted" style="margin:6px 0 12px">{e(change)}</p>'
+            f'{plan(city, zone_counts, selected=zone["slug"] if zone else None, light=True)}</div>')
+    verb = "reçoivent" if reachable_count > 1 else "reçoit"
+    body = f"""<div class="wrap">{header()}<main id="contenu" class="page"><div class="place-grid"><div>{crumb_html}
+<h1 class="d">Agences immobilières<br>à {e(label)}</h1>
+<p class="lead" style="color:var(--text)">{plural(total, 'agence')} recensée{'s' if total > 1 else ''}, dont {reachable_count} {verb} les demandes sur Immo100.</p>
+{price_html}</div>{side}</div>
+<div class="list-head"><h2 class="d">{'Les agences du quartier' if zone else 'Les agences de la ville'}</h2><a href="{e(immo100.url('classement/'))}">Comment cette liste est classée</a></div>
+{rows}{pager(base, page, pages)}
+<p class="note">Les agences qui reçoivent les demandes sur Immo100 d'abord, puis un ordre qui change chaque jour. Aucune agence ne paie pour être classée devant une autre.</p>
+</main></div>"""
+    title = f"Agences immobilières à {label}" + (f", page {page}" if page > 1 else "") + " · Immo100"
+    return layout(title=title, description=f"Les {total} agences immobilières de {label} : adresses, et contact gratuit "
+                                           f"des agences qui reçoivent les demandes sur Immo100.",
                   canonical=base if page == 1 else f"{base}?page={page}", body=body, jsonld=[crumb_ld],
                   prev_url=(base if page == 2 else f"{base}?page={page - 1}") if page > 1 else None,
                   next_url=f"{base}?page={page + 1}" if page < pages else None)
 
 
-def _request_form(agency: DirectoryAgency) -> str:
-    options = "".join(f'<option value="{k}">{e(v)}</option>' for k, v in immo100.PROJECTS.items())
-    return f"""<section class="card" aria-labelledby="ask-title">
-<h2 id="ask-title">Vous cherchez un bien ou un conseil ?</h2>
-<p class="note" style="font-size:14px;margin:0 0 14px">Laissez votre demande : Immo100 la transmet à l'agence par e-mail, gratuitement. Elle vous répondra directement.</p>
+def _request_panel(agency: DirectoryAgency) -> str:
+    pills = "".join(f'<label><input type="radio" name="project" value="{k}"{" checked" if k == "ACHAT" else ""}>'
+                    f'<span>{e(v.split(" (")[0])}</span></label>' for k, v in immo100.PROJECTS.items())
+    return f"""<aside class="panel" aria-labelledby="ask-title">
+<p class="state"><i></i>Reçoit les demandes sur Immo100</p>
+<h2 class="d" id="ask-title">Écrire à cette agence</h2>
+<p class="muted" style="margin:0 0 16px">Votre demande lui est transmise par e-mail. Elle vous répond directement.</p>
 <form id="ask" novalidate>
-<label>Votre projet<select name="project">{options}</select></label>
-<label>Votre demande<textarea name="message" maxlength="1500" required placeholder="Par exemple : je cherche un T3 à acheter dans le quartier."></textarea></label>
-<label>Votre prénom (facultatif)<input name="name" maxlength="80" autocomplete="given-name"></label>
-<label>Votre e-mail<input name="email" type="email" maxlength="255" autocomplete="email"></label>
-<label>Ou votre téléphone<input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="06 00 00 00 00"></label>
-<label class="check"><input type="checkbox" name="consent" required> <span>J'accepte que mes coordonnées soient transmises à {e(agency.name)}, pour cette demande seulement.</span></label>
+<fieldset class="pills"><legend>Votre projet</legend>{pills}</fieldset>
+<label class="field">Votre demande<textarea name="message" maxlength="1500" required placeholder="Par exemple : un T3 à acheter dans le quartier"></textarea></label>
+<label class="field">Votre prénom (facultatif)<input name="name" maxlength="80" autocomplete="given-name"></label>
+<div class="two"><label class="field">Votre e-mail<input name="email" type="email" maxlength="255" autocomplete="email"></label>
+<label class="field">Ou votre téléphone<input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="06 00 00 00 00"></label></div>
+<label class="check"><input type="checkbox" name="consent" required><span>J'accepte que mes coordonnées soient transmises à {e(agency.name)}, pour cette demande seulement.</span></label>
 <div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<button class="btn green" type="submit">Transmettre ma demande</button>
+<button class="btn leaf" type="submit">Envoyer ma demande</button>
 <div id="ask-msg" class="msg" role="status" hidden></div>
 </form>
-<p class="note" style="margin:10px 0 0">Vos coordonnées ne servent qu'à cette demande et sont effacées après 6 mois. Immo100 transmet gratuitement une demande par mois aux agences qui n'ont pas revendiqué leur fiche.</p>
-</section>"""
+<p class="note" style="margin:12px 0 0">Vos coordonnées sont effacées après 6 mois. Une agence qui n'a pas revendiqué sa fiche reçoit au plus une demande par mois via Immo100.</p>
+</aside>"""
 
 
-def _unreachable(near: list) -> str:
-    rows = "".join(agency_row(a, extra=d) for a, d in near)
-    rows = rows or '<p class="note">Aucune agence proche n\'est encore joignable via Immo100.</p>'
-    return (f'<section class="card"><h2>Cette agence n\'est pas encore joignable via Immo100</h2>'
-            f'<p class="note" style="font-size:14px;margin:0 0 12px">Vous pouvez la contacter par ses moyens habituels. '
-            f'Ces agences proches reçoivent les demandes sur Immo100 :</p><div class="list">{rows}</div></section>')
+def _near_list(near: list) -> str:
+    return "".join(f'<a href="{e(immo100.agency_url(a))}"><span><b class="d">{e(a.name)}</b><span>{e(a.address or "")}</span></span>'
+                   f'<span>{e(d or "")}</span></a>' for a, d in near)
 
 
-def _claim_block(agency: DirectoryAgency) -> str:
+def _unreachable_panel(near: list) -> str:
+    items = _near_list(near)
+    near_html = (f'<p class="muted" style="margin:0">Ces agences proches reçoivent les demandes sur Immo100 :</p><div class="near">{items}</div>'
+                 if items else '<p class="muted" style="margin:0">Aucune agence proche ne reçoit encore les demandes sur Immo100.</p>')
+    return (f'<aside class="panel"><p class="state off"><i></i>Pas encore joignable</p>'
+            f'<h2 class="d">Cette agence n\'est pas encore joignable via Immo100</h2>'
+            f'<p class="muted" style="margin:0 0 14px">Vous pouvez la contacter par ses moyens habituels.</p>{near_html}</aside>')
+
+
+def _claim_forms() -> str:
     kinds = "".join(f'<option value="{k}">{e(v)}</option>' for k, v in immo100.REPORT_KINDS.items() if k != "CLAIM")
-    return f"""<section class="dark" aria-labelledby="claim-title">
-<p class="k" id="claim-title">Vous êtes cette agence ?</p>
-<p>Revendiquez votre fiche gratuitement : ajoutez votre logo, vos horaires, vos annonces, et recevez les demandes de vos clients.</p>
-<button class="btn white" type="button" data-open="claim">C'est mon agence</button>
-<form id="claim" class="card" style="margin-top:12px;color:#111F18" hidden novalidate>
-<p class="note" style="font-size:14px;margin:0 0 12px">Laissez votre e-mail professionnel : l'équipe Immo100 vous contacte pour vérifier que vous êtes bien cette agence (carte professionnelle, e-mail du domaine de l'agence ou extrait K-bis), puis ouvrir votre fiche.</p>
+    return f"""<div class="forms">
+<form id="claim" hidden novalidate><p class="muted" style="margin:0 0 12px">Laissez votre e-mail professionnel : l'équipe Immo100 vous contacte pour vérifier que vous êtes bien cette agence (carte professionnelle, e-mail du domaine de l'agence ou extrait K-bis), puis ouvrir votre fiche.</p>
 <input type="hidden" name="kind" value="CLAIM">
-<label>E-mail professionnel<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
-<label>Message (facultatif)<textarea name="message" maxlength="1000"></textarea></label>
+<label class="field">E-mail professionnel<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
+<label class="field">Message (facultatif)<textarea name="message" maxlength="1000"></textarea></label>
 <div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<button class="btn green" type="submit">Envoyer</button>
-<div class="msg" role="status" hidden></div>
-</form>
-<p style="margin:12px 0 0;text-align:center;font-size:12.5px"><a href="#" data-open="report">Signaler une erreur ou demander le retrait</a></p>
-<form id="report" class="card" style="margin-top:12px;color:#111F18" hidden novalidate>
-<label>Votre demande<select name="kind">{kinds}</select></label>
-<label>Votre e-mail<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
-<label>Précisions<textarea name="message" maxlength="1000"></textarea></label>
+<button class="btn pine" type="submit">Envoyer</button><div class="msg" role="status" hidden></div></form>
+<p style="margin:10px 0 0"><button type="button" class="linkbtn" data-open="report">Signaler une erreur ou demander le retrait</button></p>
+<form id="report" hidden novalidate>
+<label class="field">Votre demande<select name="kind">{kinds}</select></label>
+<label class="field">Votre e-mail<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
+<label class="field">Précisions<textarea name="message" maxlength="1000"></textarea></label>
 <div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<button class="btn green" type="submit">Envoyer</button>
-<div class="msg" role="status" hidden></div>
-</form>
-</section>"""
+<button class="btn pine" type="submit">Envoyer</button><div class="msg" role="status" hidden></div></form></div>"""
 
 
 SCRIPT = """<script>
@@ -305,7 +403,8 @@ SCRIPT = """<script>
         .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {ok: r.ok, j: j}; }); })
         .then(function(res){
           var d = res.j.detail || {};
-          if (!res.ok) { show(box, false, d.message || 'Envoi impossible. Réessayez dans un instant.'); b.disabled = false; return; }
+          if (!res.ok) { show(box, false, d.message || 'Envoi impossible. Réessayez dans un instant.'); b.disabled = false;
+            var f = d.field && form.querySelector('[name=' + d.field + ']'); if (f) f.focus(); return; }
           show(box, true, res.j.message); if (done) done(res.j);
         })
         .catch(function(){ show(box, false, 'Envoi impossible. Vérifiez votre connexion et réessayez.'); b.disabled = false; });
@@ -313,86 +412,131 @@ SCRIPT = """<script>
   }
   var ask = document.getElementById('ask');
   if (ask) send(ask, 'demandes', document.getElementById('ask-msg'), function(j){
-    ask.querySelectorAll('input,textarea,select').forEach(function(f){ f.disabled = true; });
+    ask.querySelectorAll('input,textarea,select,button').forEach(function(f){ f.disabled = true; });
     if (j.nearby_html) { var s = document.createElement('div'); s.innerHTML = j.nearby_html; ask.parentNode.appendChild(s); }
   });
   ['claim', 'report'].forEach(function(id){
     var f = document.getElementById(id); if (!f) return;
-    send(f, 'signalements', f.querySelector('.msg'), function(){ f.querySelectorAll('input,textarea,select').forEach(function(x){ x.disabled = true; }); });
+    send(f, 'signalements', f.querySelector('.msg'), function(){ f.querySelectorAll('input,textarea,select,button').forEach(function(x){ x.disabled = true; }); });
   });
   document.querySelectorAll('[data-open]').forEach(function(btn){
-    btn.addEventListener('click', function(ev){ ev.preventDefault(); var f = document.getElementById(btn.getAttribute('data-open'));
-      f.hidden = !f.hidden; if (!f.hidden) { var x = f.querySelector('input:not([type=hidden]),select'); if (x) x.focus(); } });
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', function(){ var f = document.getElementById(btn.getAttribute('data-open'));
+      f.hidden = !f.hidden; btn.setAttribute('aria-expanded', String(!f.hidden));
+      if (!f.hidden) { var x = f.querySelector('input:not([type=hidden]),select'); if (x) x.focus(); } });
   });
 })();
 </script>"""
 
 
 def nearby_html(near: list) -> str:
-    rows = "".join(agency_row(a, extra=d) for a, d in near)
-    return (f'<div style="margin-top:14px"><h2>Agences proches joignables via Immo100</h2><div class="list">{rows}</div></div>'
-            if rows else "")
+    items = _near_list(near)
+    return (f'<div style="margin-top:16px"><p class="muted" style="margin:0">Agences proches qui reçoivent les demandes :</p>'
+            f'<div class="near">{items}</div></div>') if items else ""
 
 
 def agency_page(agency: DirectoryAgency, near: list, updated: str | None) -> str:
     zone = all_zones().get(agency.zone or "")
-    items = _base_crumbs(agency.city)
+    conf = CITIES.get(agency.city, {})
+    items = [("Immo100", immo100.url())]
+    if conf:
+        items.append((conf["label"], immo100.place_url(agency.city)))
     if zone:
         items.append((zone["label"], immo100.place_url(zone["slug"])))
     items.append((agency.name, None))
     crumb_html, crumb_ld = crumbs(items)
     place = zone["label"] if zone else (agency.commune or "")
-    facts = [("Raison sociale", agency.legal_name), ("SIREN", agency.siren), ("Activité", "Agences immobilières"),
-             ("Adresse", ", ".join(filter(None, [agency.address, f"{agency.postal_code or ''} {agency.commune or ''}".strip()]))),
-             ("Créée en", agency.created_on.year if agency.created_on else None)]
-    facts_html = "".join(f"<div><span>{e(k)}</span><strong>{e(v)}</strong></div>" for k, v in facts if v)
-    source = (f"Données Sirene (Insee){', mise à jour du ' + updated if updated else ''}. Cette agence n'a pas encore "
-              f"rejoint Immo100 : aucune annonce, aucun numéro ni horaire n'est affiché.")
-    contact = _request_form(agency) if immo100.reachable(agency) else _unreachable(near)
-    body = (f'{crumb_html}<div class="grid two"><div style="display:flex;flex-direction:column;gap:16px">'
-            f'<section class="card dashed"><div style="display:flex;gap:14px;align-items:center">'
-            f'<span class="logo-box" style="width:64px;height:64px;flex-basis:64px">{BUILDING}</span>'
-            f'<div><h1 style="font-size:24px;margin:0">{e(agency.name)}</h1><div class="meta">{e(place)}</div></div></div>'
-            f'<p style="margin:12px 0 0"><span class="badge">Fiche non revendiquée</span></p>'
-            f'<div class="facts">{facts_html}</div><p class="src">{e(source)}</p></section>{contact}</div>'
-            f'<div>{_claim_block(agency)}</div></div>')
+    since = f", depuis {agency.created_on.year}" if agency.created_on else ""
+    address = ", ".join(filter(None, [agency.address, f"{agency.postal_code or ''} {agency.commune or ''}".strip()]))
+    facts = [("Raison sociale", agency.legal_name), ("Adresse", address), ("SIREN", agency.siren),
+             ("Activité", "Agences immobilières"), ("Créée en", agency.created_on.year if agency.created_on else None)]
+    facts_html = "".join(f"<dt>{e(k)}</dt><dd>{e(v)}</dd>" for k, v in facts if v)
+    source = f"Données Sirene (Insee){', mises à jour le ' + updated if updated else ''}."
+    panel = _request_panel(agency) if immo100.reachable(agency) else _unreachable_panel(near)
+    body = f"""<div class="wrap">{header()}<main id="contenu" class="page"><div class="fiche-grid"><div>{crumb_html}
+<h1 class="d">{e(agency.name)}</h1>
+<p class="lead" style="color:var(--text)">Agence immobilière à {e(place)}{e(since)}. Fiche non revendiquée : cette agence n'a pas encore complété sa fiche.</p>
+<dl class="register">{facts_html}</dl>
+<p class="note" style="margin:12px 0 0">{e(source)} Aucune annonce, aucun numéro ni horaire n'est affiché tant que l'agence n'a pas revendiqué sa fiche.</p>
+<section class="claim" aria-labelledby="claim-title"><div><h2 class="d" id="claim-title">Vous êtes cette agence ?</h2>
+<p>Revendiquez votre fiche gratuitement : ajoutez votre logo, vos horaires et vos annonces, et recevez les demandes de vos clients.</p></div>
+<button class="btn pine" type="button" data-open="claim">C'est mon agence</button></section>
+{_claim_forms()}</div>{panel}</div></main></div>"""
     script = SCRIPT % {"api": json.dumps(immo100.api_url()), "slug": json.dumps(agency.slug)}
-    address = {"@type": "PostalAddress", "streetAddress": agency.address or "", "postalCode": agency.postal_code or "",
-               "addressLocality": agency.commune or "", "addressCountry": "FR"}
+    postal = {"@type": "PostalAddress", "streetAddress": agency.address or "", "postalCode": agency.postal_code or "",
+              "addressLocality": agency.commune or "", "addressCountry": "FR"}
     ld = {"@context": "https://schema.org", "@type": "RealEstateAgent", "name": agency.name,
-          "url": immo100.agency_url(agency), "address": address}
-    return layout(title=f"{agency.name} — agence immobilière à {place} · Immo100",
-                  description=f"{agency.name}, agence immobilière à {place} : adresse et contact. "
+          "url": immo100.agency_url(agency), "address": postal}
+    return layout(title=f"{agency.name}, agence immobilière à {place} · Immo100",
+                  description=f"{agency.name}, agence immobilière à {place} : adresse, informations et contact. "
                               f"Fiche de l'annuaire Immo100.",
                   canonical=immo100.agency_url(agency), body=body + script, jsonld=[ld, crumb_ld])
 
 
+def search_page(query: str, results: list[DirectoryAgency]) -> str:
+    rows = "".join(agency_row(a) for a in results)
+    if rows:
+        found = (f'<div class="list-head"><h2 class="d">{plural(len(results), "agence trouvée")}</h2></div>'
+                 f'<div class="rows">{rows}</div>')
+    elif query:
+        found = (f'<p class="lead" style="color:var(--text)">Aucune agence ni aucun quartier ne correspond à « {e(query)} ». '
+                 f'Essayez un nom de quartier (Croix-Rousse, Part-Dieu…), un arrondissement (Lyon 3e) ou un code postal.</p>')
+    else:
+        found = ""
+    body = f"""<div class="wrap">{header()}<main id="contenu" class="page">
+<h1 class="d">Rechercher une agence</h1>{search_form(query, light=True)}{found}</main></div>"""
+    return layout(title=f"Recherche : {query} · Immo100" if query else "Rechercher une agence · Immo100",
+                  description="Recherchez une agence immobilière par ville, quartier ou nom.",
+                  canonical=immo100.url("recherche/"), body=body, robots="noindex,follow")
+
+
+def agencies_page() -> str:
+    body = f"""<div class="dark hero"><div class="wrap">{header(dark=True)}<main id="contenu" style="padding-top:40px">
+<h1 class="d" style="max-width:16ch">Votre agence est déjà sur Immo100.</h1>
+<p class="lead">Immo100 recense toutes les agences immobilières de Lyon et de Rennes, à partir du registre Sirene de l'Insee. Retrouvez votre fiche, puis cliquez sur « C'est mon agence ».</p>
+{search_form()}</main></div></div>
+<div class="wrap"><section class="how"><h2 class="d">Revendiquer votre fiche</h2><ol>
+<li><b class="d">1</b><h3>Retrouvez votre fiche</h3><p>Par le nom de votre agence ou votre quartier.</p></li>
+<li><b class="d">2</b><h3>Cliquez sur « C'est mon agence »</h3><p>Laissez votre e-mail professionnel.</p></li>
+<li><b class="d">3</b><h3>Nous vérifions, vous complétez</h3><p>Carte professionnelle, e-mail du domaine de l'agence ou extrait K-bis, puis logo, horaires et annonces.</p></li></ol></section>
+<section class="pledges"><div><h2 class="d">Gratuit</h2><p>La fiche et les demandes de vos clients ne vous coûtent rien. Immo100 ne touche aucune commission sur vos ventes ou vos locations.</p></div>
+<div><h2 class="d">Vos annonces restent à vous</h2><p>Chaque annonce est publiée au nom de votre agence. Les clients vous écrivent directement.</p></div>
+<div><h2 class="d">Un classement équitable</h2><p>Aucune agence ne paie pour passer devant une autre. <a href="{e(immo100.url('classement/'))}">Nos critères sont publiés</a>.</p></div></section></div>"""
+    return layout(title="Vous êtes une agence immobilière ? · Immo100",
+                  description="Votre agence est déjà dans l'annuaire Immo100 : retrouvez votre fiche et revendiquez-la gratuitement.",
+                  canonical=immo100.url("agences/"), body=body)
+
+
 def ranking_page() -> str:
-    body = (f'{crumbs([("Immo100", immo100.url()), ("Comment nous classons les agences", None)])[0]}'
-            f'<h1>Comment nous classons les agences</h1><div class="card"><p>Immo100 est un annuaire : il ne vend pas de '
-            f"biens, ne touche aucune commission sur les ventes ou les locations, et <strong>aucune agence ne paie pour "
-            f"être classée devant une autre</strong>.</p><p>Dans les listes d'agences d'une ville ou d'un quartier, "
-            f"l'ordre suit deux règles :</p><ol><li><strong>Les agences joignables via Immo100 d'abord</strong> : vous "
-            f"pouvez leur écrire depuis leur fiche.</li><li><strong>Puis un ordre qui change chaque jour</strong>, pour "
-            f"qu'aucune agence ne soit toujours en tête.</li></ol><p>Les fiches non revendiquées sont créées à partir des "
-            f"données publiques de l'Insee (base Sirene). Une agence peut demander la correction ou le retrait de sa "
-            f"fiche depuis celle-ci.</p><p>Si une mise en avant payante était un jour proposée, elle porterait la mention "
-            f"« Sponsorisé ».</p><p class=\"note\">Immo100 est édité par AgenC'AI. Ces informations sont données en "
-            f"application de l'article L111-7 du Code de la consommation.</p></div>")
+    crumb_html, _ = crumbs([("Immo100", immo100.url()), ("Comment nous classons les agences", None)])
+    body = f"""<div class="wrap">{header()}<main id="contenu" class="page">{crumb_html}
+<h1 class="d">Comment nous classons les agences</h1><div class="prose" style="margin-top:24px">
+<p>Immo100 est un annuaire : il ne vend pas de biens, ne touche aucune commission sur les ventes ou les locations, et <strong>aucune agence ne paie pour être classée devant une autre</strong>.</p>
+<p>Dans les listes d'agences d'une ville ou d'un quartier, l'ordre suit deux règles :</p>
+<ol><li><strong>Les agences qui reçoivent les demandes sur Immo100 d'abord</strong> : vous pouvez leur écrire depuis leur fiche.</li>
+<li><strong>Puis un ordre qui change chaque jour</strong>, pour qu'aucune agence ne soit toujours en tête.</li></ol>
+<p>Les fiches non revendiquées sont créées à partir des données publiques de l'Insee (base Sirene). Une agence peut demander la correction ou le retrait de sa fiche depuis celle-ci.</p>
+<p>Si une mise en avant payante était un jour proposée, elle porterait la mention « Sponsorisé ».</p>
+<p class="note">Immo100 est édité par AgenC'AI. Ces informations sont données en application de l'article L111-7 du Code de la consommation.</p></div></main></div>"""
     return layout(title="Comment nous classons les agences · Immo100",
                   description="Les critères de classement des agences dans l'annuaire Immo100 : aucun critère payant.",
                   canonical=immo100.url("classement/"), body=body)
 
 
 def message_page(title: str, text: str, status_label: str = "") -> str:
-    body = f'<div class="card" style="max-width:640px"><h1>{e(title)}</h1><p>{e(text)}</p>' \
-           f'<p><a class="btn line" style="width:auto" href="{e(immo100.url())}">Retour à l\'annuaire</a></p></div>'
-    return layout(title=f"{title} · Immo100", description=text, canonical=immo100.url(), body=body,
-                  robots="noindex,follow")
+    body = (f'<div class="wrap">{header()}<main id="contenu" class="page"><h1 class="d">{e(title)}</h1>'
+            f'<p class="lead" style="color:var(--text)">{e(text)}</p><p style="margin-top:28px">'
+            f'<a class="btn line" href="{e(immo100.url())}">Retour à l\'annuaire</a></p></main></div>')
+    return layout(title=f"{title} · Immo100", description=text, canonical=immo100.url(), body=body, robots="noindex,follow")
 
 
 def sitemap(agencies: list[DirectoryAgency], zone_slugs: list[str]) -> str:
-    urls = [immo100.url(), immo100.url("classement/")] + [immo100.place_url(c) for c in CITIES] + \
-        [immo100.place_url(z) for z in zone_slugs] + [immo100.agency_url(a) for a in agencies]
+    urls = [immo100.url(), immo100.url("agences/"), immo100.url("classement/")] + \
+        [immo100.place_url(c) for c in CITIES] + [immo100.place_url(z) for z in zone_slugs] + \
+        [immo100.agency_url(a) for a in agencies]
     body = "".join(f"<url><loc>{e(u)}</loc></url>" for u in urls)
     return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
+
+
+def robots_txt() -> str:
+    return f"User-agent: *\nAllow: /\nDisallow: /recherche/\nDisallow: /api/\n\nSitemap: {immo100.url('sitemap.xml')}\n"

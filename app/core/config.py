@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     immo100_search_monthly_cap: int = 900
     immo100_contacts_batch: int = 60
     immo100_notify_email: str = "contact@agenc-ai.com"
+    # Lot 140 b — domaine propre d'Immo100 (ex. https://immo100.fr). Vide : pages sous agenc-ai.com/immo100/. Rempli :
+    # pages à la racine du domaine, formulaires sous /api/, et toute page demandée par une autre adresse est
+    # redirigée (301) vers la même page du domaine.
+    immo100_site_url: str = ""
     # Lot 120 — console Super Admin de Naomy (interrupteur « Bob / Naomy ») ; vide = {naomy_base_url}/superadmin/.
     naomy_console_url: str = ""
     # Lot 121 — « Rencontrer Naomy » ouvre WhatsApp avec le code de liaison déjà écrit (à allumer quand Naomy sait le

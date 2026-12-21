@@ -284,10 +284,10 @@ async def test_public_pages(client, db_session):
     await agency(db_session, "Agence Fermée", closed_at=NOW)
     await agency(db_session, "Agence Retirée", removed_at=NOW)
     home = (await client.get("/immo100/")).text
-    assert "Trouvez votre agence immobilière" in home and "2 agences immobilières" in home
+    assert "Toutes les agences immobilières de votre ville." in home and "2 agences recensées" in home  # lot 140 b
     city = (await client.get("/immo100/agences-immobilieres/lyon/")).text
     assert "Agences immobilières à Lyon" in city and "Lumière Immobilier" in city and "Agence Fermée" not in city
-    assert "Agence Retirée" not in city and "2 agences recensées · 1 joignable via Immo100" in city
+    assert "Agence Retirée" not in city and "2 agences recensées, dont 1 reçoit les demandes sur Immo100" in city
     assert city.index("Cabinet Saxe") < city.index("Lumière Immobilier")
     assert 'rel="canonical" href="https://agenc-ai.com/immo100/agences-immobilieres/lyon/"' in city
     zone = await client.get("/immo100/agences-immobilieres/lyon-3e/")
