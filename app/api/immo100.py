@@ -131,7 +131,27 @@ async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)
     await immo100.count_view(db, found, request.headers.get("user-agent"))
     near = [] if immo100.reachable(found) else await immo100.nearby(db, found)
     ads = await immo100.listings(db, found) if immo100.verified(found) else []
-    return _html(pages.agency_page(found, near, await _last_import(db, found.city), ads))
+    listing = await _listing_of(db, found, request.query_params.get("bien"))
+    return _html(pages.agency_page(found, near, await _last_import(db, found.city), ads, listing))
+
+
+async def _listing_of(db, agency, product_id: str | None) -> dict | None:
+    """Lot 144 — « Demander une visite » depuis les résultats : le bien choisi, s'il est bien à cette agence et disponible."""
+    import uuid as _uuid
+
+    from app.models.product import Product
+    from app.services import immo100_search
+    from app.services.product_sheets import estate_status
+
+    if not product_id or not immo100.verified(agency):
+        return None
+    try:
+        product = await db.get(Product, _uuid.UUID(product_id[:36]))
+    except ValueError:
+        return None
+    if product is None or product.tenant_id != agency.tenant_id or not product.active or estate_status(product) != "Disponible":
+        return None
+    return immo100_search.card(product, agency)
 
 
 @router.get("/immo100/revendiquer/{slug}/", response_class=HTMLResponse, include_in_schema=False)
@@ -473,3 +493,202 @@ async def claim_document(token: str, request: Request, file: UploadFile = File(.
         raise _claim_error(exc) from None
     return {"message": f"L'équipe Immo100 vérifie votre document sous 48 heures ouvrées et vous écrit à {claim.email}. "
                        f"Une fois vérifiée, vous recevrez un lien pour ouvrir votre espace."}
+
+
+
+# --- Lot 144 : « Que cherchez-vous ? », vendeurs, alertes, recherche d'agence ------------------------------------
+
+@router.get("/immo100/chercher/", include_in_schema=False)
+async def understand_search(request: Request, q: str = "", projet: str = "ACHAT",
+                            rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> RedirectResponse:
+    """La phrase du visiteur devient des critères (pastilles) ; vendre ou faire estimer mène au parcours vendeur."""
+    from urllib.parse import urlencode
+
+    from app.services import immo100_search
+
+    text = " ".join(q.split())[:immo100_search.MAX_TEXT]
+    ip = request.client.host if request.client else "unknown"
+    try:
+        ai_ok = await rate_limiter.is_allowed(f"immo100-ai:ip:{ip}", limit=30, window_seconds=3600)
+    except Exception:  # noqa: BLE001
+        ai_ok = False
+
+    async def no_ai(_text):
+        return None
+    if projet in ("VENTE", "ESTIMER"):
+        c = await immo100_search.understand(text, None, None if ai_ok else no_ai)
+        params = {k: c[k] for k in ("type", "zone", "surface", "pieces") if c.get(k) and (k != "zone" or c[k] in all_zones())}
+        if projet == "ESTIMER":
+            params["objectif"] = "estimer"
+        return RedirectResponse(immo100.url("vendre/") + ("?" + urlencode(params) if params else ""), status_code=303)
+    c = await immo100_search.understand(text, projet, None if ai_ok else no_ai)
+    return RedirectResponse(immo100.url("biens/") + "?" + immo100_search.to_query(c, text), status_code=303)
+
+
+@router.get("/immo100/biens/", response_class=HTMLResponse, include_in_schema=False)
+async def listings_page(request: Request, db: AsyncSession = Depends(get_db)):
+    from app.services import immo100_find_pages, immo100_search
+
+    if moved := _moved(request):
+        return moved
+    c = immo100_search.from_query(request.query_params)
+    q = " ".join((request.query_params.get("q") or "").split())[:immo100_search.MAX_TEXT]
+    items = await immo100_search.search(db, c)
+    zone = c.get("zone")
+    zone_conf = all_zones().get(zone or "")
+    prices = await immo100.zone_prices(db, zone_conf["postal_code"]) if zone_conf else None
+    agencies = []
+    if zone:
+        agencies = immo100.ranked(await immo100.agencies_of(db, city=zone_conf["city"] if zone_conf else zone,
+                                                            zone=zone if zone_conf else None))
+    return _html(immo100_find_pages.results_page(c, q, items, prices, agencies, len(agencies)))
+
+
+@router.get("/immo100/vendre/", response_class=HTMLResponse, include_in_schema=False)
+async def seller_page(request: Request, db: AsyncSession = Depends(get_db)):
+    from app.services import immo100_find_pages, immo100_search
+
+    if moved := _moved(request):
+        return moved
+    p = request.query_params
+    details = immo100_search.clean({"type": p.get("type"), "zone": p.get("zone"), "surface": p.get("surface"),
+                                    "pieces": p.get("pieces")})
+    if p.get("type") == "AUTRE":
+        details["type"] = "AUTRE"
+    if p.get("delai") in immo100.DELAYS:
+        details["delai"] = p.get("delai")
+    zone = details.get("zone") if details.get("zone") in all_zones() else None
+    details.pop("zone", None)
+    if zone:
+        details["zone"] = zone
+    verified, others, prices = [], [], None
+    if zone:
+        conf = all_zones()[zone]
+        prices = await immo100.zone_prices(db, conf["postal_code"])
+        here = immo100.ranked(await immo100.agencies_of(db, city=conf["city"], zone=zone))
+        verified = [(a, None) for a in here if immo100.verified(a) and immo100.reachable(a)]
+        if len(verified) < 3:
+            city = [a for a in immo100.ranked(await immo100.agencies_of(db, city=conf["city"]))
+                    if immo100.verified(a) and immo100.reachable(a) and a.zone != zone]
+            verified += [(a, f"proche, {all_zones().get(a.zone or '', {}).get('label', '')}") for a in city[:3 - len(verified)]]
+        others = [a for a in here if not immo100.verified(a)]
+    return _html(immo100_find_pages.seller_page(details, p.get("objectif") == "estimer", prices, verified, others))
+
+
+class EstimateIn(BaseModel):
+    agencies: list[str] = Field(default_factory=list, max_length=10)
+    details: dict = Field(default_factory=dict)
+    name: str = Field("", max_length=200)
+    email: str = Field("", max_length=320)
+    phone: str = Field("", max_length=40)
+    message: str = Field("", max_length=2000)
+    consent: bool = False
+    website: str = Field("", max_length=200)
+
+
+@router.post("/api/v1/immo100/estimations", status_code=status.HTTP_201_CREATED)
+async def create_estimation(payload: EstimateIn, request: Request, db: AsyncSession = Depends(get_db),
+                            rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    """Lot 144 — demande d'estimation à 3 agences vérifiées au plus (décision du 21/12, en attendant l'abonnement Bob)."""
+    from app.services import immo100_search
+
+    await _limit(rate_limiter, request, "estimation", 5)
+    if payload.website:
+        return {"message": "Votre demande a été transmise."}
+    slugs = list(dict.fromkeys(payload.agencies))
+    if not slugs:
+        raise _bad("agency", "Choisissez au moins une agence.")
+    if len(slugs) > immo100.MAX_SELLER_AGENCIES:
+        raise _bad("agency", "Choisissez 3 agences au plus.")
+    agencies = []
+    for slug in slugs:
+        agency = await _visible_agency(db, slug)
+        if not (immo100.verified(agency) and immo100.reachable(agency)):
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                detail={"message": f"{agency.name} ne reçoit pas les demandes d'estimation via Immo100."})
+        agencies.append(agency)
+    details = immo100_search.clean({k: payload.details.get(k) for k in ("type", "zone", "surface", "pieces")})
+    if payload.details.get("type") == "AUTRE":
+        details["type"] = "AUTRE"
+    if payload.details.get("delai") in immo100.DELAYS:
+        details["delai"] = payload.details["delai"]
+    email = immo100.clean_email(payload.email) if payload.email.strip() else None
+    if payload.email.strip() and not email:
+        raise _bad("email", "Cette adresse e-mail ne semble pas valide.")
+    phone = immo100.clean_phone(payload.phone) if payload.phone.strip() else None
+    if payload.phone.strip() and not phone:
+        raise _bad("phone", "Indiquez un numéro français, par exemple 06 12 34 56 78.")
+    if not email and not phone:
+        raise _bad("email", "Indiquez votre e-mail ou votre téléphone, pour que les agences puissent vous répondre.")
+    if not payload.consent:
+        raise _bad("consent", "Cochez la case pour accepter que vos coordonnées soient transmises aux agences choisies.")
+    sent = await immo100.submit_estimation(db, agencies, details=details, message=immo100.clean_text(payload.message, 1000),
+                                           name=immo100.clean_text(payload.name, 80), email=email, phone=phone)
+    names = [a.name for a, r in zip(agencies, sent) if r.outcome == "SENT"]
+    return {"message": f"Votre demande a été transmise à {', '.join(names)}. Chaque agence vous répond directement."}
+
+
+class AlertIn(BaseModel):
+    criteria: dict = Field(default_factory=dict)
+    email: str = Field("", max_length=320)
+    consent: bool = False
+    website: str = Field("", max_length=200)
+
+
+@router.post("/api/v1/immo100/alertes", status_code=status.HTTP_201_CREATED)
+async def create_alert(payload: AlertIn, request: Request, db: AsyncSession = Depends(get_db),
+                       rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    from app.services import immo100_alerts
+
+    await _limit(rate_limiter, request, "alerte", 5)
+    done = {"message": "C'est presque fini : ouvrez l'e-mail que nous venons de vous envoyer pour confirmer l'alerte."}
+    if payload.website:
+        return done
+    email = immo100.clean_email(payload.email)
+    if not email:
+        raise _bad("email", "Indiquez une adresse e-mail valide.")
+    if not payload.consent:
+        raise _bad("consent", "Cochez la case pour accepter de recevoir ces e-mails.")
+    try:
+        await immo100_alerts.create(db, email, payload.criteria)
+    except immo100_alerts.AlertError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail={"message": str(exc)}) from None
+    return done
+
+
+@router.get("/api/v1/immo100/alertes/{token}/confirmer", response_class=HTMLResponse, include_in_schema=False)
+async def confirm_alert(token: str, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    from app.services import immo100_alerts
+
+    alert = await immo100_alerts.by_token(db, token)
+    if alert is None:
+        return _html(pages.message_page("Lien inconnu", "Cette alerte n'existe plus. Vous pouvez en créer une nouvelle depuis une recherche."), 404)
+    await immo100_alerts.confirm(db, alert)
+    return _html(pages.message_page("Alerte confirmée", f"Vous recevrez un e-mail quand un nouveau bien d'une agence vérifiée "
+                                                       f"correspondra à votre recherche ({immo100_alerts.summary(alert.criteria)}). "
+                                                       f"Chaque e-mail permet d'arrêter l'alerte en un clic."))
+
+
+@router.get("/api/v1/immo100/alertes/{token}/arreter", response_class=HTMLResponse, include_in_schema=False)
+async def stop_alert(token: str, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    from app.services import immo100_alerts
+
+    alert = await immo100_alerts.by_token(db, token)
+    if alert is not None:
+        await immo100_alerts.stop(db, alert)
+    return _html(pages.message_page("Alerte arrêtée", "Vous ne recevrez plus d'e-mail pour cette recherche. Votre adresse a été effacée."))
+
+
+@router.get("/api/v1/immo100/agences")
+async def find_agency(request: Request, nom: str = "", db: AsyncSession = Depends(get_db),
+                      rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    """Lot 144 — « Vous êtes une agence ? » : suggestions pendant la frappe (6 au plus)."""
+    await _limit(rate_limiter, request, "agences", 300)
+    query = " ".join(nom.split())[:80]
+    if len(query) < 2:
+        return {"agences": []}
+    found = await immo100.search_agencies(db, query, limit=6)
+    zones = all_zones()
+    return {"agences": [{"name": a.name, "place": zones.get(a.zone or "", {}).get("label") or a.commune or "",
+                         "url": immo100.agency_url(a), "claim_url": immo100.claim_url(a), "verified": immo100.verified(a)}
+                        for a in found]}

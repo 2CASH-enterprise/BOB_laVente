@@ -83,6 +83,7 @@ TASK_LABELS = {
     "app.workers.immo100.purge_task": "Immo100 : demandes effacées après 6 mois",  # lot 140
     "app.workers.immo100.journal_task": "Immo100 : journal (brouillons, rappels, publication du mardi à 8 h)",  # lot 142
     "app.workers.immo100.journal_draft_task": "Immo100 : nouvelle version d'un article du journal",  # lot 142
+    "app.workers.immo100.alerts_task": "Immo100 : alertes « nouveaux biens par e-mail »",  # lot 144
     "app.workers.photo_studio.retouch_photos_task": "Photos : fond blanc studio",
     "app.workers.photo_studio.collect_worn_task": "Photos portées (habits) : résultats",
     "app.workers.catalog_pdf.read_catalog_pdf_task": "Import de catalogue PDF (lecture par l'IA)",

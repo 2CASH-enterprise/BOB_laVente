@@ -167,6 +167,11 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.immo100.journal_task",
         "schedule": crontab(minute=2),
     },
+    # Lot 144 : alertes « nouveaux biens par e-mail » (chaque matin).
+    "immo100-alerts": {
+        "task": "app.workers.immo100.alerts_task",
+        "schedule": crontab(hour=7, minute=40),
+    },
     # Lot 113 : point exact des livraisons effacé 30 jours après la livraison.
     "positions-purge": {
         "task": "app.workers.positions.purge_positions_task",

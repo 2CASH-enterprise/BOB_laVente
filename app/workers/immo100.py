@@ -52,3 +52,11 @@ def journal_draft_task(article_id: str) -> bool:
         return bool(article and article.status == "PLANNED" and await prepare_draft(db, article))
 
     return asyncio.run(_with_db(run))
+
+
+@celery_app.task(name="app.workers.immo100.alerts_task")
+def alerts_task() -> dict:
+    """Lot 144 — chaque matin : les nouveaux biens de chaque alerte confirmée."""
+    from app.services.immo100_alerts import run
+
+    return asyncio.run(_with_db(run))

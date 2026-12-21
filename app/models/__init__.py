@@ -89,5 +89,5 @@ from app.models.billing_payment import BillingPayment  # noqa: F401 — lot 136
 from app.models.software_trial import SoftwareTrialLink  # noqa: F401 — lot 137
 from app.models.sector_invitation import SectorInvitation  # noqa: F401 — lot 138
 from app.models.training import TrainingLead, TrainingRegistration  # noqa: F401 — lot 139
-from app.models.immo100 import DirectoryAgency, DirectoryClaim, DirectoryImport, DirectoryReport, DirectoryRequest, JournalArticle  # noqa: F401 — lots 140 à 142
+from app.models.immo100 import DirectoryAgency, DirectoryAlert, DirectoryClaim, DirectoryImport, DirectoryReport, DirectoryRequest, JournalArticle  # noqa: F401 — lots 140 à 142
 from app.services import naomy_bridge as _naomy_bridge  # noqa: F401,E402 — lot 89 : événements Naomy détectés à chaque enregistrement

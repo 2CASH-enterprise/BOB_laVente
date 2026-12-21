@@ -320,7 +320,7 @@ def agency_request_email(agency: DirectoryAgency, req: DirectoryRequest) -> tupl
 def agency_notice_email(agency: DirectoryAgency, seller: bool) -> tuple[str, str]:
     what = ("un vendeur de votre quartier a voulu vous confier une demande d'estimation"
             if seller else "d'autres clients ont voulu contacter votre agence")
-    rule = ("Les demandes d'estimation sont réservées aux agences qui utilisent Bob, l'assistant d'AgenC'AI."
+    rule = ("Les demandes d'estimation sont réservées aux agences qui ont revendiqué leur fiche (c'est gratuit)."
             if seller else "Immo100 transmet gratuitement une demande par mois aux agences qui n'utilisent pas encore "
                            "Bob, l'assistant d'AgenC'AI.")
     body = (f"Bonjour,\n\nCe mois-ci, {what} via Immo100, l'annuaire des agences immobilières. Sa demande ne vous a pas "
@@ -349,13 +349,16 @@ def outcome_message(agency: DirectoryAgency, outcome: str) -> str:
 
 
 async def submit_request(db, agency: DirectoryAgency, *, project: str, message: str, name: str | None,
-                         email: str | None, phone: str | None, now: datetime | None = None) -> DirectoryRequest:
+                         email: str | None, phone: str | None, now: datetime | None = None,
+                         confirm_client: bool = True) -> DirectoryRequest:
     """Enregistre la demande ; la transmet si l'agence est joignable, que ce n'est pas un vendeur et que le quota du
     mois n'est pas atteint ; sinon, au plus un message sans données par mois à l'agence."""
     now = now or now_utc()
     month = month_of(now)
     if project == "VENTE":
-        outcome = "SELLER"
+        # Lot 144 (décision du 21/12) : en attendant l'abonnement Bob, les demandes d'estimation vont aux agences
+        # VÉRIFIÉES (gratuit, hors quota) ; jamais à une fiche non revendiquée.
+        outcome = "SENT" if verified(agency) else "SELLER"
     elif await sent_this_month(db, agency, month) >= FREE_REQUESTS_PER_MONTH:
         outcome = "QUOTA"
     else:
@@ -373,7 +376,7 @@ async def submit_request(db, agency: DirectoryAgency, *, project: str, message: 
         subject, body = agency_request_email(agency, req)
         await _send(to=agency.contact_email, subject=subject, body=body, from_name="Immo100", reply_to=email,
                     html=email_layout.render_html(subject, body, "Immo100", True))
-        if email:
+        if email and confirm_client:
             subject, body = client_confirmation_email(agency, req)
             await _send(to=email, subject=subject, body=body, from_name="Immo100",
                         reply_to=get_settings().immo100_notify_email,
@@ -582,3 +585,42 @@ async def requests_this_month(db, agency: DirectoryAgency, now: datetime | None 
         DirectoryRequest.agency_id == agency.id, DirectoryRequest.month == month).group_by(DirectoryRequest.outcome))).all()
     counts = {outcome: n for outcome, n in rows}
     return {"received": counts.get("SENT", 0), "missed": counts.get("QUOTA", 0) + counts.get("SELLER", 0)}
+
+
+
+# --- Lot 144 : demandes d'estimation (3 agences au plus) ---------------------------------------------------------
+
+DELAYS = {"VITE": "dès que possible", "MOIS": "dans 3 à 6 mois", "INFO": "je me renseigne"}
+MAX_SELLER_AGENCIES = 3
+
+
+def seller_message(details: dict, message: str | None) -> str:
+    from app.services.immo100_search import TYPES, zone_label
+
+    parts = [TYPES.get(details.get("type"), "Bien"),
+             f"{details['pieces']} pièce{'s' if details['pieces'] > 1 else ''}" if details.get("pieces") else None,
+             f"{details['surface']} m²" if details.get("surface") else None, zone_label(details.get("zone")),
+             f"projet : {DELAYS[details['delai']]}" if details.get("delai") in DELAYS else None]
+    text = "Demande d'estimation — " + ", ".join(p for p in parts if p) + "."
+    return text + (f"\n\n{message}" if message else "")
+
+
+async def submit_estimation(db, agencies: list[DirectoryAgency], *, details: dict, message: str | None, name: str | None,
+                            email: str | None, phone: str | None, now: datetime | None = None) -> list[DirectoryRequest]:
+    """Une demande par agence vérifiée choisie (3 au plus) ; une seule confirmation au vendeur."""
+    text = seller_message(details, message)
+    sent = []
+    for agency in agencies[:MAX_SELLER_AGENCIES]:
+        sent.append(await submit_request(db, agency, project="VENTE", message=text, name=name, email=email, phone=phone,
+                                         now=now, confirm_client=False))
+    names = [a.name for a, r in zip(agencies, sent) if r.outcome == "SENT"]
+    if email and names:
+        from app.services import email_layout
+
+        subject = "Votre demande d'estimation est transmise"
+        body = (f"Bonjour{' ' + name if name else ''},\n\nVotre demande d'estimation a été transmise à : {', '.join(names)}.\n\n"
+                f"Chaque agence vous répond directement. Le mandat se signe entre vous et l'agence ; Immo100 ne touche "
+                f"aucune commission.\n\nVos coordonnées sont effacées de chez nous après 6 mois.\n\nL'équipe Immo100")
+        await _send(to=email, subject=subject, body=body, from_name="Immo100", reply_to=get_settings().immo100_notify_email,
+                    html=email_layout.render_html(subject, body, "Immo100", True))
+    return sent
