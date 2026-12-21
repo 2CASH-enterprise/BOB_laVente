@@ -81,7 +81,10 @@ async def test_robots_and_assets(client, own_domain):
     robots = (await client.get("/immo100/robots.txt")).text
     assert "Sitemap: https://immo100.fr/sitemap.xml" in robots and "Disallow: /recherche/" in robots
     icon = await client.get("/immo100/static/icone.svg")
-    assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/svg+xml") and b"<svg" in icon.content
+    assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/svg+xml")
+    import xml.etree.ElementTree as ET  # lot 140 c : un vrai fichier SVG, sans enveloppe HTML (sinon l'image ne s'affiche pas)
+
+    assert icon.content.lstrip().startswith(b"<svg") and ET.fromstring(icon.content).tag.endswith("svg")
     logo = await client.get("/immo100/static/immo100-logo.jpg")
     assert logo.status_code == 200 and logo.content[:3] == b"\xff\xd8\xff"
     assert (await client.get("/immo100/static/../../main.py")).status_code == 404
