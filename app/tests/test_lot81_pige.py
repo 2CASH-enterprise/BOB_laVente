@@ -347,7 +347,8 @@ async def test_worker_loads_only_the_useful_departments(db_session):
         return gzip.compress(_dvf_rows(6)) if "/2025/" in url else None
 
     report = await worker.refresh_dvf(factory, NOW, fetch)
-    assert report == {"loaded": ["69"], "failed": 0}
+    # Lot 140 : les départements des villes de l'annuaire Immo100 (Rhône, Ille-et-Vilaine) sont aussi chargés.
+    assert report == {"loaded": ["35", "69"], "failed": 0}
     assert (await worker.refresh_dvf(factory, NOW, fetch))["loaded"] == []  # déjà chargé
 
 

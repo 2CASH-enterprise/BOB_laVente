@@ -59,6 +59,8 @@ from app.api.webhooks.whatsapp import router as whatsapp_webhook_router
 from app.api.whatsapp.routes import router as whatsapp_router
 from app.api.email_confirm import router as email_confirm_router  # lot 134
 from app.api.formations import router as formations_router  # lot 139
+from app.api.immo100 import router as immo100_router  # lot 140
+from app.api.superadmin.immo100 import router as superadmin_immo100_router  # lot 140
 from app.core.config import get_settings
 from app.core.security_headers import SecurityHeadersMiddleware
 
@@ -149,6 +151,8 @@ app.include_router(team_router)  # lot 121
 app.include_router(simple_router)  # lot 90
 app.include_router(email_confirm_router)  # lot 134
 app.include_router(formations_router)  # lot 139
+app.include_router(immo100_router)  # lot 140
+app.include_router(superadmin_immo100_router)  # lot 140
 
 class FreshPages(StaticFiles):
     """

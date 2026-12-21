@@ -30,7 +30,9 @@ async def departments_needed(db) -> list[str]:
 
     codes = (await db.execute(select(PigeListing.postal_code).where(
         PigeListing.transaction == "VENTE", PigeListing.postal_code.is_not(None)).distinct())).scalars().all()
-    return sorted({d for d in (dvf.department_of(c) for c in codes) if d})
+    from app.services.immo100_sirene import CITIES  # lot 140 : prix médian des quartiers de l'annuaire Immo100
+
+    return sorted({d for d in (dvf.department_of(c) for c in codes) if d} | {c["department"] for c in CITIES.values()})
 
 
 async def refresh_dvf(session_factory=None, now: datetime | None = None, fetch=None) -> dict:

@@ -38,6 +38,7 @@ TASK_MODULES = [
     "app.workers.inbound_leads",  # lot 83
     "app.workers.demo_purge",  # lot 73
     "app.workers.trainings",  # lot 139
+    "app.workers.immo100",  # lot 140
     "app.workers.positions",  # lot 113
     "app.workers.photo_studio",  # lot 87
     "app.workers.catalog_pdf",  # lot 88
@@ -147,6 +148,19 @@ celery_app.conf.beat_schedule = {
     "trainings-purge": {
         "task": "app.workers.trainings.purge_trainings_task",
         "schedule": crontab(hour=4, minute=45),
+    },
+    # Lot 140 : Immo100 — import Sirene le 2 du mois, contacts chaque jour (plafond mensuel), purge chaque nuit.
+    "immo100-import": {
+        "task": "app.workers.immo100.import_task",
+        "schedule": crontab(day_of_month=2, hour=3, minute=10),
+    },
+    "immo100-contacts": {
+        "task": "app.workers.immo100.contacts_task",
+        "schedule": crontab(hour=10, minute=35),
+    },
+    "immo100-purge": {
+        "task": "app.workers.immo100.purge_task",
+        "schedule": crontab(hour=4, minute=55),
     },
     # Lot 113 : point exact des livraisons effacé 30 jours après la livraison.
     "positions-purge": {

@@ -60,6 +60,17 @@ class Settings(BaseSettings):
     formations_notify_email: str = "contact@agenc-ai.com"
     formations_momo_number: str = ""
     formations_momo_operator: str = ""
+    # Lot 140 — Immo100, l'annuaire des agences immobilières (agenc-ai.com/immo100/). Clé de l'API Sirene de l'Insee
+    # (portail des API de l'Insee, gratuite) et clé de l'API Brave Search (recherche du site de chaque agence, 5 $ de
+    # crédit offert par mois). Clé vide : l'étape correspondante ne tourne pas. Plafond de recherches par mois, pour
+    # rester dans le crédit offert.
+    immo100_insee_api_key: str = ""
+    immo100_insee_base_url: str = "https://api.insee.fr/api-sirene/3.11"
+    immo100_brave_api_key: str = ""
+    immo100_brave_base_url: str = "https://api.search.brave.com/res/v1/web/search"
+    immo100_search_monthly_cap: int = 900
+    immo100_contacts_batch: int = 60
+    immo100_notify_email: str = "contact@agenc-ai.com"
     # Lot 120 — console Super Admin de Naomy (interrupteur « Bob / Naomy ») ; vide = {naomy_base_url}/superadmin/.
     naomy_console_url: str = ""
     # Lot 121 — « Rencontrer Naomy » ouvre WhatsApp avec le code de liaison déjà écrit (à allumer quand Naomy sait le

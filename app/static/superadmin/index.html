@@ -376,6 +376,7 @@
         <button type="button" data-section="overview" data-perm="overview" onclick="showSection('overview')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Vue d'ensemble<span class="count danger hidden" id="nav-count-overview"></span></button>
         <button type="button" data-section="shops" data-perm="shops.basic" onclick="showSection('shops')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M3 9h18v11H3zM9 20v-6h6v6"/></svg>Boutiques<span class="count plain hidden" id="nav-count-shops"></span></button>
         <button type="button" data-section="prospects" data-perm="prospects.work" onclick="showSection('prospects')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Prospection<span class="count danger hidden" id="nav-count-prospects"></span></button>
+        <button type="button" data-section="immo100" data-perm="prospects.view" onclick="showSection('immo100')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Immo100 · Annuaire<span class="count warning hidden" id="nav-count-immo100"></span></button>
         <button type="button" data-section="prereg" data-perm="prereg.view" onclick="showSection('prereg')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Pré-inscriptions<span class="count warning hidden" id="nav-count-prereg"></span></button>
         <button type="button" data-section="aicosts" data-perm="aicosts.view" onclick="showSection('aicosts')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Coûts IA</button>
         <button type="button" data-section="monitoring" data-perm="tech.view" onclick="showSection('monitoring')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-6-16-3 8H2"/></svg>Monitoring<span class="count danger hidden" id="nav-count-monitoring"></span></button>
@@ -438,6 +439,30 @@
      </div>
 
      <!-- Lot 50 — Coûts IA (page à part depuis le lot 66) -->
+     <!-- Lot 140 — Immo100 : contacts des agences à valider, signalements, import Sirene -->
+     <div id="immo100-section" class="hidden">
+      <div class="page-head">
+        <div><h1>Immo100 · Annuaire</h1><p>Adresses trouvées sur la page contact du site de chaque agence. Rien n'est utilisé avant votre validation.</p></div>
+        <div class="pills" id="immo-cities"></div>
+      </div>
+      <div class="grid" id="immo-stats"></div>
+      <section class="card" id="immo-tasks" style="margin-bottom: 18px;"></section>
+      <div class="toolbar">
+        <div class="pills" id="immo-filters"></div>
+        <div class="row" style="flex: 0 1 auto;"><label for="immo-q" class="muted">Agence</label><input id="immo-q" class="input" style="width: 200px; margin: 0;" placeholder="Nom" oninput="immoSearch()"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Agence</th><th>Site</th><th>Adresse proposée</th><th>Type</th><th>Décision</th></tr></thead>
+        <tbody id="immo-rows"></tbody>
+      </table></div>
+      <div class="row" id="immo-pager" style="justify-content: center; margin-top: 12px;"></div>
+      <p class="muted" style="font-size: 12.5px; line-height: 1.6; margin-top: 12px;">Règles : adresse générique en priorité (contact@, agence@) ; une adresse nominative n'est proposée que si elle est publiée sur le site de l'agence ; jamais d'adresse devinée ; si le site n'offre qu'un formulaire, aucune adresse n'est proposée. Seul le site de l'agence est lu, jamais un portail d'annonces. Une fiche joignable reçoit au plus une demande de client par mois, par e-mail.</p>
+      <section class="card" style="margin-top: 18px;">
+        <h2 style="font-size: 16px; margin: 0 0 10px;">Signalements, retraits et « C'est mon agence »</h2>
+        <div id="immo-reports"><p class="muted">Chargement…</p></div>
+      </section>
+     </div>
+
      <div id="aicosts-section" class="hidden">
       <div class="page-head">
         <div><h1>Coûts IA</h1><p>Estimation d'après les tokens réellement consommés, par boutique.</p></div>
@@ -646,7 +671,7 @@ function syncThemeButtons() {
 function openMenu() { document.getElementById("sidebar").classList.add("open"); document.getElementById("backdrop").classList.add("open"); }
 function closeMenu() { document.getElementById("sidebar").classList.remove("open"); document.getElementById("backdrop").classList.remove("open"); }
 
-const SECTION_TITLES = { overview: "Vue d'ensemble", shops: "Boutiques", prospects: "Prospection", prereg: "Pré-inscriptions", aicosts: "Coûts IA", monitoring: "Monitoring", team: "Équipe AgenC'AI" };
+const SECTION_TITLES = { overview: "Vue d'ensemble", shops: "Boutiques", prospects: "Prospection", prereg: "Pré-inscriptions", immo100: "Immo100 · Annuaire", aicosts: "Coûts IA", monitoring: "Monitoring", team: "Équipe AgenC'AI" };
 
 function showSection(name, opts) {
   opts = opts || {};
@@ -663,6 +688,7 @@ function showSection(name, opts) {
   if (name === "shops") { if (opts.tenantId) openShop(opts.tenantId); else { closeShop(); loadTenants(); } }
   if (name === "prospects") { if (opts.view) prospectView = opts.view; loadToday(); loadFunnel(funnelData ? funnelData.period : "all"); loadProspects(); if (can("campaigns.view")) { loadEmails(); loadAdLinks(); } }
   if (name === "prereg") loadPrereg();
+  if (name === "immo100") loadImmo100();
   if (name === "aicosts") loadAiCosts();
   if (name === "monitoring") loadMonitoring(true);
   if (name === "team") loadTeam();
@@ -675,7 +701,7 @@ var ME = null;
 const ALL_PERMS = ["self", "prospects.own", "prospects.work", "prospects.act", "overview", "shops.basic", "shops.view", "shops.figures", "shops.billing", "shops.suspend", "shops.sector",
   "prospects.view", "prospects.edit", "campaigns.view", "campaigns.edit", "prereg.view", "prereg.edit", "aicosts.view",
   "tech.view", "tech.edit", "plans.view", "plans.edit", "team.manage", "sectors.manage"];
-const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
+const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", immo100: "prospects.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
 function can(perm) { return !!(ME && ME.perms.includes(perm)); }
 
 function applyPerms() {
@@ -1119,6 +1145,163 @@ var STAGE_LABELS = ["Ajouté", "Contacté", "A cliqué", "Démo", "Compte créé
 
 // ---- Lot 65 : pré-inscriptions ----
 var preregData = null;
+
+// ---- Lot 140 — Immo100 : contacts des agences ----
+var immoCity = "lyon", immoStatus = "PROPOSED", immoPage = 1, immoData = null, immoRowsData = [], immoTimer = null;
+const IMMO_FILTERS = [["PROPOSED", "À valider"], ["NO_EMAIL", "Sans adresse"], ["VALIDATED", "Validées"], ["REFUSED", "Refusées"], ["POSTAL", "Courrier"], ["IGNORED", "Ignorées"], ["TODO", "Pas encore cherchées"]];
+const IMMO_KINDS = { GENERIC: ["Générique", "active"], NOMINATIVE: ["Nominative", "demo"], FORM: ["Formulaire seul", "muted"], NONE: ["Aucune", "muted"] };
+
+async function loadImmo100() {
+  try { immoData = await api(`/api/v1/superadmin/immo100/overview?city=${encodeURIComponent(immoCity)}`); } catch (e) {
+    document.getElementById("immo-stats").innerHTML = `<p style="color: var(--danger);">${esc(e.message)}</p>`; return;
+  }
+  const d = immoData, by = d.by_status || {};
+  document.getElementById("immo-cities").innerHTML = d.cities.map((c) =>
+    `<button class="pill" aria-pressed="${c.code === immoCity}" onclick="setImmoCity(${jsArg(c.code)})">${esc(c.label)}</button>`).join("");
+  document.getElementById("immo-stats").innerHTML = `
+    <div class="card kpi"><span class="label">Agences dans l'annuaire</span><span class="value">${fmtInt(d.total)}</span></div>
+    <div class="card kpi"><span class="label">Adresses à valider</span><span class="value">${fmtInt(by.PROPOSED || 0)}</span></div>
+    <div class="card kpi"><span class="label">Adresses validées (joignables)</span><span class="value">${fmtInt(by.VALIDATED || 0)}</span></div>
+    <div class="card kpi"><span class="label">Sans adresse (courrier possible)</span><span class="value">${fmtInt((by.NO_EMAIL || 0) + (by.POSTAL || 0))}</span></div>`;
+  const li = d.last_import;
+  const imp = !li ? "Aucun import pour l'instant." : li.error ? `<span class="tone-danger">Dernier import en erreur : ${esc(li.error)}</span>`
+    : `Dernier import le ${new Date(li.finished_at || li.started_at).toLocaleDateString("fr-FR")} : ${fmtInt(li.kept)} agences (${fmtInt(li.created)} nouvelles, ${fmtInt(li.closed)} fermées) ; écartées : ${fmtInt(li.skipped_individual)} entrepreneurs individuels, ${fmtInt(li.skipped_partial)} en diffusion partielle.`;
+  document.getElementById("immo-tasks").innerHTML = `
+    <div class="toolbar" style="margin-top: 0;"><span style="flex: 1 1 320px; font-size: 14px;">${imp}<br><span class="muted">Recherches de sites ce mois-ci : ${fmtInt(d.searches_month)} sur ${fmtInt(d.search_cap)} (crédit Brave offert).${d.insee_ready ? "" : " Clé Sirene absente."}${d.brave_ready ? "" : " Clé Brave absente : les sites se saisissent à la main."}</span></span>
+      <button class="btn" data-perm="prospects.edit" onclick="runImmoImport()" ${d.insee_ready ? "" : "disabled"}>Relancer l'import Sirene</button>
+      <button class="btn" data-perm="prospects.edit" onclick="runImmoContacts()">Chercher des contacts maintenant</button></div>`;
+  const badge = document.getElementById("nav-count-immo100");
+  badge.textContent = (by.PROPOSED || 0) + (d.open_reports || 0); badge.classList.toggle("hidden", !((by.PROPOSED || 0) + (d.open_reports || 0)));
+  document.getElementById("immo-filters").innerHTML = IMMO_FILTERS.map(([k, label]) =>
+    `<button class="pill" aria-pressed="${k === immoStatus}" onclick="setImmoStatus(${jsArg(k)})">${label} · ${fmtInt(by[k] || 0)}</button>`).join("");
+  loadImmoRows(); loadImmoReports();
+}
+
+function setImmoCity(c) { immoCity = c; immoPage = 1; loadImmo100(); }
+function setImmoStatus(s) { immoStatus = s; immoPage = 1; loadImmo100(); }
+function immoSearch() { clearTimeout(immoTimer); immoTimer = setTimeout(() => { immoPage = 1; loadImmoRows(); }, 300); }
+function setImmoPage(n) { immoPage = n; loadImmoRows(); }
+
+async function loadImmoRows() {
+  const q = document.getElementById("immo-q").value.trim();
+  let r;
+  try { r = await api(`/api/v1/superadmin/immo100/contacts?city=${encodeURIComponent(immoCity)}&status=${immoStatus}&page=${immoPage}&q=${encodeURIComponent(q)}`); }
+  catch (e) { document.getElementById("immo-rows").innerHTML = `<tr><td colspan="5" style="color: var(--danger);">${esc(e.message)}</td></tr>`; return; }
+  immoRowsData = r.rows;
+  document.getElementById("immo-rows").innerHTML = r.rows.length ? r.rows.map(immoRow).join("")
+    : `<tr><td colspan="5" class="muted">Aucune agence ici.</td></tr>`;
+  document.getElementById("immo-pager").innerHTML = r.pages > 1 ? `<button class="btn" ${r.page <= 1 ? "disabled" : ""} onclick="setImmoPage(${jsArg(r.page - 1)})">Précédente</button><span class="muted">Page ${r.page} sur ${r.pages}</span><button class="btn" ${r.page >= r.pages ? "disabled" : ""} onclick="setImmoPage(${jsArg(r.page + 1)})">Suivante</button>` : "";
+}
+
+function immoRow(a) {
+  const kind = IMMO_KINDS[a.kind] || null;
+  const site = a.website ? `<a href="${esc(a.website)}" target="_blank" rel="noopener noreferrer">${esc(a.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a>${a.website_source === "MANUAL" ? ' <span class="muted">(saisi)</span>' : ""}` : '<span class="muted">—</span>';
+  const mail = a.email ? `${esc(a.email)}${a.source_url ? `<div class="muted" style="font-size: 12px;"><a href="${esc(a.source_url)}" target="_blank" rel="noopener noreferrer">page où elle figure</a></div>` : ""}`
+    : `<span class="muted">${esc(a.note || "—")}</span>`;
+  let actions = "";
+  if (a.status === "PROPOSED") actions = `<button class="btn primary small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'validate')">Valider</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'refuse')">Refuser</button>`;
+  else if (a.status === "VALIDATED") actions = `<span class="badge active">Validée${a.decided_by ? " · " + esc(a.decided_by) : ""}</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'refuse')">Retirer</button>`;
+  else if (a.status === "REFUSED") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'validate')" ${a.email ? "" : "disabled"}>Valider quand même</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')">Courrier</button>`;
+  else if (a.status === "NO_EMAIL" || a.status === "TODO") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')" ${a.status === "TODO" ? "disabled" : ""}>Courrier</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')" ${a.status === "TODO" ? "disabled" : ""}>Ignorer</button>`;
+  else if (a.status === "POSTAL") actions = `<span class="badge info">Courrier</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')">Ignorer</button>`;
+  else if (a.status === "IGNORED") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')">Courrier</button>`;
+  const manual = `<div style="margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;"><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetSite(${jsArg(a.id)})">Saisir le site</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetEmail(${jsArg(a.id)})">Saisir l'adresse</button></div>`;
+  return `<tr>
+    <td><strong>${esc(a.name)}</strong><div class="muted" style="font-size: 12px;">${esc(a.place)}${a.address ? " · " + esc(a.address) : ""}</div><div style="font-size: 12px;"><a href="${esc(a.url)}" target="_blank" rel="noopener">Voir la fiche</a>${a.views_month ? ` · <span class="muted">${a.views_month} vue${a.views_month > 1 ? "s" : ""} ce mois-ci</span>` : ""}${a.opted_out ? ' · <span class="tone-danger">désinscrite</span>' : ""}</div></td>
+    <td>${site}</td><td>${mail}</td>
+    <td>${kind ? `<span class="badge ${kind[1]}">${kind[0]}</span>` : '<span class="muted">—</span>'}</td>
+    <td><div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">${actions}</div>${manual}</td></tr>`;
+}
+
+function immoName(id) { return (immoRowsData.find((a) => a.id === id) || { name: "cette agence" }).name; }
+
+async function immoDecide(id, action) {
+  const name = immoName(id);
+  if (action === "validate" && !(await saConfirm(`Valider l'adresse de « ${name} » ?`, "La fiche devient joignable : elle pourra recevoir une demande de client par mois, par e-mail.", { confirmLabel: "Valider" }))) return;
+  try { await api(`/api/v1/superadmin/immo100/agencies/${id}/${action}`, { method: "POST" }); toast({ validate: "Adresse validée.", refuse: "Adresse refusée.", postal: "Agence à contacter par courrier.", ignore: "Agence ignorée." }[action]); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+// Petit formulaire dans la même fenêtre que saConfirm ; renvoie les valeurs, ou null si annulé.
+function immoForm(title, text, fields) {
+  return new Promise((resolve) => {
+    const back = document.createElement("div");
+    back.className = "sa-dialog-back";
+    back.innerHTML = `<form class="sa-dialog" role="dialog" aria-modal="true" aria-labelledby="immo-form-title" novalidate>
+      <h2 id="immo-form-title">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}
+      ${fields.map((f, i) => `<label class="muted" for="immo-f${i}" style="display: block; font-size: 13px; margin-bottom: 4px;">${esc(f.label)}</label><input id="immo-f${i}" name="${esc(f.name)}" type="${esc(f.type || "text")}" class="input" placeholder="${esc(f.placeholder || "")}" style="margin: 0 0 12px;">`).join("")}
+      <div class="actions"><button type="button" class="btn" data-answer="no">Annuler</button><button type="submit" class="btn primary">Enregistrer</button></div></form>`;
+    const form = back.querySelector("form");
+    const close = (value) => { back.remove(); document.removeEventListener("keydown", onKey); resolve(value); };
+    const onKey = (e) => { if (e.key === "Escape") close(null); };
+    back.addEventListener("click", (e) => { if (e.target === back || e.target.closest("[data-answer]")) close(null); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); const v = {}; fields.forEach((f) => { v[f.name] = form.elements[f.name].value.trim(); }); close(v); });
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(back);
+    form.querySelector("input").focus();
+  });
+}
+
+async function immoSetSite(id) {
+  const v = await immoForm(`Site de « ${immoName(id)} »`, "Le site de l'agence elle-même, pas un portail ni un réseau social. Sa page contact est lue tout de suite ; l'adresse trouvée reste à valider.",
+    [{ name: "website", label: "Adresse du site", type: "url", placeholder: "https://www.exemple-immo.fr" }]);
+  if (!v || !v.website) return;
+  const value = v.website;
+  try { const a = await api(`/api/v1/superadmin/immo100/agencies/${id}/website`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ website: value }) });
+    toast(a.email ? "Site lu : une adresse est proposée, à valider." : "Site lu : aucune adresse trouvée."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function immoSetEmail(id) {
+  const v = await immoForm(`Adresse de « ${immoName(id)} »`, "Seulement une adresse publiée par l'agence elle-même. Elle est validée tout de suite.",
+    [{ name: "email", label: "Adresse e-mail", type: "email" }, { name: "source", label: "Page où l'agence la publie", type: "url", placeholder: "https://…" }]);
+  if (!v || !v.email || !v.source) return;
+  const email = v.email, source = v.source;
+  try { await api(`/api/v1/superadmin/immo100/agencies/${id}/email`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, source_url: source }) }); toast("Adresse enregistrée et validée."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function runImmoImport() {
+  if (!(await saConfirm("Relancer l'import Sirene ?", "Les deux villes sont mises à jour en arrière-plan (quelques minutes).", { confirmLabel: "Relancer" }))) return;
+  try { await api("/api/v1/superadmin/immo100/import", { method: "POST" }); toast("Import lancé."); } catch (e) { toast(e.message, "error"); }
+}
+
+async function runImmoContacts() {
+  try { await api("/api/v1/superadmin/immo100/contacts/run", { method: "POST" }); toast("Recherche lancée : rechargez dans quelques minutes."); } catch (e) { toast(e.message, "error"); }
+}
+
+async function loadImmoReports() {
+  let r;
+  try { r = await api("/api/v1/superadmin/immo100/reports"); } catch (e) { document.getElementById("immo-reports").innerHTML = `<p style="color: var(--danger);">${esc(e.message)}</p>`; return; }
+  document.getElementById("immo-reports").innerHTML = r.rows.length ? r.rows.map((x) => `
+    <div class="prereg-row">
+      <div class="prereg-row-head"><div><strong>${esc(x.kind_label)}</strong> · ${esc(x.agency.name)} · ${esc(x.agency.place)}
+        <div class="muted">${esc(x.email)} · ${new Date(x.created_at).toLocaleDateString("fr-FR")}</div></div>
+        ${x.handled_at ? `<span class="badge muted">Traité${x.handled_by ? " · " + esc(x.handled_by) : ""}</span>` : '<span class="badge demo">À traiter</span>'}</div>
+      ${x.message ? `<p class="muted" style="margin: 6px 0 0; font-size: 13px;">${esc(x.message)}</p>` : ""}
+      <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
+        <a class="btn small-btn" href="${esc(x.agency.url)}" target="_blank" rel="noopener">Voir la fiche</a>
+        ${x.kind === "REMOVAL" && !x.agency.removed ? `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoRemove(${jsArg(x.agency.id)}, ${jsArg(x.id)})">Retirer la fiche</button>` : ""}
+        ${x.agency.removed ? `<span class="badge inactive">Fiche retirée</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoRestore(${jsArg(x.agency.id)})">Remettre</button>` : ""}
+        ${x.handled_at ? "" : `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoReportDone(${jsArg(x.id)})">Marquer comme traité</button>`}
+      </div>
+    </div>`).join("") : '<p class="muted">Aucun signalement.</p>';
+}
+
+async function immoRemove(agencyId, reportId) {
+  if (!(await saConfirm("Retirer cette fiche de l'annuaire ?", "Elle disparaît du site et ne revient pas aux imports suivants.", { confirmLabel: "Retirer", danger: true }))) return;
+  try { await api(`/api/v1/superadmin/immo100/agencies/${agencyId}/remove`, { method: "POST" }); await api(`/api/v1/superadmin/immo100/reports/${reportId}/done`, { method: "POST" }); toast("Fiche retirée."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function immoRestore(agencyId) {
+  try { await api(`/api/v1/superadmin/immo100/agencies/${agencyId}/restore`, { method: "POST" }); toast("Fiche remise dans l'annuaire."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function immoReportDone(id) {
+  try { await api(`/api/v1/superadmin/immo100/reports/${id}/done`, { method: "POST" }); loadImmoReports(); loadImmo100(); } catch (e) { toast(e.message, "error"); }
+}
 
 async function loadPrereg() {
   try { preregData = await api("/api/v1/superadmin/preregistration"); } catch (e) {

@@ -1,0 +1,196 @@
+"""
+Lot 140 — Immo100 : pages publiques de l'annuaire (servies sous agenc-ai.com/immo100/ par nginx) et formulaires
+(demande d'un client, signalement / retrait / « C'est mon agence », désinscription d'une agence). Sans compte.
+"""
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.rate_limit import RateLimiter
+from app.core.rate_limit_dependency import get_rate_limiter
+from app.models.immo100 import DirectoryAgency, DirectoryImport
+from app.services import immo100, immo100_pages as pages
+from app.services.immo100_sirene import CITIES, all_zones
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["immo100"])
+HTML_HEADERS = {"Cache-Control": "public, max-age=300"}
+
+
+def _html(content: str, code: int = 200) -> HTMLResponse:
+    return HTMLResponse(content, status_code=code, headers=HTML_HEADERS if code == 200 else None)
+
+
+def _page_number(request: Request) -> int:
+    try:
+        return max(1, int(request.query_params.get("page", "1")))
+    except ValueError:
+        return 1
+
+
+async def _last_import(db, city: str) -> str | None:
+    finished = (await db.execute(select(func.max(DirectoryImport.finished_at)).where(
+        DirectoryImport.city == city, DirectoryImport.error.is_(None)))).scalar_one_or_none()
+    return finished.astimezone(immo100.PARIS).strftime("%d/%m/%Y") if finished else None
+
+
+# --- Pages ---------------------------------------------------------------------------------------------------------
+
+@router.get("/immo100/", response_class=HTMLResponse, include_in_schema=False)
+async def home(db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    return _html(pages.home_page(await immo100.counts_by_city(db)))
+
+
+@router.get("/immo100", include_in_schema=False)
+async def home_slash() -> RedirectResponse:
+    return RedirectResponse(immo100.url(), status_code=301)
+
+
+@router.get("/immo100/classement/", response_class=HTMLResponse, include_in_schema=False)
+async def ranking() -> HTMLResponse:
+    return _html(pages.ranking_page())
+
+
+@router.get("/immo100/agences-immobilieres/{slug}/", response_class=HTMLResponse, include_in_schema=False)
+async def place(slug: str, request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    zone = all_zones().get(slug)
+    city = zone["city"] if zone else (slug if slug in CITIES else None)
+    if city is None:
+        return _html(pages.message_page("Page introuvable", "Cette ville n'est pas encore dans l'annuaire Immo100."), 404)
+    items = immo100.ranked(await immo100.agencies_of(db, city=city, zone=zone["slug"] if zone else None))
+    shown, pages_count = immo100.page_of(items, _page_number(request))
+    page = min(_page_number(request), pages_count)
+    prices = await immo100.zone_prices(db, zone["postal_code"]) if zone else None
+    return _html(pages.place_page(city=city, zone=zone, agencies=shown, total=len(items),
+                                  reachable_count=sum(1 for a in items if immo100.reachable(a)), page=page,
+                                  pages=pages_count, zone_counts=await immo100.counts_by_zone(db), prices=prices))
+
+
+@router.get("/immo100/agence/{slug}/", response_class=HTMLResponse, include_in_schema=False)
+async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
+    found = await immo100.by_slug(db, slug)
+    if found is None:
+        return _html(pages.message_page("Fiche introuvable", "Cette agence n'est pas dans l'annuaire Immo100."), 404)
+    if found.removed_at or found.closed_at:
+        return _html(pages.message_page("Fiche retirée", "Cette fiche n'est plus disponible dans l'annuaire Immo100."), 410)
+    if slug != found.slug:
+        return RedirectResponse(immo100.agency_url(found), status_code=301)
+    await immo100.count_view(db, found, request.headers.get("user-agent"))
+    near = [] if immo100.reachable(found) else await immo100.nearby(db, found)
+    return _html(pages.agency_page(found, near, await _last_import(db, found.city)))
+
+
+@router.get("/immo100/sitemap.xml", include_in_schema=False)
+async def sitemap(db: AsyncSession = Depends(get_db)) -> Response:
+    agencies = await immo100.agencies_of(db)
+    return Response(pages.sitemap(agencies, list(all_zones())), media_type="application/xml")
+
+
+# --- Formulaires ---------------------------------------------------------------------------------------------------
+
+class RequestIn(BaseModel):
+    agency: str = Field("", max_length=140)
+    project: str = Field("", max_length=12)
+    message: str = Field("", max_length=4000)
+    name: str = Field("", max_length=200)
+    email: str = Field("", max_length=320)
+    phone: str = Field("", max_length=40)
+    consent: bool = False
+    website: str = Field("", max_length=200)  # piège à robots
+
+
+class ReportIn(BaseModel):
+    agency: str = Field("", max_length=140)
+    kind: str = Field("", max_length=10)
+    email: str = Field("", max_length=320)
+    message: str = Field("", max_length=4000)
+    website: str = Field("", max_length=200)
+
+
+def _bad(field: str, message: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"field": field, "message": message})
+
+
+async def _limit(rate_limiter: RateLimiter, request: Request, name: str, per_ip: int) -> None:
+    ip = request.client.host if request.client else "unknown"
+    try:
+        allowed = await rate_limiter.is_allowed(f"immo100-{name}:ip:{ip}", limit=per_ip, window_seconds=3600) and \
+            await rate_limiter.is_allowed(f"immo100-{name}:all", limit=300, window_seconds=3600)
+    except Exception:  # noqa: BLE001 — Redis indisponible : on refuse plutôt que d'ouvrir la porte aux robots
+        allowed = False
+    if not allowed:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail={"message": "Trop de demandes. Réessayez dans une heure."})
+
+
+async def _visible_agency(db, slug: str) -> DirectoryAgency:
+    found = await immo100.by_slug(db, slug)
+    if found is None or found.removed_at or found.closed_at:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail={"message": "Cette fiche n'est plus disponible."})
+    return found
+
+
+@router.post("/api/v1/immo100/demandes", status_code=status.HTTP_201_CREATED)
+async def create_request(payload: RequestIn, request: Request, db: AsyncSession = Depends(get_db),
+                         rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    await _limit(rate_limiter, request, "demande", 10)
+    agency = await _visible_agency(db, payload.agency)
+    if payload.website:  # robot : on fait comme si
+        return {"outcome": "SENT", "message": immo100.outcome_message(agency, "SENT"), "nearby_html": ""}
+    if not immo100.reachable(agency):
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            detail={"message": "Cette agence n'est pas encore joignable via Immo100."})
+    if payload.project not in immo100.PROJECTS:
+        raise _bad("project", "Choisissez votre projet.")
+    message = immo100.clean_text(payload.message, 1500)
+    if not message or len(message) < 10:
+        raise _bad("message", "Décrivez votre demande en quelques mots.")
+    email = immo100.clean_email(payload.email) if payload.email.strip() else None
+    if payload.email.strip() and not email:
+        raise _bad("email", "Cette adresse e-mail ne semble pas valide.")
+    phone = immo100.clean_phone(payload.phone) if payload.phone.strip() else None
+    if payload.phone.strip() and not phone:
+        raise _bad("phone", "Indiquez un numéro français, par exemple 06 12 34 56 78.")
+    if not email and not phone:
+        raise _bad("email", "Indiquez votre e-mail ou votre téléphone, pour que l'agence puisse vous répondre.")
+    if not payload.consent:
+        raise _bad("consent", "Cochez la case pour accepter que vos coordonnées soient transmises à l'agence.")
+    req = await immo100.submit_request(db, agency, project=payload.project, message=message,
+                                       name=immo100.clean_text(payload.name, 80), email=email, phone=phone)
+    near_html = "" if req.outcome == "SENT" else pages.nearby_html(await immo100.nearby(db, agency))
+    return {"outcome": req.outcome, "message": immo100.outcome_message(agency, req.outcome), "nearby_html": near_html}
+
+
+@router.post("/api/v1/immo100/signalements", status_code=status.HTTP_201_CREATED)
+async def create_report(payload: ReportIn, request: Request, db: AsyncSession = Depends(get_db),
+                        rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    await _limit(rate_limiter, request, "signalement", 5)
+    agency = await _visible_agency(db, payload.agency)
+    thanks = {"CLAIM": "Merci. L'équipe Immo100 vous contacte pour vérifier que vous êtes bien cette agence.",
+              "REMOVAL": "Merci. Votre demande de retrait est transmise à l'équipe Immo100, qui vous répond par e-mail.",
+              "ERROR": "Merci. Votre signalement est transmis à l'équipe Immo100."}
+    if payload.website:
+        return {"message": thanks.get(payload.kind, thanks["ERROR"])}
+    if payload.kind not in immo100.REPORT_KINDS:
+        raise _bad("kind", "Choisissez votre demande.")
+    email = immo100.clean_email(payload.email)
+    if not email:
+        raise _bad("email", "Indiquez une adresse e-mail valide, pour que l'équipe puisse vous répondre.")
+    await immo100.submit_report(db, agency, kind=payload.kind, email=email,
+                                message=immo100.clean_text(payload.message, 1000))
+    return {"message": thanks[payload.kind]}
+
+
+@router.get("/api/v1/immo100/desinscription/{token}", response_class=HTMLResponse, include_in_schema=False)
+async def unsubscribe(token: str, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    agency = await immo100.opt_out(db, token[:64])
+    if agency is None:
+        return _html(pages.message_page("Lien inconnu", "Ce lien de désinscription n'est pas valide."), 404)
+    return _html(pages.message_page(
+        "Désinscription enregistrée", f"{agency.name} ne recevra plus de messages d'Immo100. Sa fiche reste dans "
+                                      f"l'annuaire, sans formulaire de contact. Pour la retirer, utilisez « Signaler une "
+                                      f"erreur ou demander le retrait » sur la fiche."))

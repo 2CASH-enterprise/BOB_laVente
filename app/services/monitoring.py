@@ -78,6 +78,9 @@ TASK_LABELS = {
     "app.workers.demo_purge.purge_demos_task": "Démos non transformées : effacement après 30 jours",
     "app.workers.positions.purge_positions_task": "Positions de livraison : effacement 30 jours après la livraison",
     "app.workers.trainings.purge_trainings_task": "Formations : inscriptions et contacts de la plaquette effacés après 3 ans",  # lot 139
+    "app.workers.immo100.import_task": "Immo100 : import des agences depuis Sirene (chaque mois)",  # lot 140
+    "app.workers.immo100.contacts_task": "Immo100 : recherche des contacts des agences",  # lot 140
+    "app.workers.immo100.purge_task": "Immo100 : demandes effacées après 6 mois",  # lot 140
     "app.workers.photo_studio.retouch_photos_task": "Photos : fond blanc studio",
     "app.workers.photo_studio.collect_worn_task": "Photos portées (habits) : résultats",
     "app.workers.catalog_pdf.read_catalog_pdf_task": "Import de catalogue PDF (lecture par l'IA)",
