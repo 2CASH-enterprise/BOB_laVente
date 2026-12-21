@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import CurrentSuperAdmin, need
-from app.models.immo100 import DirectoryAgency, DirectoryImport, DirectoryReport
+from app.models.immo100 import DirectoryAgency, DirectoryClaim, DirectoryImport, DirectoryReport
 from app.models.superadmin_user import SuperAdminUser
 from app.services import immo100, immo100_contacts
 from app.services.audit import log_audit_event
@@ -48,7 +49,7 @@ def _row(a: DirectoryAgency) -> dict:
             "source_url": a.contact_source_url, "note": a.contact_note, "decided_by": a.contact_decided_by,
             "opted_out": a.opted_out_at is not None, "removed": a.removed_at is not None,
             "views_month": a.views_month_count if a.views_month == immo100.month_of(immo100.now_utc()) else 0,
-            "url": immo100.agency_url(a)}
+            "verified": a.verified_at is not None, "url": immo100.agency_url(a)}
 
 
 @router.get("/overview")
@@ -63,9 +64,14 @@ async def overview(city: str = "lyon", db: AsyncSession = Depends(get_db), _: Cu
     settings = get_settings()
     open_reports = (await db.execute(select(func.count()).select_from(DirectoryReport).where(
         DirectoryReport.handled_at.is_(None)))).scalar_one()
+    open_claims = (await db.execute(select(func.count()).select_from(DirectoryClaim).where(
+        DirectoryClaim.status == "REVIEW"))).scalar_one()
+    verified_count = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
+        DirectoryAgency.city == city, DirectoryAgency.verified_at.is_not(None), *immo100.visible()))).scalar_one()
     now = immo100.now_utc()
     return {"city": city, "cities": [{"code": c, "label": v["label"]} for c, v in CITIES.items()],
             "total": sum(by_status.values()), "by_status": by_status, "open_reports": open_reports,
+            "open_claims": open_claims, "verified": verified_count,
             "searches_month": await immo100_contacts.searches_this_month(db, now),
             "search_cap": settings.immo100_search_monthly_cap,
             "insee_ready": bool(settings.immo100_insee_api_key), "brave_ready": bool(settings.immo100_brave_api_key),
@@ -238,3 +244,83 @@ async def run_contacts(_: CurrentSuperAdmin = Depends(EDIT)) -> dict:
 
     contacts_task.delay()
     return {"started": True}
+
+
+# --- Lot 141 : revendications ---------------------------------------------------------------------------------------
+
+class ClaimRefuseIn(BaseModel):
+    reason: str = Field("", max_length=20)
+
+
+METHOD_LABELS = {"AGENCY_EMAIL": "Code à l'adresse de l'agence", "DOMAIN_EMAIL": "Code à l'e-mail du domaine",
+                 "DOCUMENT": "Justificatif"}
+
+
+@router.get("/claims")
+async def claims(db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
+    from app.services import immo100_claims
+
+    rows = (await db.execute(select(DirectoryClaim, DirectoryAgency).join(
+        DirectoryAgency, DirectoryAgency.id == DirectoryClaim.agency_id).where(
+        DirectoryClaim.status.in_(("REVIEW", "VERIFIED", "REFUSED"))).order_by(
+        DirectoryClaim.status != "REVIEW", DirectoryClaim.created_at.desc()).limit(200))).all()
+    return {"reasons": immo100_claims.REFUSAL_REASONS, "rows": [{
+        "id": str(c.id), "status": c.status, "method": c.method, "method_label": METHOD_LABELS.get(c.method or "", "—"),
+        "name": f"{c.first_name} {c.last_name}", "role": c.role, "email": c.email, "phone": c.phone,
+        "document_type": immo100_claims.DOC_TYPES.get(c.document_type or ""),
+        "has_document": immo100_claims.document_file(c) is not None,
+        "already_verified": a.tenant_id is not None and c.status == "REVIEW",
+        "refused_reason": immo100_claims.REFUSAL_REASONS.get(c.refused_reason or ""),
+        "decided_by": c.decided_by, "decided_at": c.decided_at.isoformat() if c.decided_at else None,
+        "created_at": c.created_at.isoformat() if c.created_at else None, "agency": _row(a)} for c, a in rows]}
+
+
+async def _claim(db, claim_id: UUID):
+    claim = await db.get(DirectoryClaim, claim_id)
+    if claim is None:
+        raise HTTPException(404, detail="Revendication introuvable")
+    return claim, await _agency(db, claim.agency_id)
+
+
+@router.get("/claims/{claim_id}/document")
+async def claim_document(claim_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(VIEW)):
+    from app.services import immo100_claims
+
+    claim, agency = await _claim(db, claim_id)
+    path = immo100_claims.document_file(claim)
+    if path is None:
+        raise HTTPException(404, detail="Justificatif effacé ou absent")
+    await _audit(db, admin, "IMMO100_CLAIM_DOCUMENT_VIEWED", agency, await _name(db, admin))
+    media = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}[path.suffix.lstrip(".")]
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "no-store",
+                                                         "Content-Disposition": "inline"})
+
+
+@router.post("/claims/{claim_id}/approve")
+async def claim_approve(claim_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    from app.services import immo100_claims
+
+    claim, agency = await _claim(db, claim_id)
+    who = await _name(db, admin)
+    try:
+        await immo100_claims.approve(db, claim, agency, f"superadmin:{admin.superadmin_user_id}")
+    except immo100_claims.ClaimError as exc:
+        raise HTTPException(exc.status, detail=exc.message) from None
+    claim.decided_by = who
+    await _audit(db, admin, "IMMO100_CLAIM_APPROVED", agency, who)
+    return {"ok": True}
+
+
+@router.post("/claims/{claim_id}/refuse")
+async def claim_refuse(claim_id: UUID, payload: ClaimRefuseIn, db: AsyncSession = Depends(get_db),
+                       admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    from app.services import immo100_claims
+
+    claim, agency = await _claim(db, claim_id)
+    who = await _name(db, admin)
+    try:
+        await immo100_claims.refuse(db, claim, agency, who, payload.reason)
+    except immo100_claims.ClaimError as exc:
+        raise HTTPException(exc.status, detail=exc.message) from None
+    await _audit(db, admin, "IMMO100_CLAIM_REFUSED", agency, who, {"reason": payload.reason})
+    return {"ok": True}

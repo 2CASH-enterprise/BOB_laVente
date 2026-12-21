@@ -129,7 +129,7 @@ h1{margin:0;font-weight:800;line-height:.98}
 .field input,.field textarea,.field select{font:inherit;font-size:16px;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 13px;min-height:46px;background:#fff;width:100%}
 .field textarea{min-height:96px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:420px){.two{grid-template-columns:1fr}}
-.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--text);margin:6px 0 16px}.check input{width:20px;height:20px;margin:1px 0 0;flex:0 0 20px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--text);margin:6px 0 16px}.check input{width:20px;height:20px;margin:1px 0 0;flex:0 0 20px;accent-color:var(--pine)}
 .msg{margin:12px 0 0;padding:12px 14px;border-radius:12px;font-size:15px}.msg.ok{background:#DDF6E6;color:var(--pine)}.msg.err{background:#FDE7E4;color:#8A1C10}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .near{display:flex;flex-direction:column;margin-top:8px}
@@ -140,6 +140,31 @@ h1{margin:0;font-weight:800;line-height:.98}
 .prose{max-width:68ch}.prose p,.prose li{color:var(--text)}
 footer.end{margin-top:72px;border-top:1px solid var(--line);padding:26px 0 36px;font-size:14px;color:var(--stone)}
 footer.end .wrap{display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}footer.end a{color:var(--stone);margin-right:18px}
+.badge{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--pine);background:#DDF6E6;border-radius:999px;padding:5px 12px 5px 8px;margin:0 0 14px}
+.badge svg{flex:0 0 18px}
+.idline{display:flex;gap:18px;align-items:center;margin-bottom:6px}
+.idline img{width:72px;height:72px;border-radius:18px;object-fit:cover;border:1px solid var(--line);background:#fff}
+.cover{margin:28px 0 0;border-radius:22px;overflow:hidden;aspect-ratio:16/7;background:var(--mist)}.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.about{margin:24px 0 0;font-size:17.5px;color:var(--text);max-width:62ch;white-space:pre-line}
+.contact-line{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.listings{margin-top:44px}.listings h2{margin:0 0 16px;font-size:26px;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.card .ph{aspect-ratio:4/3;background:var(--mist);display:flex;align-items:center;justify-content:center;color:var(--stone);font-size:14px}.card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.card div.t{padding:14px 16px}.card b{display:block;font-size:20px;font-weight:800}.card span{color:var(--text);font-size:15px}
+.steps{display:flex;gap:8px;margin:28px 0 30px;padding:0;list-style:none;flex-wrap:wrap}
+.steps li{display:flex;align-items:center;gap:9px;padding:8px 14px 8px 8px;border-radius:999px;background:#fff;border:1px solid var(--line);font-weight:600;color:var(--stone);font-size:15px}
+.steps li b{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--mist);font-size:14px;color:var(--pine)}
+.steps li[aria-current]{border-color:var(--pine);color:var(--ink)}.steps li[aria-current] b{background:var(--pine);color:#fff}
+.steps li.done b{background:var(--leaf);color:var(--leaf-ink)}
+.claim-card{background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(20px,3vw,36px);max-width:680px}
+.claim-card h2{margin:0 0 6px;font-size:28px;font-weight:700}
+.method{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:16px;border:1.5px solid var(--line);border-radius:16px;margin:0 0 10px;cursor:pointer}
+.method input{margin:3px 0 0;width:20px;height:20px;accent-color:var(--pine)}.method b{font-size:17px}.method span{grid-column:2;color:var(--text);font-size:15px}
+.method:has(input:checked){border-color:var(--pine);background:#F2FAF6}
+.method em{grid-column:2;font-style:normal;font-size:13px;font-weight:700;color:var(--pine)}
+.code-input{font-family:'Bricolage Grotesque',system-ui,sans-serif!important;font-size:30px!important;letter-spacing:.3em;text-align:center;max-width:260px}
+.side-note{background:var(--mist);border-radius:20px;padding:24px}.side-note h3{margin:0 0 8px;font-size:19px}.side-note p{margin:0 0 10px;color:var(--text)}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 """
 
@@ -239,7 +264,8 @@ def crumbs(items: list[tuple[str, str | None]]) -> tuple[str, dict]:
 def agency_row(agency: DirectoryAgency, extra: str | None = None) -> str:
     zone = all_zones().get(agency.zone or "")
     where = extra or (zone["label"] if zone else agency.commune or "")
-    chip = ('<span class="chip ok">Reçoit les demandes</span>' if immo100.reachable(agency)
+    chip = ('<span class="chip ok">Agence vérifiée</span>' if immo100.verified(agency)
+            else '<span class="chip ok">Reçoit les demandes</span>' if immo100.reachable(agency)
             else '<span class="chip">Pas encore joignable</span>')
     return (f'<a class="row" href="{e(immo100.agency_url(agency))}"><span><span class="name d">{e(agency.name)}</span>'
             f'<span class="muted">{e(agency.address or "")}</span></span><span class="where muted">{e(where)}</span>'
@@ -325,7 +351,7 @@ def place_page(*, city: str, zone: dict | None, agencies: list[DirectoryAgency],
 {price_html}</div>{side}</div>
 <div class="list-head"><h2 class="d">{'Les agences du quartier' if zone else 'Les agences de la ville'}</h2><a href="{e(immo100.url('classement/'))}">Comment cette liste est classée</a></div>
 {rows}{pager(base, page, pages)}
-<p class="note">Les agences qui reçoivent les demandes sur Immo100 d'abord, puis un ordre qui change chaque jour. Aucune agence ne paie pour être classée devant une autre.</p>
+<p class="note">Les agences vérifiées d'abord, puis celles qui reçoivent les demandes sur Immo100, puis un ordre qui change chaque jour. Aucune agence ne paie pour être classée devant une autre.</p>
 </main></div>"""
     title = f"Agences immobilières à {label}" + (f", page {page}" if page > 1 else "") + " · Immo100"
     return layout(title=title, description=f"Les {total} agences immobilières de {label} : adresses, et contact gratuit "
@@ -353,7 +379,7 @@ def _request_panel(agency: DirectoryAgency) -> str:
 <button class="btn leaf" type="submit">Envoyer ma demande</button>
 <div id="ask-msg" class="msg" role="status" hidden></div>
 </form>
-<p class="note" style="margin:12px 0 0">Vos coordonnées sont effacées après 6 mois. Une agence qui n'a pas revendiqué sa fiche reçoit au plus une demande par mois via Immo100.</p>
+<p class="note" style="margin:12px 0 0">Vos coordonnées sont effacées après 6 mois. Une agence qui n'utilise pas encore Bob reçoit au plus une demande par mois via Immo100.</p>
 </aside>"""
 
 
@@ -374,12 +400,6 @@ def _unreachable_panel(near: list) -> str:
 def _claim_forms() -> str:
     kinds = "".join(f'<option value="{k}">{e(v)}</option>' for k, v in immo100.REPORT_KINDS.items() if k != "CLAIM")
     return f"""<div class="forms">
-<form id="claim" hidden novalidate><p class="muted" style="margin:0 0 12px">Laissez votre e-mail professionnel : l'équipe Immo100 vous contacte pour vérifier que vous êtes bien cette agence (carte professionnelle, e-mail du domaine de l'agence ou extrait K-bis), puis ouvrir votre fiche.</p>
-<input type="hidden" name="kind" value="CLAIM">
-<label class="field">E-mail professionnel<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
-<label class="field">Message (facultatif)<textarea name="message" maxlength="1000"></textarea></label>
-<div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<button class="btn pine" type="submit">Envoyer</button><div class="msg" role="status" hidden></div></form>
 <p style="margin:10px 0 0"><button type="button" class="linkbtn" data-open="report">Signaler une erreur ou demander le retrait</button></p>
 <form id="report" hidden novalidate>
 <label class="field">Votre demande<select name="kind">{kinds}</select></label>
@@ -415,7 +435,7 @@ SCRIPT = """<script>
     ask.querySelectorAll('input,textarea,select,button').forEach(function(f){ f.disabled = true; });
     if (j.nearby_html) { var s = document.createElement('div'); s.innerHTML = j.nearby_html; ask.parentNode.appendChild(s); }
   });
-  ['claim', 'report'].forEach(function(id){
+  ['report'].forEach(function(id){
     var f = document.getElementById(id); if (!f) return;
     send(f, 'signalements', f.querySelector('.msg'), function(){ f.querySelectorAll('input,textarea,select,button').forEach(function(x){ x.disabled = true; }); });
   });
@@ -435,7 +455,22 @@ def nearby_html(near: list) -> str:
             f'<div class="near">{items}</div></div>') if items else ""
 
 
-def agency_page(agency: DirectoryAgency, near: list, updated: str | None) -> str:
+BADGE = ('<p class="badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+         '<circle cx="12" cy="12" r="10" fill="#0A4F45"/><path d="m7.5 12.3 3 3 6-6.3" stroke="#fff" stroke-width="2.2" '
+         'stroke-linecap="round" stroke-linejoin="round"/></svg>Agence vérifiée</p>')
+
+
+def _listing_cards(listings: list[dict]) -> str:
+    if not listings:
+        return ""
+    cards = "".join(
+        f'<article class="card"><div class="ph">{f"""<img src="{e(item["image"])}" alt="" loading="lazy">""" if item.get("image") else "Photo à venir"}</div>'
+        f'<div class="t"><b class="d">{e(item["price"])}</b><span>{e(item["title"])}</span></div></article>'
+        for item in listings)
+    return f'<section class="listings" aria-labelledby="ads-title"><h2 class="d" id="ads-title">Dernières annonces</h2><div class="cards">{cards}</div></section>'
+
+
+def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listings: list[dict] | None = None) -> str:
     zone = all_zones().get(agency.zone or "")
     conf = CITIES.get(agency.city, {})
     items = [("Immo100", immo100.url())]
@@ -448,29 +483,193 @@ def agency_page(agency: DirectoryAgency, near: list, updated: str | None) -> str
     place = zone["label"] if zone else (agency.commune or "")
     since = f", depuis {agency.created_on.year}" if agency.created_on else ""
     address = ", ".join(filter(None, [agency.address, f"{agency.postal_code or ''} {agency.commune or ''}".strip()]))
+    is_verified = immo100.verified(agency)
     facts = [("Raison sociale", agency.legal_name), ("Adresse", address), ("SIREN", agency.siren),
              ("Activité", "Agences immobilières"), ("Créée en", agency.created_on.year if agency.created_on else None)]
+    if is_verified:
+        facts[2:2] = [("Horaires", agency.hours), ("Téléphone", immo100.phone_label(agency.public_phone)),
+                      ("Site", immo100.site_label(agency.public_website))]
     facts_html = "".join(f"<dt>{e(k)}</dt><dd>{e(v)}</dd>" for k, v in facts if v)
     source = f"Données Sirene (Insee){', mises à jour le ' + updated if updated else ''}."
     panel = _request_panel(agency) if immo100.reachable(agency) else _unreachable_panel(near)
+    if is_verified:
+        logo = f'<img src="{e(immo100.media_url(agency.logo_url))}" alt="Logo de {e(agency.name)}">' if agency.logo_url else ""
+        contact = []
+        if agency.public_phone:
+            contact.append(f'<a class="btn pine" href="tel:{e(agency.public_phone)}">Appeler l\'agence</a>')
+        if agency.public_website:
+            contact.append(f'<a class="btn line" href="{e(agency.public_website)}" rel="noopener nofollow" target="_blank">Site de l\'agence</a>')
+        cover = (f'<figure class="cover"><img src="{e(immo100.media_url(agency.photo_url))}" alt="L\'agence {e(agency.name)}"></figure>'
+                 if agency.photo_url else "")
+        about = f'<p class="about">{e(agency.description)}</p>' if agency.description else ""
+        intro = (f'{BADGE}<div class="idline">{logo}<div><h1 class="d">{e(agency.name)}</h1>'
+                 f'<p class="muted" style="margin:8px 0 0;font-size:18px">Agence immobilière à {e(place)}{e(since)}</p></div></div>'
+                 f'{cover}{about}<div class="contact-line">{"".join(contact)}</div><dl class="register">{facts_html}</dl>'
+                 f'{_listing_cards(listings or [])}')
+        claim = ""
+        source_note = f'<p class="note" style="margin:12px 0 0">Fiche complétée par l\'agence. {e(source)}</p>'
+    else:
+        intro = (f'<h1 class="d">{e(agency.name)}</h1><p class="lead" style="color:var(--text)">Agence immobilière à '
+                 f'{e(place)}{e(since)}. Fiche non revendiquée : cette agence n\'a pas encore complété sa fiche.</p>'
+                 f'<dl class="register">{facts_html}</dl>')
+        source_note = (f'<p class="note" style="margin:12px 0 0">{e(source)} Aucune annonce, aucun numéro ni horaire n\'est '
+                       f'affiché tant que l\'agence n\'a pas revendiqué sa fiche.</p>')
+        claim = (f'<section class="claim" aria-labelledby="claim-title"><div><h2 class="d" id="claim-title">Vous êtes cette agence ?</h2>'
+                 f'<p>Revendiquez votre fiche gratuitement : ajoutez votre logo, vos horaires et vos annonces, et recevez les '
+                 f'demandes de vos clients.</p></div><a class="btn pine" href="{e(immo100.claim_url(agency))}">C\'est mon agence</a></section>')
     body = f"""<div class="wrap">{header()}<main id="contenu" class="page"><div class="fiche-grid"><div>{crumb_html}
-<h1 class="d">{e(agency.name)}</h1>
-<p class="lead" style="color:var(--text)">Agence immobilière à {e(place)}{e(since)}. Fiche non revendiquée : cette agence n'a pas encore complété sa fiche.</p>
-<dl class="register">{facts_html}</dl>
-<p class="note" style="margin:12px 0 0">{e(source)} Aucune annonce, aucun numéro ni horaire n'est affiché tant que l'agence n'a pas revendiqué sa fiche.</p>
-<section class="claim" aria-labelledby="claim-title"><div><h2 class="d" id="claim-title">Vous êtes cette agence ?</h2>
-<p>Revendiquez votre fiche gratuitement : ajoutez votre logo, vos horaires et vos annonces, et recevez les demandes de vos clients.</p></div>
-<button class="btn pine" type="button" data-open="claim">C'est mon agence</button></section>
-{_claim_forms()}</div>{panel}</div></main></div>"""
+{intro}{source_note}{claim}{_claim_forms()}</div>{panel}</div></main></div>"""
     script = SCRIPT % {"api": json.dumps(immo100.api_url()), "slug": json.dumps(agency.slug)}
     postal = {"@type": "PostalAddress", "streetAddress": agency.address or "", "postalCode": agency.postal_code or "",
               "addressLocality": agency.commune or "", "addressCountry": "FR"}
     ld = {"@context": "https://schema.org", "@type": "RealEstateAgent", "name": agency.name,
           "url": immo100.agency_url(agency), "address": postal}
+    if is_verified:
+        if agency.public_phone:
+            ld["telephone"] = agency.public_phone
+        if agency.logo_url:
+            ld["logo"] = immo100.media_url(agency.logo_url)
+        if agency.public_website:
+            ld["sameAs"] = [agency.public_website]
     return layout(title=f"{agency.name}, agence immobilière à {place} · Immo100",
-                  description=f"{agency.name}, agence immobilière à {place} : adresse, informations et contact. "
-                              f"Fiche de l'annuaire Immo100.",
+                  description=(agency.description[:150] if is_verified and agency.description else
+                               f"{agency.name}, agence immobilière à {place} : adresse, informations et contact. "
+                               f"Fiche de l'annuaire Immo100."),
                   canonical=immo100.agency_url(agency), body=body + script, jsonld=[ld, crumb_ld])
+
+
+ROLE_OPTIONS = "".join(f'<option>{e(r)}</option>' for r in (
+    "Gérant ou gérante", "Directeur ou directrice d'agence", "Négociateur ou négociatrice", "Assistant ou assistante", "Autre"))
+
+CLAIM_SCRIPT = """<script>
+(function(){
+  var API = %(api)s, SLUG = %(slug)s, TOKEN = null, METHOD = null;
+  var steps = document.querySelectorAll('.steps li');
+  function go(n){ ['step1','step2','step3','done'].forEach(function(id, i){ document.getElementById(id).hidden = i !== n; });
+    steps.forEach(function(li, i){ li.classList.toggle('done', i < n); if (i === n) li.setAttribute('aria-current','step'); else li.removeAttribute('aria-current'); });
+    var h = document.querySelector('#' + ['step1','step2','step3','done'][n] + ' h2'); if (h) { h.setAttribute('tabindex','-1'); h.focus(); } }
+  function show(box, ok, text){ box.hidden = false; box.className = 'msg ' + (ok ? 'ok' : 'err'); box.textContent = text; }
+  function call(path, opts){ return fetch(API + path, opts).then(function(r){ return r.json().catch(function(){ return {}; })
+      .then(function(j){ return {ok: r.ok, j: j}; }); }); }
+  function fail(form, box, res){ var d = res.j.detail || {}; show(box, false, d.message || 'Envoi impossible. Réessayez dans un instant.');
+    var f = d.field && form.querySelector('[name=' + d.field + ']'); if (f) f.focus(); }
+  function json(o){ return {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(o)}; }
+  var s1 = document.getElementById('step1');
+  s1.addEventListener('submit', function(ev){ ev.preventDefault(); var b = s1.querySelector('button[type=submit]'), box = s1.querySelector('.msg');
+    var o = {agency: SLUG}; new FormData(s1).forEach(function(v, k){ o[k] = v; }); o.consent = s1.querySelector('[name=consent]').checked;
+    b.disabled = true;
+    call('revendications', json(o)).then(function(res){ b.disabled = false; if (!res.ok) return fail(s1, box, res);
+      TOKEN = res.j.token; box.hidden = true; renderMethods(res.j.methods); go(1); })
+      .catch(function(){ b.disabled = false; show(box, false, 'Envoi impossible. Vérifiez votre connexion et réessayez.'); }); });
+  var LABELS = {AGENCY_EMAIL: ['Un code par e-mail à l\u2019adresse de l\u2019agence', 'Envoyé à '],
+                DOMAIN_EMAIL: ['Un code à votre e-mail professionnel', 'Votre adresse est sur le domaine de l\u2019agence : '],
+                DOCUMENT: ['Carte professionnelle ou extrait K-bis', 'Vérifié par l\u2019équipe Immo100 sous 48 heures ouvrées.']};
+  function renderMethods(list){ var box = document.getElementById('methods'); box.innerHTML = '';
+    list.forEach(function(m, i){ var l = document.createElement('label'); l.className = 'method';
+      var input = document.createElement('input'); input.type = 'radio'; input.name = 'method'; input.value = m.code; if (i === 0) input.checked = true;
+      var b = document.createElement('b'); b.textContent = LABELS[m.code][0];
+      var sp = document.createElement('span'); sp.textContent = LABELS[m.code][1] + (m.target || '');
+      l.appendChild(input); l.appendChild(b); l.appendChild(sp);
+      if (m.immediate) { var em = document.createElement('em'); em.textContent = 'Immédiat'; l.appendChild(em); }
+      box.appendChild(l); });
+    if (list.length === 1 && list[0].code === 'DOCUMENT' && document.getElementById('taken')) document.getElementById('taken').hidden = false;
+    sync(); }
+  function sync(){ var c = document.querySelector('[name=method]:checked'); METHOD = c ? c.value : null;
+    document.getElementById('doc').hidden = METHOD !== 'DOCUMENT';
+    document.getElementById('send-code').hidden = METHOD === 'DOCUMENT'; }
+  document.getElementById('methods').addEventListener('change', sync);
+  var s2 = document.getElementById('step2');
+  function sendCode(box, btn){ btn.disabled = true;
+    return call('revendications/' + TOKEN + '/code', json({method: METHOD})).then(function(res){ btn.disabled = false;
+      if (!res.ok) { show(box, false, (res.j.detail || {}).message || 'Envoi impossible.'); return; }
+      document.getElementById('sent-to').textContent = res.j.target; box.hidden = true; go(2); })
+      .catch(function(){ btn.disabled = false; show(box, false, 'Envoi impossible. Vérifiez votre connexion et réessayez.'); }); }
+  document.getElementById('send-code').addEventListener('click', function(){ sendCode(s2.querySelector('.msg'), this); });
+  document.getElementById('send-doc').addEventListener('click', function(){ var btn = this, box = s2.querySelector('.msg');
+    var f = s2.querySelector('[name=file]').files[0]; if (!f) { show(box, false, 'Ajoutez votre document.'); return; }
+    var fd = new FormData(); fd.append('file', f); fd.append('doc_type', s2.querySelector('[name=doc_type]').value);
+    btn.disabled = true;
+    call('revendications/' + TOKEN + '/justificatif', {method: 'POST', body: fd}).then(function(res){ btn.disabled = false;
+      if (!res.ok) return fail(s2, box, res);
+      document.getElementById('done-title').textContent = 'Merci, votre document est bien reçu.';
+      document.getElementById('done-text').textContent = res.j.message; go(3); })
+      .catch(function(){ btn.disabled = false; show(box, false, 'Envoi impossible. Vérifiez votre connexion et réessayez.'); }); });
+  var s3 = document.getElementById('step3');
+  s3.addEventListener('submit', function(ev){ ev.preventDefault(); var b = s3.querySelector('button[type=submit]'), box = s3.querySelector('.msg');
+    b.disabled = true;
+    call('revendications/' + TOKEN + '/verifier', json({code: s3.querySelector('[name=code]').value, password: s3.querySelector('[name=password]').value}))
+      .then(function(res){ if (!res.ok) { b.disabled = false; return fail(s3, box, res); }
+        show(box, true, 'C\u2019est fait : ' + res.j.agency + ' est vérifiée. Ouverture de votre espace…');
+        window.location.href = res.j.url; })
+      .catch(function(){ b.disabled = false; show(box, false, 'Envoi impossible. Vérifiez votre connexion et réessayez.'); }); });
+  document.getElementById('resend').addEventListener('click', function(){ sendCode(s3.querySelector('.msg'), this); });
+  document.getElementById('other').addEventListener('click', function(){ go(1); });
+})();
+</script>"""
+
+
+def claim_page(agency: DirectoryAgency) -> str:
+    """Lot 141 — « C'est mon agence » en 3 étapes ; le compte est créé en arrière-plan à la fin."""
+    crumb_html, crumb_ld = crumbs([("Immo100", immo100.url()), (agency.name, immo100.agency_url(agency)),
+                                   ("Revendiquer la fiche", None)])
+    address = ", ".join(filter(None, [agency.address, f"{agency.postal_code or ''} {agency.commune or ''}".strip()]))
+    taken = immo100.verified(agency)
+    taken_note = ('<p class="msg err" id="taken">Cette fiche est déjà gérée par une personne de l\'agence. Envoyez un '
+                  'justificatif : l\'équipe Immo100 vérifie et vous répond par e-mail.</p>' if taken else "")
+    body = f"""<div class="wrap">{header()}<main id="contenu" class="page">{crumb_html}
+<div class="place-grid"><div>
+<h1 class="d">Revendiquer votre fiche</h1>
+<p class="lead" style="color:var(--text)"><strong>{e(agency.name)}</strong><br>{e(address)}{f" · SIREN {e(agency.siren)}" if agency.siren else ""}</p>
+<ol class="steps" aria-label="Étapes"><li aria-current="step"><b>1</b>Vous</li><li><b>2</b>Vérification</li><li><b>3</b>Code et compte</li></ol>
+
+<form id="step1" class="claim-card" novalidate>
+<h2 class="d">Qui êtes-vous ?</h2>
+<p class="muted" style="margin:0 0 18px">Gratuit. Vous pourrez ensuite ajouter votre logo, vos horaires et vos annonces, et recevoir les demandes de vos clients.</p>
+<div class="two"><label class="field">Prénom<input name="first_name" maxlength="60" required autocomplete="given-name"></label>
+<label class="field">Nom<input name="last_name" maxlength="60" required autocomplete="family-name"></label></div>
+<label class="field">Votre fonction<select name="role">{ROLE_OPTIONS}</select></label>
+<label class="field">E-mail professionnel<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
+<label class="field">Téléphone (facultatif)<input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="06 00 00 00 00"></label>
+<label class="check"><input type="checkbox" name="consent" required><span>Je certifie représenter cette agence et j'accepte les <a href="https://agenc-ai.com/legal/cgu.html" target="_blank" rel="noopener">conditions générales</a> d'Immo100 et de Bob.</span></label>
+<div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<button class="btn pine" type="submit">Continuer</button><div class="msg" role="status" hidden></div>
+</form>
+
+<div id="step2" class="claim-card" hidden>
+<h2 class="d">Prouvez que vous êtes l'agence</h2>
+<p class="muted" style="margin:0 0 18px">Choisissez une méthode. Les méthodes par code sont immédiates.</p>
+{taken_note}<div id="methods" role="radiogroup" aria-label="Méthode de vérification"></div>
+<button class="btn pine" type="button" id="send-code">Recevoir le code</button>
+<div id="doc" hidden>
+<label class="field">Type de document<select name="doc_type"><option value="CARTE_PRO">Carte professionnelle (CPI)</option><option value="KBIS">Extrait K-bis de moins de 3 mois</option></select></label>
+<label class="field">Document (PDF, JPEG ou PNG, 8 Mo au plus)<input name="file" type="file" accept="application/pdf,image/jpeg,image/png"></label>
+<p class="note">Ces justificatifs servent uniquement à vérifier l'agence. Ils sont effacés 30 jours après la décision.</p>
+<button class="btn pine" type="button" id="send-doc">Envoyer le document</button></div>
+<div class="msg" role="status" hidden></div>
+</div>
+
+<form id="step3" class="claim-card" hidden novalidate>
+<h2 class="d">Saisissez le code</h2>
+<p class="muted" style="margin:0 0 18px">Envoyé à <strong id="sent-to"></strong>. Il est valable 30 minutes.</p>
+<label class="field">Code à 6 chiffres<input class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+<label class="field">Choisissez votre mot de passe (10 caractères au moins)<input name="password" type="password" minlength="10" maxlength="128" required autocomplete="new-password"></label>
+<button class="btn pine" type="submit">Valider et créer mon espace</button>
+<p style="margin:12px 0 0;display:flex;gap:18px;flex-wrap:wrap"><button type="button" class="linkbtn" id="resend">Renvoyer le code</button><button type="button" class="linkbtn" id="other">Choisir une autre méthode</button></p>
+<div class="msg" role="status" hidden></div>
+</form>
+
+<div id="done" class="claim-card" hidden><h2 class="d" id="done-title"></h2><p id="done-text" style="margin:0"></p>
+<p style="margin:20px 0 0"><a class="btn line" href="{e(immo100.agency_url(agency))}">Retour à la fiche</a></p></div>
+</div>
+<aside class="side-note"><h3 class="d">Une fois le code validé</h3>
+<p>{e(agency.name)} affiche le badge « Agence vérifiée ». Vous arrivez directement dans votre espace pour ajouter votre logo, vos horaires et vos annonces.</p>
+<p>Les demandes de vos clients arrivent par e-mail. La fiche est gratuite.</p>
+<p class="note" style="margin:0">Vos coordonnées servent à vérifier l'agence et à ouvrir votre espace. Une demande non terminée est effacée après 7 jours.</p></aside>
+</div></main></div>"""
+    script = CLAIM_SCRIPT % {"api": json.dumps(immo100.api_url()), "slug": json.dumps(agency.slug)}
+    return layout(title=f"Revendiquer la fiche de {agency.name} · Immo100",
+                  description=f"Vous êtes {agency.name} ? Revendiquez gratuitement votre fiche Immo100.",
+                  canonical=immo100.claim_url(agency), body=body + script, jsonld=[crumb_ld], robots="noindex,follow")
 
 
 def search_page(query: str, results: list[DirectoryAgency]) -> str:
@@ -497,8 +696,8 @@ def agencies_page() -> str:
 {search_form()}</main></div></div>
 <div class="wrap"><section class="how"><h2 class="d">Revendiquer votre fiche</h2><ol>
 <li><b class="d">1</b><h3>Retrouvez votre fiche</h3><p>Par le nom de votre agence ou votre quartier.</p></li>
-<li><b class="d">2</b><h3>Cliquez sur « C'est mon agence »</h3><p>Laissez votre e-mail professionnel.</p></li>
-<li><b class="d">3</b><h3>Nous vérifions, vous complétez</h3><p>Carte professionnelle, e-mail du domaine de l'agence ou extrait K-bis, puis logo, horaires et annonces.</p></li></ol></section>
+<li><b class="d">2</b><h3>Cliquez sur « C'est mon agence »</h3><p>Recevez un code à l'adresse de l'agence ou envoyez votre carte professionnelle.</p></li>
+<li><b class="d">3</b><h3>Votre espace s'ouvre</h3><p>Ajoutez votre logo, vos horaires et vos annonces. Votre fiche affiche « Agence vérifiée ».</p></li></ol></section>
 <section class="pledges"><div><h2 class="d">Gratuit</h2><p>La fiche et les demandes de vos clients ne vous coûtent rien. Immo100 ne touche aucune commission sur vos ventes ou vos locations.</p></div>
 <div><h2 class="d">Vos annonces restent à vous</h2><p>Chaque annonce est publiée au nom de votre agence. Les clients vous écrivent directement.</p></div>
 <div><h2 class="d">Un classement équitable</h2><p>Aucune agence ne paie pour passer devant une autre. <a href="{e(immo100.url('classement/'))}">Nos critères sont publiés</a>.</p></div></section></div>"""
@@ -512,8 +711,8 @@ def ranking_page() -> str:
     body = f"""<div class="wrap">{header()}<main id="contenu" class="page">{crumb_html}
 <h1 class="d">Comment nous classons les agences</h1><div class="prose" style="margin-top:24px">
 <p>Immo100 est un annuaire : il ne vend pas de biens, ne touche aucune commission sur les ventes ou les locations, et <strong>aucune agence ne paie pour être classée devant une autre</strong>.</p>
-<p>Dans les listes d'agences d'une ville ou d'un quartier, l'ordre suit deux règles :</p>
-<ol><li><strong>Les agences qui reçoivent les demandes sur Immo100 d'abord</strong> : vous pouvez leur écrire depuis leur fiche.</li>
+<p>Dans les listes d'agences d'une ville ou d'un quartier, l'ordre suit ces règles :</p>
+<ol><li><strong>Les agences vérifiées d'abord</strong> : elles ont revendiqué et complété leur fiche, gratuitement. <strong>Puis celles qui reçoivent les demandes sur Immo100</strong> : vous pouvez leur écrire depuis leur fiche.</li>
 <li><strong>Puis un ordre qui change chaque jour</strong>, pour qu'aucune agence ne soit toujours en tête.</li></ol>
 <p>Les fiches non revendiquées sont créées à partir des données publiques de l'Insee (base Sirene). Une agence peut demander la correction ou le retrait de sa fiche depuis celle-ci.</p>
 <p>Si une mise en avant payante était un jour proposée, elle porterait la mention « Sponsorisé ».</p>

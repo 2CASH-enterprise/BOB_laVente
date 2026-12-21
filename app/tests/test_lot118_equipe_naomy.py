@@ -275,4 +275,4 @@ async def test_a_bob_shop_still_says_bob(client, db_session, naomy_env):
 
 def test_the_dashboard_exchanges_the_link_and_opens_whatsapp():
     assert 'get("connexion")' in DASH and '"/api/v1/auth/magic"' in DASH
-    assert 'params.delete("connexion")' in DASH and 'pendingTab = "integrations"' in DASH
+    assert 'params.delete("connexion")' in DASH and 'pendingTab = magicRubrique === "immo100" ? "immo100" : "integrations"' in DASH  # lot 141

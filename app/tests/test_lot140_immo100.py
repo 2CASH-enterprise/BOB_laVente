@@ -447,7 +447,8 @@ async def test_purge_after_six_months(db_session):
     handled = DirectoryReport(agency_id=a.id, kind="ERROR", email="a@b.fr", handled_at=NOW - timedelta(days=400))
     db_session.add_all([old, recent, handled])
     await db_session.commit()
-    assert await immo100.purge(db_session, now=NOW) == {"requests": 1, "reports": 1}
+    assert await immo100.purge(db_session, now=NOW) == {"requests": 1, "reports": 1,  # lot 141 : revendications
+                                                       "claims": {"documents": 0, "unfinished": 0, "refused": 0}}
     left = (await db_session.execute(select(DirectoryRequest.message))).scalars().all()
     assert left == ["y"]
 

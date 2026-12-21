@@ -998,6 +998,7 @@
     </div>
     <nav>
       <button class="active" data-tab="overview" data-label="Accueil" onclick="showTab('overview')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Accueil</button>
+      <button data-tab="immo100" data-label="Ma fiche Immo100" id="nav-immo100" class="hidden" onclick="showTab('immo100')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V9l8-6 8 6v12H4zM9 21v-6h6v6M9.5 11.5l1.8 1.8 3.4-3.6"/></svg></span>Ma fiche Immo100</button>
       <button data-tab="conversations" data-label="Conversations" onclick="showTab('conversations')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>Conversations</button>
       <button data-tab="leads" data-label="Demandes" id="nav-leads" class="estate-only" onclick="showTab('leads')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg></span>Demandes</button>
       <button data-tab="customers" data-label="Clients" onclick="showTab('customers')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7"/></svg></span>Clients</button>
@@ -1039,6 +1040,67 @@
       <div id="home-root"><p class="loading-text">Chargement de l'accueil</p></div>
     </section>
 
+    <section id="tab-immo100" class="hidden">
+      <template class="page-tip-src">Votre fiche sur l'annuaire Immo100 : ce que voient les clients qui cherchent une agence dans votre quartier. Les champs vides ne s'affichent pas. Les demandes envoyées depuis votre fiche arrivent par e-mail.</template>
+      <div class="card" style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;">
+        <img id="immo-logo-preview" alt="" style="width: 64px; height: 64px; border-radius: 16px; object-fit: cover; background: var(--panel); display: none;">
+        <div style="flex: 1; min-width: 220px;">
+          <div id="immo-verified" style="display: inline-block; font-size: 12px; font-weight: 700; color: #0A4F45; background: #DDF6E6; border-radius: 999px; padding: 3px 10px; margin-bottom: 6px;">Agence vérifiée</div>
+          <div id="immo-name" style="font-size: 20px; font-weight: 700;"></div>
+          <div id="immo-address" style="color: var(--muted); font-size: 13px;"></div>
+        </div>
+        <a id="immo-public-link" class="action" target="_blank" rel="noopener" style="text-decoration: none;">Voir ma fiche publique</a>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px;">
+        <div class="card"><div class="label">Vues de la fiche ce mois-ci</div><div id="immo-views" style="font-size: 26px; font-weight: 700;">0</div></div>
+        <div class="card"><div class="label">Demandes reçues ce mois-ci</div><div id="immo-requests" style="font-size: 26px; font-weight: 700;">0</div></div>
+        <div class="card"><div class="label">Biens affichés</div><div id="immo-listings-count" style="font-size: 26px; font-weight: 700;">0</div></div>
+      </div>
+      <p id="immo-missed" class="hidden" style="margin: -4px 0 16px; font-size: 13px; color: var(--muted);"></p>
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start;">
+        <div class="card" style="flex: 2; min-width: 300px;">
+          <div class="label" style="margin-bottom: 4px; font-weight: 600;">Ma fiche</div>
+          <p style="margin: 0 0 12px; font-size: 13px; color: var(--muted);">Ce que voient les clients sur Immo100. Les champs vides ne s'affichent pas.</p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+            <div><div class="label" style="margin-bottom: 4px;">Logo</div>
+              <label class="file-pick"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg><span>Choisir un logo</span><input type="file" id="immo-logo-file" accept="image/jpeg,image/png,image/webp" aria-label="Choisir le logo de l'agence" onchange="uploadImmoImage('logo', this)"></label>
+              <button class="action secondary hidden" id="immo-logo-remove" onclick="removeImmoImage('logo')">Retirer</button></div>
+            <div><div class="label" style="margin-bottom: 4px;">Photo de la vitrine ou de l'équipe</div>
+              <img id="immo-photo-preview" alt="" style="display: none; width: 100%; max-width: 240px; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; margin-bottom: 6px;">
+              <label class="file-pick"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg><span>Choisir une photo</span><input type="file" id="immo-photo-file" accept="image/jpeg,image/png,image/webp" aria-label="Choisir la photo de la vitrine ou de l'équipe" onchange="uploadImmoImage('photo', this)"></label>
+              <button class="action secondary hidden" id="immo-photo-remove" onclick="removeImmoImage('photo')">Retirer</button></div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <label class="label">Téléphone affiché<input id="immo-phone" class="input" type="tel" maxlength="20" placeholder="04 00 00 00 00"></label>
+            <label class="label">Site de l'agence<input id="immo-site" class="input" maxlength="300" placeholder="votre-agence.fr"></label>
+          </div>
+          <label class="label" style="display: block; margin-top: 10px;">Horaires<input id="immo-hours" class="input" maxlength="200" placeholder="Du lundi au samedi, 9 h – 19 h"></label>
+          <label class="label" style="display: block; margin-top: 10px;">Présentation <span id="immo-desc-count" style="font-weight: 400;"></span>
+            <textarea id="immo-desc" class="input" rows="5" maxlength="600" style="resize: vertical;" placeholder="Votre équipe, vos quartiers, votre façon de travailler" oninput="immoDescCount()"></textarea></label>
+          <button class="action" style="margin-top: 12px;" onclick="saveImmoFiche()">Enregistrer ma fiche</button>
+        </div>
+        <div style="flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 16px;">
+          <div class="card" style="font-size: 13px;">
+            <div class="label" style="margin-bottom: 8px; font-weight: 600;">Informations professionnelles</div>
+            <div id="immo-pro"></div>
+            <p style="margin: 8px 0; color: var(--muted);">Une seule saisie : ces informations servent aussi à Bob quand il répond à vos clients.</p>
+            <button class="action secondary" onclick="showTab('bob')">Compléter</button>
+          </div>
+          <div class="card" style="font-size: 13px;">
+            <div class="label" style="margin-bottom: 8px; font-weight: 600;">Mes annonces</div>
+            <p style="margin: 0 0 8px; color: var(--muted);">Vos biens disponibles apparaissent sur votre fiche. Un bien vendu ou loué disparaît aussitôt.</p>
+            <div id="immo-listings"></div>
+            <button class="action secondary" onclick="showTab('products')">Ajouter un bien</button>
+          </div>
+          <div class="card" style="background: #0A4F45; color: #fff; font-size: 13px;">
+            <div style="font-size: 12px; color: #9FD9B8; font-weight: 600;">Inclus dans votre espace</div>
+            <div style="font-size: 17px; font-weight: 700; margin: 4px 0 6px;">Activez Bob, votre assistant</div>
+            <p style="margin: 0 0 10px; color: #CBEBDA;">Bob répond à vos clients 24 h/24, propose vos biens et prend les visites dans votre agenda. Vos 10 premières conversations sont offertes.</p>
+            <button class="action" style="background: #2FD16B; color: #0A2E28;" onclick="showTab('integrations')">Relier mon WhatsApp</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <section id="tab-conversations" class="hidden">
       <div id="conv-list">
         <table>
@@ -2505,6 +2567,7 @@ async function enterApp() {
   AUTH_SCREENS.forEach((s) => document.getElementById(s).classList.add("hidden"));
   document.getElementById("app").classList.remove("hidden");
   loadTenant();
+  loadImmoLink();  // lot 141 : « Ma fiche Immo100 » si une fiche est rattachée
   checkBusinessTypeChosen();
   startTaskCounts();
   // Lot 65 — compte pré-inscrit : seulement l'accueil d'exemple, sous la fenêtre de pré-inscription.
@@ -3267,10 +3330,11 @@ function showTab(name) {
   // Sur l'accueil, le message de bienvenue tient lieu de titre.
   document.querySelector(".page-head").classList.toggle("hidden", name === "overview");
   closeSidebar();
-  ["overview", "conversations", "leads", "customers", "complaints", "products", "orders", "pige", "appointments", "quotes", "contracts", "reports", "team", "integrations", "knowledge", "bob", "settings"].forEach((t) =>
+  ["overview", "immo100", "conversations", "leads", "customers", "complaints", "products", "orders", "pige", "appointments", "quotes", "contracts", "reports", "team", "integrations", "knowledge", "bob", "settings"].forEach((t) =>
     document.getElementById("tab-" + t).classList.toggle("hidden", t !== name)
   );
   if (name === "overview") loadOverview();
+  if (name === "immo100") loadImmoFiche();  // lot 141
   if (name === "conversations") loadConversations();
   if (name === "customers") { loadCustomers(); loadCampaignEligibleCount(); loadKit(); initCustomersDrop(); }  // lot 59 : kit et import Excel
   if (name === "reports") loadReports();  // lot 60
@@ -5521,6 +5585,82 @@ function waFormat(value) {
     // Lot 74 — mention « Propulsé par Bob » du plan gratuit : en petit et en gris, sous le message.
     .replace(/\n*^_?(Propulsé par Bob[^\n]*?)_?$/gim, '<span class="msg-powered">$1</span>')
     .replace(/(<span class="msg-powered">[^<]*<\/span>)+/g, "$1"); // anciens messages : mention en double affichée une fois
+}
+
+// ---- Lot 141 : « Ma fiche Immo100 » ----
+async function loadImmoLink() {
+  try {
+    const f = await api("/api/v1/tenants/me/immo100");
+    document.getElementById("nav-immo100").classList.toggle("hidden", !f.linked);
+  } catch (e) {}
+}
+
+function immoDescCount() {
+  const n = document.getElementById("immo-desc").value.length;
+  document.getElementById("immo-desc-count").textContent = `(${n} / 600)`;
+}
+
+function renderImmoFiche(f) {
+  if (!f || !f.linked) return;
+  document.getElementById("immo-name").textContent = f.name;
+  document.getElementById("immo-address").textContent = f.address + (f.siren ? " · SIREN " + f.siren : "");
+  document.getElementById("immo-public-link").href = f.url;
+  document.getElementById("immo-views").textContent = f.views_month;
+  document.getElementById("immo-requests").textContent = f.requests.received;
+  document.getElementById("immo-listings-count").textContent = f.listings_count;
+  const missed = document.getElementById("immo-missed");
+  missed.classList.toggle("hidden", !f.requests.missed);
+  missed.textContent = f.requests.missed
+    ? `${f.requests.missed} demande${f.requests.missed > 1 ? "s" : ""} de clients ne vous ${f.requests.missed > 1 ? "ont" : "a"} pas été transmise${f.requests.missed > 1 ? "s" : ""} ce mois-ci (une demande gratuite par mois, et pas de demande de vendeur). Avec Bob, vous les recevez toutes.`
+    : "";
+  document.getElementById("immo-phone").value = f.public_phone;
+  document.getElementById("immo-site").value = f.public_website;
+  document.getElementById("immo-hours").value = f.hours;
+  document.getElementById("immo-desc").value = f.description;
+  immoDescCount();
+  [["logo", f.logo], ["photo", f.photo]].forEach(([kind, url]) => {
+    const img = document.getElementById(`immo-${kind}-preview`);
+    img.style.display = url ? "" : "none";
+    if (url) img.src = url; else img.removeAttribute("src");
+    document.getElementById(`immo-${kind}-remove`).classList.toggle("hidden", !url);
+  });
+  const labels = { card: "Carte professionnelle", guarantee: "Garantie financière", mediator: "Médiateur de la consommation", fees_url: "Barème des honoraires" };
+  document.getElementById("immo-pro").innerHTML = Object.entries(labels).map(([k, label]) =>
+    `<div style="display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border);"><span style="color: var(--muted);">${esc(label)}</span><span style="text-align: right;">${f.pro[k] ? esc(f.pro[k]) : "à compléter"}</span></div>`).join("");
+  document.getElementById("immo-listings").innerHTML = f.listings.length
+    ? f.listings.map((a) => `<div style="padding: 4px 0;"><b>${esc(a.price)}</b> · ${esc(a.title)}</div>`).join("")
+    : `<p style="margin: 0 0 8px;">Aucun bien disponible pour le moment.</p>`;
+}
+
+async function loadImmoFiche() {
+  try { renderImmoFiche(await api("/api/v1/tenants/me/immo100")); } catch (e) { toast(e.message, "error"); }
+}
+
+async function saveImmoFiche() {
+  try {
+    const f = await api("/api/v1/tenants/me/immo100", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      public_phone: document.getElementById("immo-phone").value, public_website: document.getElementById("immo-site").value,
+      hours: document.getElementById("immo-hours").value, description: document.getElementById("immo-desc").value }) });
+    renderImmoFiche(f);
+    toast("Fiche enregistrée : elle est à jour sur Immo100.");
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function uploadImmoImage(kind, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append("file", file);
+  try {
+    renderImmoFiche(await api(`/api/v1/tenants/me/immo100/${kind}`, { method: "POST", body: form }));
+    toast(kind === "logo" ? "Logo ajouté à votre fiche." : "Photo ajoutée à votre fiche.");
+  } catch (e) { toast(e.message, "error"); }
+  input.value = "";
+}
+
+async function removeImmoImage(kind) {
+  try { renderImmoFiche(await api(`/api/v1/tenants/me/immo100/${kind}`, { method: "DELETE" })); toast(kind === "logo" ? "Logo retiré." : "Photo retirée."); }
+  catch (e) { toast(e.message, "error"); }
 }
 
 function esc(value) {
@@ -8307,9 +8447,11 @@ fetch(API_BASE + "/api/v1/preregistration/public").then((r) => r.ok ? r.json() :
 // Lot 118 — lien « Connecter mon WhatsApp à Bob » envoyé par Naomy (…/dashboard/?connexion=<jeton>) : usage unique,
 // échangé contre une session puis retiré de l'adresse ; ouvre directement la rubrique où l'on relie WhatsApp.
 const magicToken = new URLSearchParams(window.location.search).get("connexion");
+const magicRubrique = new URLSearchParams(window.location.search).get("rubrique");  // lot 141 : « immo100 »
 if (magicToken) {
   const params = new URLSearchParams(window.location.search);
   params.delete("connexion");
+  params.delete("rubrique");
   const qs = params.toString();
   history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
 }
@@ -8325,7 +8467,7 @@ if (pendingResetToken) {
     if (!r.ok || !data.access_token) throw new Error(data.detail || "Ce lien de connexion a expiré ou a déjà servi.");
     token = data.access_token;
     localStorage.setItem("bob_token", token);
-    pendingTab = "integrations";
+    pendingTab = magicRubrique === "immo100" ? "immo100" : "integrations";
     enterApp();
   }).catch((e) => {
     if (token) { enterApp(); return; }  // déjà connecté sur cet appareil : on continue simplement

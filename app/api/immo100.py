@@ -4,7 +4,7 @@ Lot 140 — Immo100 : pages publiques de l'annuaire (servies sous agenc-ai.com/i
 """
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pathlib import Path
 
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -130,7 +130,28 @@ async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)
         return RedirectResponse(immo100.agency_url(found), status_code=301)
     await immo100.count_view(db, found, request.headers.get("user-agent"))
     near = [] if immo100.reachable(found) else await immo100.nearby(db, found)
-    return _html(pages.agency_page(found, near, await _last_import(db, found.city)))
+    ads = await immo100.listings(db, found) if immo100.verified(found) else []
+    return _html(pages.agency_page(found, near, await _last_import(db, found.city), ads))
+
+
+@router.get("/immo100/revendiquer/{slug}/", response_class=HTMLResponse, include_in_schema=False)
+async def claim_page(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
+    """Lot 141 — « C'est mon agence » en 3 étapes."""
+    if moved := _moved(request):
+        return moved
+    found = await immo100.by_slug(db, slug)
+    if found is None or found.removed_at or found.closed_at:
+        return _html(pages.message_page("Fiche introuvable", "Cette agence n'est pas dans l'annuaire Immo100."), 404)
+    return _html(pages.claim_page(found))
+
+
+@router.get("/immo100/media/{name}", include_in_schema=False)
+async def media(name: str):
+    """Lot 141 — logos et photos des fiches vérifiées (JPEG réencodés par Immo100)."""
+    if not immo100.MEDIA_RE.fullmatch(name) or not (immo100.MEDIA_DIR / name).is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return FileResponse(immo100.MEDIA_DIR / name, media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=2592000, immutable"})
 
 
 @router.get("/immo100/sitemap.xml", include_in_schema=False)
@@ -244,3 +265,119 @@ async def unsubscribe(token: str, db: AsyncSession = Depends(get_db)) -> HTMLRes
         "Désinscription enregistrée", f"{agency.name} ne recevra plus de messages d'Immo100. Sa fiche reste dans "
                                       f"l'annuaire, sans formulaire de contact. Pour la retirer, utilisez « Signaler une "
                                       f"erreur ou demander le retrait » sur la fiche."))
+
+
+# --- Lot 141 : revendication d'une fiche --------------------------------------------------------------------------
+
+class ClaimIn(BaseModel):
+    agency: str = Field("", max_length=140)
+    first_name: str = Field("", max_length=120)
+    last_name: str = Field("", max_length=120)
+    role: str = Field("", max_length=80)
+    email: str = Field("", max_length=320)
+    phone: str = Field("", max_length=40)
+    consent: bool = False
+    website: str = Field("", max_length=200)  # piège à robots
+
+
+class CodeIn(BaseModel):
+    method: str = Field("", max_length=20)
+
+
+class VerifyIn(BaseModel):
+    code: str = Field("", max_length=12)
+    password: str = Field("", max_length=200)
+
+
+def _claim_error(exc) -> HTTPException:
+    detail = {"message": exc.message}
+    if exc.field:
+        detail["field"] = exc.field
+    return HTTPException(exc.status, detail=detail)
+
+
+async def _open_claim(db, token: str):
+    from app.services import immo100_claims
+
+    claim = await immo100_claims.by_token(db, token)
+    if claim is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail={"message": "Cette demande n'existe plus. Recommencez depuis la fiche."})
+    agency = await db.get(DirectoryAgency, claim.agency_id)
+    if agency is None or agency.removed_at or agency.closed_at:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail={"message": "Cette fiche n'est plus disponible."})
+    return claim, agency
+
+
+@router.post("/api/v1/immo100/revendications", status_code=status.HTTP_201_CREATED)
+async def start_claim(payload: ClaimIn, request: Request, db: AsyncSession = Depends(get_db),
+                      rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    from app.services import immo100_claims
+
+    await _limit(rate_limiter, request, "revendication", 10)
+    agency = await _visible_agency(db, payload.agency)
+    if payload.website:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail={"message": "Envoi impossible."})
+    first, last = immo100.clean_text(payload.first_name, 60), immo100.clean_text(payload.last_name, 60)
+    if not first:
+        raise _bad("first_name", "Indiquez votre prénom.")
+    if not last:
+        raise _bad("last_name", "Indiquez votre nom.")
+    if payload.role not in immo100_claims.ROLES:
+        raise _bad("role", "Choisissez votre fonction.")
+    email = immo100.clean_email(payload.email)
+    if not email:
+        raise _bad("email", "Indiquez une adresse e-mail valide.")
+    phone = immo100.clean_phone(payload.phone) if payload.phone.strip() else None
+    if payload.phone.strip() and not phone:
+        raise _bad("phone", "Indiquez un numéro français, par exemple 06 12 34 56 78.")
+    if not payload.consent:
+        raise _bad("consent", "Cochez la case pour certifier que vous représentez cette agence.")
+    try:
+        claim, token = await immo100_claims.start(db, agency, first_name=first, last_name=last, role=payload.role,
+                                                  email=email, phone=phone)
+    except immo100_claims.ClaimError as exc:
+        raise _claim_error(exc) from None
+    return {"token": token, "methods": immo100_claims.methods(agency, claim.email)}
+
+
+@router.post("/api/v1/immo100/revendications/{token}/code")
+async def claim_code(token: str, payload: CodeIn, request: Request, db: AsyncSession = Depends(get_db),
+                     rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    from app.services import immo100_claims
+
+    await _limit(rate_limiter, request, "code", 20)
+    claim, agency = await _open_claim(db, token)
+    try:
+        target = await immo100_claims.send_code(db, claim, agency, payload.method)
+    except immo100_claims.ClaimError as exc:
+        raise _claim_error(exc) from None
+    return {"target": target}
+
+
+@router.post("/api/v1/immo100/revendications/{token}/verifier")
+async def claim_verify(token: str, payload: VerifyIn, request: Request, db: AsyncSession = Depends(get_db),
+                       rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    from app.services import immo100_claims
+
+    await _limit(rate_limiter, request, "verifier", 30)
+    claim, agency = await _open_claim(db, token)
+    try:
+        return await immo100_claims.verify(db, claim, agency, payload.code, payload.password)
+    except immo100_claims.ClaimError as exc:
+        raise _claim_error(exc) from None
+
+
+@router.post("/api/v1/immo100/revendications/{token}/justificatif")
+async def claim_document(token: str, request: Request, file: UploadFile = File(...), doc_type: str = Form(""),
+                         db: AsyncSession = Depends(get_db), rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    from app.services import immo100_claims
+
+    await _limit(rate_limiter, request, "justificatif", 10)
+    claim, agency = await _open_claim(db, token)
+    content = await file.read(immo100_claims.MAX_DOC_BYTES + 1)
+    try:
+        await immo100_claims.attach_document(db, claim, agency, content, doc_type)
+    except immo100_claims.ClaimError as exc:
+        raise _claim_error(exc) from None
+    return {"message": f"L'équipe Immo100 vérifie votre document sous 48 heures ouvrées et vous écrit à {claim.email}. "
+                       f"Une fois vérifiée, vous recevrez un lien pour ouvrir votre espace."}

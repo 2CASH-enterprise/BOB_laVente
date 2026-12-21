@@ -458,7 +458,12 @@
       <div class="row" id="immo-pager" style="justify-content: center; margin-top: 12px;"></div>
       <p class="muted" style="font-size: 12.5px; line-height: 1.6; margin-top: 12px;">Règles : adresse générique en priorité (contact@, agence@) ; une adresse nominative n'est proposée que si elle est publiée sur le site de l'agence ; jamais d'adresse devinée ; si le site n'offre qu'un formulaire, aucune adresse n'est proposée. Seul le site de l'agence est lu, jamais un portail d'annonces. Une fiche joignable reçoit au plus une demande de client par mois, par e-mail.</p>
       <section class="card" style="margin-top: 18px;">
-        <h2 style="font-size: 16px; margin: 0 0 10px;">Signalements, retraits et « C'est mon agence »</h2>
+        <h2 style="font-size: 16px; margin: 0 0 4px;">Revendications</h2>
+        <p class="muted" style="font-size: 12.5px; margin: 0 0 10px;">Les vérifications par code sont automatiques. Les justificatifs attendent votre décision (48 h ouvrées annoncées). Un refus envoie un e-mail au demandeur avec le motif choisi. Les justificatifs sont effacés 30 jours après la décision. Une agence déjà vérifiée ne peut pas être revendiquée une seconde fois sans votre accord.</p>
+        <div id="immo-claims"><p class="muted">Chargement…</p></div>
+      </section>
+      <section class="card" style="margin-top: 18px;">
+        <h2 style="font-size: 16px; margin: 0 0 10px;">Signalements et retraits</h2>
         <div id="immo-reports"><p class="muted">Chargement…</p></div>
       </section>
      </div>
@@ -1162,7 +1167,8 @@ async function loadImmo100() {
     <div class="card kpi"><span class="label">Agences dans l'annuaire</span><span class="value">${fmtInt(d.total)}</span></div>
     <div class="card kpi"><span class="label">Adresses à valider</span><span class="value">${fmtInt(by.PROPOSED || 0)}</span></div>
     <div class="card kpi"><span class="label">Adresses validées (joignables)</span><span class="value">${fmtInt(by.VALIDATED || 0)}</span></div>
-    <div class="card kpi"><span class="label">Sans adresse (courrier possible)</span><span class="value">${fmtInt((by.NO_EMAIL || 0) + (by.POSTAL || 0))}</span></div>`;
+    <div class="card kpi"><span class="label">Sans adresse (courrier possible)</span><span class="value">${fmtInt((by.NO_EMAIL || 0) + (by.POSTAL || 0))}</span></div>
+    <div class="card kpi"><span class="label">Agences vérifiées</span><span class="value">${fmtInt(d.verified || 0)}</span></div>`;
   const li = d.last_import;
   const imp = !li ? "Aucun import pour l'instant." : li.error ? `<span class="tone-danger">Dernier import en erreur : ${esc(li.error)}</span>`
     : `Dernier import le ${new Date(li.finished_at || li.started_at).toLocaleDateString("fr-FR")} : ${fmtInt(li.kept)} agences (${fmtInt(li.created)} nouvelles, ${fmtInt(li.closed)} fermées) ; écartées : ${fmtInt(li.skipped_individual)} entrepreneurs individuels, ${fmtInt(li.skipped_partial)} en diffusion partielle.`;
@@ -1171,10 +1177,11 @@ async function loadImmo100() {
       <button class="btn" data-perm="prospects.edit" onclick="runImmoImport()" ${d.insee_ready ? "" : "disabled"}>Relancer l'import Sirene</button>
       <button class="btn" data-perm="prospects.edit" onclick="runImmoContacts()">Chercher des contacts maintenant</button></div>`;
   const badge = document.getElementById("nav-count-immo100");
-  badge.textContent = (by.PROPOSED || 0) + (d.open_reports || 0); badge.classList.toggle("hidden", !((by.PROPOSED || 0) + (d.open_reports || 0)));
+  const todo = (by.PROPOSED || 0) + (d.open_reports || 0) + (d.open_claims || 0);  // lot 141 : justificatifs à vérifier
+  badge.textContent = todo; badge.classList.toggle("hidden", !todo);
   document.getElementById("immo-filters").innerHTML = IMMO_FILTERS.map(([k, label]) =>
     `<button class="pill" aria-pressed="${k === immoStatus}" onclick="setImmoStatus(${jsArg(k)})">${label} · ${fmtInt(by[k] || 0)}</button>`).join("");
-  loadImmoRows(); loadImmoReports();
+  loadImmoRows(); loadImmoReports(); loadImmoClaims();
 }
 
 function setImmoCity(c) { immoCity = c; immoPage = 1; loadImmo100(); }
@@ -1268,6 +1275,57 @@ async function runImmoImport() {
 
 async function runImmoContacts() {
   try { await api("/api/v1/superadmin/immo100/contacts/run", { method: "POST" }); toast("Recherche lancée : rechargez dans quelques minutes."); } catch (e) { toast(e.message, "error"); }
+}
+
+// ---- Lot 141 : revendications des fiches ----
+let immoClaimReasons = {};
+const IMMO_CLAIM_STATUS = { REVIEW: ["demo", "À vérifier"], VERIFIED: ["active", "Vérifiée"], REFUSED: ["inactive", "Refusée"] };
+
+async function loadImmoClaims() {
+  let r;
+  try { r = await api("/api/v1/superadmin/immo100/claims"); } catch (e) { document.getElementById("immo-claims").innerHTML = `<p style="color: var(--danger);">${esc(e.message)}</p>`; return; }
+  immoClaimReasons = r.reasons || {};
+  const reasons = Object.entries(immoClaimReasons).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+  document.getElementById("immo-claims").innerHTML = r.rows.length ? r.rows.map((x) => {
+    const [tone, label] = IMMO_CLAIM_STATUS[x.status] || ["muted", x.status];
+    const review = x.status === "REVIEW";
+    return `<div class="prereg-row">
+      <div class="prereg-row-head"><div><strong>${esc(x.agency.name)}</strong> · ${esc(x.agency.place)} · SIRET ${esc(x.agency.siret)}
+        <div class="muted">${esc(x.name)}, ${esc(x.role)} · ${esc(x.email)}${x.phone ? " · " + esc(x.phone) : ""} · ${new Date(x.created_at).toLocaleDateString("fr-FR")}</div>
+        <div class="muted">${esc(x.method_label)}${x.document_type ? " · " + esc(x.document_type) : ""}${x.decided_by ? " · décision : " + esc(x.decided_by) : ""}${x.refused_reason ? " · motif : " + esc(x.refused_reason) : ""}</div></div>
+        <span class="badge ${tone}">${label}</span></div>
+      ${x.already_verified ? '<p style="margin: 6px 0 0; font-size: 13px; color: var(--danger);">Cette fiche est déjà rattachée à un espace : vérifiez avec l\'agence avant toute décision.</p>' : ""}
+      <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center;">
+        <a class="btn small-btn" href="${esc(x.agency.url)}" target="_blank" rel="noopener">Voir la fiche</a>
+        ${x.has_document ? `<button class="btn small-btn" onclick="immoClaimDocument(${jsArg(x.id)})">Voir le justificatif</button>` : ""}
+        ${review && !x.already_verified ? `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoClaimApprove(${jsArg(x.id)}, ${jsArg(x.agency.name)})">Valider et créer l'espace</button>` : ""}
+        ${review ? `<select class="input" id="immo-claim-reason-${esc(x.id)}" style="max-width: 260px;" aria-label="Motif du refus">${reasons}</select>
+          <button class="btn small-btn" data-perm="prospects.edit" onclick="immoClaimRefuse(${jsArg(x.id)})">Refuser</button>` : ""}
+      </div></div>`;
+  }).join("") : '<p class="muted">Aucune revendication pour l\'instant.</p>';
+}
+
+async function immoClaimDocument(id) {
+  try {
+    const r = await fetch(API_BASE + `/api/v1/superadmin/immo100/claims/${id}/document`, { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Justificatif indisponible.");
+    const url = URL.createObjectURL(await r.blob());
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function immoClaimApprove(id, name) {
+  if (!(await saConfirm(`Valider ${name} ?`, "L'espace de l'agence est créé et le demandeur reçoit par e-mail un lien de connexion (valable 24 heures). La fiche affiche « Agence vérifiée ».", { confirmLabel: "Valider" }))) return;
+  try { await api(`/api/v1/superadmin/immo100/claims/${id}/approve`, { method: "POST" }); toast("Agence vérifiée : le lien de connexion est parti."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function immoClaimRefuse(id) {
+  const reason = document.getElementById(`immo-claim-reason-${id}`).value;
+  if (!(await saConfirm("Refuser cette revendication ?", `Le demandeur reçoit un e-mail avec ce motif : « ${immoClaimReasons[reason] || reason} »`, { confirmLabel: "Refuser", danger: true }))) return;
+  try { await api(`/api/v1/superadmin/immo100/claims/${id}/refuse`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) }); toast("Refus envoyé."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
 }
 
 async function loadImmoReports() {

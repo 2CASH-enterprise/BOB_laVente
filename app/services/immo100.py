@@ -18,6 +18,7 @@ import logging
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from statistics import median
 from zoneinfo import ZoneInfo
 
@@ -116,14 +117,24 @@ def reachable(agency: DirectoryAgency) -> bool:
     return bool(agency.contact_status == "VALIDATED" and agency.contact_email and agency.opted_out_at is None)
 
 
+def verified(agency: DirectoryAgency) -> bool:
+    """Lot 141 — fiche revendiquée et rattachée à l'espace de l'agence."""
+    return agency.tenant_id is not None and agency.verified_at is not None
+
+
+def claim_url(agency: DirectoryAgency) -> str:
+    return url(f"revendiquer/{agency.slug}/")
+
+
 def rotation_key(agency: DirectoryAgency, day: str) -> str:
     return hashlib.sha256(f"{day}:{agency.siret}".encode()).hexdigest()
 
 
 def ranked(agencies: list[DirectoryAgency], now: datetime | None = None) -> list[DirectoryAgency]:
-    """Joignables d'abord (le client peut leur écrire), puis un ordre qui change chaque jour : aucun critère payant."""
+    """Vérifiées, puis joignables (le client peut leur écrire), puis un ordre qui change chaque jour : aucun critère payant
+    (lot 141 : la vérification est gratuite)."""
     day = (now or now_utc()).astimezone(PARIS).date().isoformat()
-    return sorted(agencies, key=lambda a: (0 if reachable(a) else 1, rotation_key(a, day)))
+    return sorted(agencies, key=lambda a: (0 if verified(a) else 1 if reachable(a) else 2, rotation_key(a, day)))
 
 
 async def agencies_of(db, city: str | None = None, zone: str | None = None) -> list[DirectoryAgency]:
@@ -282,6 +293,14 @@ def _footer(agency: DirectoryAgency) -> str:
             f"Immo100 est édité par AgenC'AI. Pour ne plus recevoir de messages d'Immo100 : {opt_out_url(agency)}")
 
 
+def _manage_line(agency: DirectoryAgency) -> str:
+    """Lot 141 — fiche vérifiée : son espace ; sinon, le lien direct « C'est mon agence »."""
+    if verified(agency):
+        return f"Votre espace agence : {get_settings().public_base_url.rstrip('/')}/dashboard/"
+    return (f"Pour compléter votre fiche (logo, horaires, annonces), cliquez sur « C'est mon agence » : "
+            f"{claim_url(agency)}")
+
+
 def agency_request_email(agency: DirectoryAgency, req: DirectoryRequest) -> tuple[str, str]:
     lines = [f"Projet : {PROJECTS[req.project]}", f"Message : {req.message}"]
     if req.client_name:
@@ -294,8 +313,7 @@ def agency_request_email(agency: DirectoryAgency, req: DirectoryRequest) -> tupl
     body = (f"Bonjour,\n\nUn client a trouvé votre agence sur Immo100, l'annuaire des agences immobilières, et vous écrit :"
             f"\n\n" + "\n".join(lines) + f"\n\nMerci de lui répondre directement.{reply}\n\n"
             f"Cette demande vous est transmise gratuitement. Votre fiche Immo100 : {agency_url(agency)}\n"
-            f"Pour gérer votre fiche (logo, horaires, annonces) et recevoir toutes les demandes de vos clients, "
-            f"cliquez sur « C'est mon agence » sur votre fiche.\n\nL'équipe Immo100 — AgenC'AI\n\n—\n{_footer(agency)}")
+            f"{_manage_line(agency)}\n\nL'équipe Immo100 — AgenC'AI\n\n—\n{_footer(agency)}")
     return f"Immo100 : un client vous écrit ({PROJECTS[req.project].lower()})", body
 
 
@@ -303,11 +321,11 @@ def agency_notice_email(agency: DirectoryAgency, seller: bool) -> tuple[str, str
     what = ("un vendeur de votre quartier a voulu vous confier une demande d'estimation"
             if seller else "d'autres clients ont voulu contacter votre agence")
     rule = ("Les demandes d'estimation sont réservées aux agences qui utilisent Bob, l'assistant d'AgenC'AI."
-            if seller else "Immo100 transmet gratuitement une demande par mois aux agences qui n'ont pas revendiqué "
-                           "leur fiche.")
+            if seller else "Immo100 transmet gratuitement une demande par mois aux agences qui n'utilisent pas encore "
+                           "Bob, l'assistant d'AgenC'AI.")
     body = (f"Bonjour,\n\nCe mois-ci, {what} via Immo100, l'annuaire des agences immobilières. Sa demande ne vous a pas "
             f"été transmise : {rule} Nous ne vous communiquons aucune information sur ce client.\n\n"
-            f"Votre fiche Immo100 : {agency_url(agency)}\nCliquez sur « C'est mon agence » pour la gérer.\n\n"
+            f"Votre fiche Immo100 : {agency_url(agency)}\n{_manage_line(agency)}\n\n"
             f"L'équipe Immo100 — AgenC'AI\n\n—\n{_footer(agency)}")
     return "Immo100 : des clients cherchent votre agence", body
 
@@ -397,7 +415,9 @@ async def purge(db, now: datetime | None = None) -> dict:
     reports = (await db.execute(delete(DirectoryReport).where(
         DirectoryReport.handled_at.is_not(None), DirectoryReport.handled_at < now - REPORT_RETENTION))).rowcount or 0
     await db.commit()
-    return {"requests": requests, "reports": reports}
+    from app.services import immo100_claims  # lot 141 : justificatifs et revendications
+
+    return {"requests": requests, "reports": reports, "claims": await immo100_claims.purge(db, now)}
 
 
 def city_of_zone(zone: str | None) -> str | None:
@@ -458,3 +478,107 @@ async def search_agencies(db, query: str | None, limit: int = 40) -> list[Direct
     found = [a for a in await agencies_of(db)
              if all(w in _words(f"{a.name} {a.legal_name or ''}") for w in words)]
     return ranked(found)[:limit]
+
+
+# --- Lot 141 : fiche vérifiée, complétée par l'agence ---------------------------------------------------------------
+
+MEDIA_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "immo100"
+MEDIA_RE = re.compile(r"[0-9a-f]{32}\.jpg")
+DESCRIPTION_MAX = 600
+HOURS_MAX = 200
+MAX_LISTINGS = 6
+
+
+def phone_label(phone: str | None) -> str | None:
+    """+33412345678 → 04 12 34 56 78"""
+    if not phone or not re.fullmatch(r"\+33[1-9]\d{8}", phone):
+        return phone or None
+    local = "0" + phone[3:]
+    return " ".join(local[i:i + 2] for i in range(0, 10, 2))
+
+
+def site_label(site: str | None) -> str | None:
+    if not site:
+        return None
+    return re.sub(r"^https?://(www\.)?", "", site).rstrip("/") or None
+
+
+def clean_site(value: str | None) -> str | None:
+    """Adresse web publique (http ou https), sans espace ; « lumiere-immo.fr » devient https://lumiere-immo.fr."""
+    text = (value or "").strip()
+    if not text:
+        return None
+    if not re.match(r"^https?://", text, re.IGNORECASE):
+        text = "https://" + text
+    if len(text) > 300 or re.search(r"\s|[<>\"']", text) or not re.match(r"^https?://[^/]+\.[a-z]{2,}", text, re.IGNORECASE):
+        return None
+    return text
+
+
+def media_url(name: str | None) -> str | None:
+    return url(f"media/{name}") if name and MEDIA_RE.fullmatch(name) else None
+
+
+def save_media(content: bytes, max_side: int) -> str:
+    """Logo ou photo : toujours réencodé en JPEG (aucun fichier envoyé n'est servi tel quel), côté le plus long limité."""
+    import io
+    import secrets as _secrets
+
+    from PIL import Image
+
+    from app.services.photo_formats import to_jpeg
+
+    with Image.open(io.BytesIO(to_jpeg(content))) as image:
+        image.thumbnail((max_side, max_side))
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=86, optimize=True)
+    MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{_secrets.token_hex(16)}.jpg"
+    (MEDIA_DIR / name).write_bytes(out.getvalue())
+    return name
+
+
+def drop_media(name: str | None) -> None:
+    if name and MEDIA_RE.fullmatch(name):
+        (MEDIA_DIR / name).unlink(missing_ok=True)
+
+
+async def of_tenant(db, tenant_id) -> DirectoryAgency | None:
+    return (await db.execute(select(DirectoryAgency).where(DirectoryAgency.tenant_id == tenant_id))).scalar_one_or_none()
+
+
+async def listings(db, agency: DirectoryAgency, limit: int = MAX_LISTINGS) -> list[dict]:
+    """Les biens disponibles de l'agence (ses produits Bob) : un bien vendu ou loué disparaît aussitôt."""
+    if agency.tenant_id is None:
+        return []
+    from app.models.product import Product
+    from app.services.product_sheets import estate_status
+
+    rows = (await db.execute(select(Product).where(Product.tenant_id == agency.tenant_id, Product.active.is_(True))
+                             .order_by(Product.created_at.desc()).limit(60))).scalars().all()
+    out = []
+    for product in rows:
+        if estate_status(product) != "Disponible":
+            continue
+        sheet = product.sheet or {}
+        rent = str(sheet.get("transaction") or "").lower().startswith("loc")
+        price = euros(int(product.price or 0)) + (" / mois" if rent else "")
+        from app.services.real_estate import PROPERTY_TYPES
+
+        kind = PROPERTY_TYPES.get(product.bob_category or "")
+        rooms = f"{sheet['rooms']} pièces" if str(sheet.get("rooms") or "").strip().isdigit() and int(sheet["rooms"]) > 1 else None
+        bits = [kind, rooms, f"{sheet['surface']} m²" if sheet.get("surface") else None,
+                sheet.get("district") or sheet.get("city")]
+        title = " · ".join(str(b) for b in bits if b) or product.name
+        out.append({"title": title[:120], "price": price, "image": product.image_url})
+        if len(out) >= limit:
+            break
+    return out
+
+
+async def requests_this_month(db, agency: DirectoryAgency, now: datetime | None = None) -> dict:
+    month = month_of(now or now_utc())
+    rows = (await db.execute(select(DirectoryRequest.outcome, func.count()).where(
+        DirectoryRequest.agency_id == agency.id, DirectoryRequest.month == month).group_by(DirectoryRequest.outcome))).all()
+    counts = {outcome: n for outcome, n in rows}
+    return {"received": counts.get("SENT", 0), "missed": counts.get("QUOTA", 0) + counts.get("SELLER", 0)}

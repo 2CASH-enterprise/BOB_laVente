@@ -55,6 +55,16 @@ class DirectoryAgency(Base):
     views_month: Mapped[str | None] = mapped_column(String(7))
     views_month_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     notice_month: Mapped[str | None] = mapped_column(String(7))   # mois du dernier message « sans données » envoyé
+    # Lot 141 — fiche revendiquée : rattachée au compte de l'agence (créé en arrière-plan) et complétée par elle.
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("tenants.id", ondelete="SET NULL"),
+                                                        unique=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    public_phone: Mapped[str | None] = mapped_column(String(20))
+    public_website: Mapped[str | None] = mapped_column(String(300))
+    hours: Mapped[str | None] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    logo_url: Mapped[str | None] = mapped_column(String(500))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -108,3 +118,34 @@ class DirectoryImport(Base):
     skipped_individual: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     skipped_partial: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     error: Mapped[str | None] = mapped_column(String(300))
+
+
+class DirectoryClaim(Base):
+    """Lot 141 — « C'est mon agence » : une personne, une méthode de vérification, une décision."""
+
+    __tablename__ = "immo100_claims"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agency_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_agencies.id", ondelete="CASCADE"),
+                                                 nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    first_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    role: Mapped[str] = mapped_column(String(60), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(20))
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # STARTED (étape 1 faite), CODE_SENT, REVIEW (justificatif ou fiche déjà revendiquée), VERIFIED, REFUSED
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="STARTED", server_default="STARTED")
+    method: Mapped[str | None] = mapped_column(String(14))           # AGENCY_EMAIL, DOMAIN_EMAIL, DOCUMENT
+    code_hash: Mapped[str | None] = mapped_column(String(64))
+    code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    code_sends: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    document_path: Mapped[str | None] = mapped_column(String(200))
+    document_type: Mapped[str | None] = mapped_column(String(40))
+    refused_reason: Mapped[str | None] = mapped_column(String(300))
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
