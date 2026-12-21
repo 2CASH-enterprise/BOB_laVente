@@ -423,3 +423,37 @@ async def test_prefill_from_a_qualified_seller(client, db_session):
     other = await _agency(db_session)
     r = await client.get(f"/api/v1/assistant/valuations/prefill?customer_id={customer.id}", headers=await _headers(client, other))
     assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_test_agency_script_fills_every_mission(client, db_session, monkeypatch):
+    """Lot 146 b — agence de test : données fictives (Arcep 06 39 98, @example.com), Pro sans échéance, missions remplies."""
+    from contextlib import asynccontextmanager
+
+    from app.core import database
+    from app.scripts import test_agency
+
+    @asynccontextmanager
+    async def same_session():
+        yield db_session
+
+    monkeypatch.setattr(database, "AsyncSessionLocal", same_session)
+    await test_agency.create("test@agence.example", "motdepasse-123", "Agent Test", reset=False)
+    tenant = (await db_session.execute(select(Tenant).where(Tenant.name == test_agency.NAME))).scalar_one()
+    assert tenant.plan == TenantPlan.PRO and tenant.paid_until is None and tenant.business_type == "REAL_ESTATE"
+    customers = (await db_session.execute(select(Customer).where(Customer.tenant_id == tenant.id))).scalars().all()
+    assert all(c.whatsapp_number.startswith("3363998") for c in customers)
+    assert all(c.email is None or c.email.endswith("@example.com") for c in customers)
+    token = (await client.post("/api/v1/auth/login", data={"username": "test@agence.example",
+                                                            "password": "motdepasse-123"})).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    today = (await client.get("/api/v1/assistant/today", headers=headers)).json()
+    assert today["available"] and today["to_prepare"] == 1 and today["pige"]["drops"] == 1
+    kinds = sorted(i["kind"] for i in (await client.get("/api/v1/assistant/relances", headers=headers)).json())
+    assert kinds == ["DORMANT", "ESTIMATION", "MANDAT", "VISITE"]
+    q = (await client.get("/api/v1/assistant/qualification", headers=headers)).json()
+    assert q["counts"]["CHAUD"] >= 2
+    with pytest.raises(SystemExit):  # adresse déjà prise : rien n'est écrasé sans --reset
+        await test_agency.create("test@agence.example", "motdepasse-123", "Agent Test", reset=False)
+    await test_agency.create("test@agence.example", "autre-motdepasse", "Agent Test", reset=True)
+    assert len((await db_session.execute(select(Tenant).where(Tenant.name == test_agency.NAME))).scalars().all()) == 1
