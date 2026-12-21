@@ -63,6 +63,7 @@ from app.api.immo100 import router as immo100_router  # lot 140
 from app.api.superadmin.immo100 import router as superadmin_immo100_router  # lot 140
 from app.api.immo100_space import router as immo100_space_router  # lot 141
 from app.api.superadmin.immo100_journal import router as superadmin_journal_router  # lot 142
+from app.api.assistant import router as assistant_router  # lot 146
 from app.core.config import get_settings
 from app.core.security_headers import SecurityHeadersMiddleware
 
@@ -157,6 +158,7 @@ app.include_router(immo100_router)  # lot 140
 app.include_router(superadmin_immo100_router)  # lot 140
 app.include_router(immo100_space_router)  # lot 141
 app.include_router(superadmin_journal_router)  # lot 142
+app.include_router(assistant_router)  # lot 146
 
 
 @app.on_event("startup")

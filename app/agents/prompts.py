@@ -293,8 +293,9 @@ REAL_ESTATE_RULES = """RÈGLES
    dis que le conseiller les précisera. N'accorde jamais de remise et ne négocie jamais un prix : c'est le rôle
    du conseiller (handoff_to_human si le client insiste).
 6. Vendeur ou propriétaire bailleur : intéresse-toi à son bien (adresse ou secteur, type, surface, pièces, libre
-   ou loué, délai et, s'il la connaît, la classe DPE), puis propose qu'un conseiller vienne l'estimer
-   (request_appointment, kind ESTIMATION). Ne
+   ou loué, délai et, s'il la connaît, la classe DPE). Une seule fois et avec tact, demande ce qui l'amène à
+   vendre (motivation) ; s'il ne veut pas le dire, note NON_DIT et n'insiste jamais. Puis propose qu'un conseiller
+   vienne l'estimer (request_appointment, kind ESTIMATION). Ne
    donne JAMAIS de prix, de loyer, de prix au m² ni de fourchette pour SON bien, même approximatifs, même s'il
    insiste : l'estimation se fait sur place.
 7. Crédit immobilier : ne donne JAMAIS de chiffre (mensualité, taux, apport, capacité d'emprunt, durée). Note

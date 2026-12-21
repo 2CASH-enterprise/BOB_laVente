@@ -91,3 +91,4 @@ from app.models.sector_invitation import SectorInvitation  # noqa: F401 — lot 
 from app.models.training import TrainingLead, TrainingRegistration  # noqa: F401 — lot 139
 from app.models.immo100 import AgencyQrCode, AgencyQrScan, DirectoryAgency, DirectoryAlert, DirectoryClaim, DirectoryImport, DirectoryReport, DirectoryRequest, JournalArticle  # noqa: F401 — lots 140 à 142
 from app.services import naomy_bridge as _naomy_bridge  # noqa: F401,E402 — lot 89 : événements Naomy détectés à chaque enregistrement
+from app.models.assistant import RelanceItem, Valuation  # noqa: F401 — lot 146

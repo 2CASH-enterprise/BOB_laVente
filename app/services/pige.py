@@ -20,7 +20,7 @@ import json
 import logging
 import re
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 
@@ -293,7 +293,8 @@ def score(listing, dvf: dict | None, buyers: list[str], opposed: bool) -> tuple[
         reasons.append(f"en ligne depuis {listing.online_days} jours")
     if listing.price_dropped:
         points += 15
-        reasons.append("prix déjà baissé")
+        drop = (listing.changes or {}).get("price_drop")
+        reasons.append(f"prix baissé de {_euros(drop['amount'])} le {_short_date(drop['on'])}" if drop else "prix déjà baissé")
     if dvf and dvf.get("status") == "OK" and dvf["delta_pct"] >= 10:
         points += 20
         reasons.append(f"prix {dvf['delta_pct']} % au-dessus des ventes du secteur")
@@ -324,6 +325,80 @@ async def analyze(db, tenant, listing) -> dict:
 
 def _euros(value) -> str:
     return f"{Decimal(str(value)):,.0f} €".replace(",", " ")
+
+
+def _short_date(iso: str) -> str:
+    try:
+        return date.fromisoformat(iso).strftime("%d/%m")
+    except (TypeError, ValueError):
+        return str(iso)
+
+
+# --- Lot 146 : annonce recollée — Bob compare avec la fois précédente ------------------------------------------
+
+RECHECK_AFTER = timedelta(days=21)
+
+
+def _day(value: datetime | None) -> date | None:
+    if value is None:
+        return None
+    return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).date()
+
+
+def online_days_now(listing, today: date | None = None) -> int | None:
+    """Jours en ligne à aujourd'hui : la durée donnée au dernier passage, plus les jours écoulés depuis."""
+    if listing.online_days is None:
+        return None
+    seen = _day(listing.last_seen_at) or _day(listing.created_at)
+    today = today or datetime.now(timezone.utc).date()
+    return listing.online_days + max(0, (today - seen).days) if seen else listing.online_days
+
+
+def first_seen(listing, now: datetime) -> None:
+    listing.last_seen_at = now
+    listing.recheck_on = now.date() + RECHECK_AFTER
+    if listing.price is not None:
+        listing.price_history = [{"on": now.date().isoformat(), "price": float(listing.price)}]
+
+
+def repaste(listing, fields: dict, text: str, online_days: int | None, price_dropped: bool, now: datetime) -> dict:
+    """L'agent recolle une annonce déjà dans sa pige : prix, durée et texte comparés ; la fiche est mise à jour."""
+    today = now.date()
+    changes: dict = {"on": today.isoformat()}
+    old_price = Decimal(str(listing.price)) if listing.price is not None else None
+    new_price = fields.get("price")
+    history = list(listing.price_history or [])
+    if not history and old_price is not None:
+        history.append({"on": (_day(listing.created_at) or today).isoformat(), "price": float(old_price)})
+    if new_price is not None and old_price is not None and new_price != old_price:
+        delta = old_price - Decimal(str(new_price))
+        key = "price_drop" if delta > 0 else "price_up"
+        changes[key] = {"from": float(old_price), "to": float(new_price), "amount": float(abs(delta)), "on": today.isoformat()}
+        if delta > 0:
+            listing.price_dropped = True
+    if new_price is not None and (not history or history[-1]["price"] != float(new_price)):
+        history.append({"on": today.isoformat(), "price": float(new_price)})
+    if " ".join((listing.text or "").split()) != " ".join(text.split()):
+        changes["text_changed"] = True
+    previous = _day(listing.last_seen_at) or _day(listing.created_at) or today
+    changes["days_since_last"] = max(0, (today - previous).days)
+    if online_days is not None:
+        listing.online_days = online_days
+    elif listing.online_days is not None:
+        listing.online_days += changes["days_since_last"]
+    if price_dropped:
+        listing.price_dropped = True
+    for key, value in fields.items():
+        if value is not None and key not in ("owner_name", "owner_phone"):
+            setattr(listing, key, value)
+    listing.text = text[:TEXT_MAX]
+    listing.price_history = history[-12:]
+    listing.changes = changes
+    listing.seen_count = (listing.seen_count or 1) + 1
+    listing.last_seen_at = now
+    listing.recheck_on = today + RECHECK_AFTER
+    listing.last_activity_at = now
+    return changes
 
 
 def script(tenant, listing, agent_name: str | None = None) -> dict:

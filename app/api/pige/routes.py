@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -75,6 +75,8 @@ def _out(listing: PigeListing) -> dict:
         "extraction": listing.extraction, "status": listing.status, "status_label": pige.STATUSES.get(listing.status),
         "next_call_at": listing.next_call_at.isoformat() if listing.next_call_at else None, "notes": listing.notes,
         "text": listing.text, "created_at": listing.created_at.isoformat() if listing.created_at else None,
+        "online_days_now": pige.online_days_now(listing), "changes": listing.changes, "seen_count": listing.seen_count,
+        "price_history": listing.price_history, "recheck_on": listing.recheck_on.isoformat() if listing.recheck_on else None,
         "analysis": {**analysis, "priority_label": pige.PRIORITIES.get(analysis.get("priority"))},
     }
 
@@ -111,7 +113,7 @@ async def list_listings(current_user: CurrentUser = Depends(get_current_user), d
 
 
 @router.post("", status_code=201, dependencies=[Depends(require_role("MANAGER"))])
-async def add_listing(payload: ListingIn, current_user: CurrentUser = Depends(get_current_user),
+async def add_listing(payload: ListingIn, response: Response, current_user: CurrentUser = Depends(get_current_user),
                       db: AsyncSession = Depends(get_db)) -> dict:
     from app.agents.orchestrator import record_usage
     from app.core.config import get_settings
@@ -120,13 +122,14 @@ async def add_listing(payload: ListingIn, current_user: CurrentUser = Depends(ge
     text = payload.text.strip()
     if len(text) < 30:
         raise HTTPException(status_code=422, detail="Collez le texte complet de l'annonce (titre, description, prix).")
-    left = await pige.quota_left(db, tenant)
-    if left is not None and left <= 0:
-        raise HTTPException(status_code=403, detail=f"Plafond du mois atteint ({pige.monthly_quota(tenant)} annonces). "
-                                                    "Le plan Pro n'a pas de plafond.")
     url = (payload.url or "").strip() or None
     raw = pige.extract(text, url)
     fields = pige.clean_fields(raw)
+    known = await pige.duplicate_of(db, tenant.id, url, pige.phone_hash(tenant.id, fields.get("owner_phone")))
+    left = await pige.quota_left(db, tenant)
+    if known is None and left is not None and left <= 0:  # lot 146 : recoller une annonce ne compte pas
+        raise HTTPException(status_code=403, detail=f"Plafond du mois atteint ({pige.monthly_quota(tenant)} annonces). "
+                                                    "Le plan Pro n'a pas de plafond.")
     extraction = "RULES"
     if pige.is_pro(tenant):  # Pro : lecture plus complète par l'IA (le numéro du vendeur ne lui est jamais envoyé)
         ai, usage = await pige.ai_extract(text)
@@ -139,12 +142,21 @@ async def add_listing(payload: ListingIn, current_user: CurrentUser = Depends(ge
     hashed = pige.phone_hash(tenant.id, fields.get("owner_phone"))
     if await pige.suppressed(db, tenant.id, hashed):
         raise HTTPException(status_code=409, detail="Ce vendeur a demandé à ne plus être contacté par votre agence.")
-    if await pige.duplicate_of(db, tenant.id, url, hashed) is not None:
-        raise HTTPException(status_code=409, detail="Cette annonce est déjà dans votre pige.")
+    known = known or await pige.duplicate_of(db, tenant.id, url, hashed)
+    if known is not None:
+        # Lot 146 : la même annonce recollée plus tard — Bob compare (prix, durée, texte) au lieu de refuser.
+        now = datetime.now(timezone.utc)
+        pige.repaste(known, fields, text, payload.online_days, payload.price_dropped, now)
+        await pige.analyze(db, tenant, known)
+        await db.commit()
+        await db.refresh(known)
+        response.status_code = 200
+        return {**_out(known), "repasted": True}
     listing = PigeListing(tenant_id=tenant.id, created_by=str(current_user.user_id), source_url=url, site=raw.get("site"),
                           text=text[:pige.TEXT_MAX], phone_hash=hashed, extraction=extraction,
                           online_days=payload.online_days, price_dropped=payload.price_dropped,
                           last_activity_at=datetime.now(timezone.utc), **fields)
+    pige.first_seen(listing, datetime.now(timezone.utc))
     db.add(listing)
     await db.flush()
     await pige.analyze(db, tenant, listing)

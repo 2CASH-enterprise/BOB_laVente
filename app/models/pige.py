@@ -48,6 +48,13 @@ class PigeListing(Base):
     status: Mapped[str] = mapped_column(String(16), default="A_APPELER", server_default="A_APPELER", nullable=False)
     next_call_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str | None] = mapped_column(Text)
+    # Lot 146 — annonce recollée : prix relevés [{"on": "AAAA-MM-JJ", "price": 395000}], changements vus au dernier
+    # passage, nombre de passages, date à laquelle Bob propose de la relire.
+    price_history: Mapped[list | None] = mapped_column(JSON)
+    changes: Mapped[dict | None] = mapped_column(JSON)
+    seen_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recheck_on: Mapped[date | None] = mapped_column(Date)
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

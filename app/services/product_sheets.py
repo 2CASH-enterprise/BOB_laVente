@@ -119,7 +119,11 @@ PROPERTY_COMMON_FIELDS = [
     ("highlights", "Points forts", "3 au plus, une ligne chacun"),
     ("reference", "Référence du mandat", ""),
     ("visit_link", "Visite virtuelle (lien)", ""),
+    # Lot 146 — suivi interne du mandat (jamais montré aux clients ni à l'IA) : relance avant la fin.
+    ("mandate_type", "Mandat : type", ""),
+    ("mandate_end", "Mandat : date de fin", "Ex. 08/01/2027"),
 ]
+PRIVATE_FIELDS = frozenset({"mandate_type", "mandate_end"})
 PROPERTY_CATEGORIES: dict[str, dict] = {
     "APPARTEMENT": {
         "label": "Appartement",
@@ -171,6 +175,7 @@ _DPE_CLASSES = ["A", "B", "C", "D", "E", "F", "G", "Vierge / non soumis"]
 FIELD_OPTIONS = {  # lot 79 : valeurs imposées (listes dans le tableau de bord)
     "transaction": ["Vente", "Location"], "dpe": _DPE_CLASSES, "ges": _DPE_CLASSES,
     "furnished": ["Meublé", "Vide"], "elevator": ["Oui", "Non"],
+    "mandate_type": ["Simple", "Exclusif", "Semi-exclusif"],
 }
 # Lot 104 — statut d'un bien (à la place du « stock ») : seuls les biens disponibles sont proposés aux clients.
 ESTATE_STATUSES = ("Disponible", "Sous compromis", "Vendu", "Loué")
@@ -345,6 +350,22 @@ def fields_of(code: str | None) -> list[tuple[str, str, str]]:
     return cat["key"] + cat["optional"] + common if code in PROPERTY_CATEGORIES else common + cat["key"] + cat["optional"]
 
 
+def mandate_end(sheet: dict | None):
+    """Lot 146 — date de fin du mandat (« 08/01/2027 », « 8/1/27 », « 2027-01-08 ») ; None si illisible."""
+    from datetime import date
+
+    text = str((sheet or {}).get("mandate_end") or "").strip()
+    match = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})", text)
+    try:
+        if match:
+            day, month, year = (int(x) for x in match.groups())
+            return date(year + 2000 if year < 100 else year, month, day)
+        match = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", text)
+        return date(*(int(x) for x in match.groups())) if match else None
+    except ValueError:
+        return None
+
+
 def to_number(value) -> float | None:
     """« 68 », « 68,5 m² », « 3 pièces » → nombre ; None si ce n'est pas un nombre positif."""
     match = re.search(r"\d+(?:[.,]\d+)?", str(value or "").replace("\u202f", "").replace(" ", ""))
@@ -441,6 +462,8 @@ def sheet_for_ai(product) -> dict | None:
         return None
     out: dict = {"catégorie": label(code)}
     for key, name, _ in fields_of(code):
+        if key in PRIVATE_FIELDS:
+            continue
         if sheet.get(key) not in (None, ""):
             out[name] = sheet[key]
     if variants:
@@ -554,7 +577,7 @@ def sheet_from_row(row: dict, code: str | None) -> tuple[dict | None, bool]:
 
 def flatten(sheet: dict | None, variants: list | None = None) -> str | None:
     """Texte à plat des valeurs de la fiche et des variantes, pour la recherche (« coton », « Samsung », « 42 »)."""
-    parts = [str(v) for v in (sheet or {}).values() if v not in (None, "")]
+    parts = [str(v) for k, v in (sheet or {}).items() if v not in (None, "") and k not in PRIVATE_FIELDS]
     for variant in variants or []:
         parts += [str(v) for v in (variant.get("options") or {}).values() if v]
     text = " | ".join(dict.fromkeys(p.strip() for p in parts if p.strip()))

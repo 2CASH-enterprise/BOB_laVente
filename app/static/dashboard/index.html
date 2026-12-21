@@ -1004,7 +1004,7 @@
       <button data-tab="customers" data-label="Clients" onclick="showTab('customers')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7"/></svg></span>Clients</button>
       <button data-tab="products" data-label="Produits" id="nav-products" onclick="showTab('products')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg></span>Produits</button>
       <button data-tab="orders" data-label="Commandes" class="store-only" onclick="showTab('orders')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4"/></svg></span>Commandes</button>
-      <button data-tab="pige" data-label="Pige" id="nav-pige" class="estate-only" onclick="showTab('pige')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></span>Pige</button>
+      <button data-tab="pige" data-label="Bob, votre assistant" id="nav-pige" class="estate-only" onclick="showTab('pige')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></span>Bob, votre assistant</button>
       <button data-tab="appointments" data-label="Rendez-vous" id="nav-appointments" class="hidden" onclick="showTab('appointments')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3v3H8z"/></svg></span>Rendez-vous</button>
       <button data-tab="quotes" data-label="Demandes de cotation" id="nav-quotes" class="insurance-only" onclick="showTab('quotes')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6zM9 12l2 2 4-4"/></svg></span>Demandes de cotation</button>
       <button data-tab="contracts" data-label="Contrats" id="nav-contracts" class="insurance-only" onclick="showTab('contracts')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg></span>Contrats</button>
@@ -1094,8 +1094,14 @@
           </div>
           <div class="card" style="background: #0A4F45; color: #fff; font-size: 13px;">
             <div style="font-size: 12px; color: #9FD9B8; font-weight: 600;">Inclus dans votre espace</div>
-            <div style="font-size: 17px; font-weight: 700; margin: 4px 0 6px;">Activez Bob, votre assistant</div>
-            <p style="margin: 0 0 10px; color: #CBEBDA;">Bob répond à vos clients 24 h/24, propose vos biens et prend les visites dans votre agenda. Vos 10 premières conversations sont offertes.</p>
+            <div style="font-size: 17px; font-weight: 700; margin: 4px 0 6px;">Bob, l'assistant commercial de votre agence</div>
+            <p style="margin: 0 0 10px; color: #CBEBDA;">Bob répond à vos clients 24 h/24, propose vos biens et prend les visites dans votre agenda. Vous gardez la main sur chaque appel, chaque avis de valeur et chaque message. Vos 10 premières conversations sont offertes.</p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Chasse aux mandats</b><div style="color: #CBEBDA; margin-top: 2px;">Repère les baisses de prix et les biens qui ne se vendent pas, prépare vos appels.</div></div>
+              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Qualification</b><div style="color: #CBEBDA; margin-top: 2px;">Répond à toute heure et classe chaque contact : chaud, tiède, froid.</div></div>
+              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Relances</b><div style="color: #CBEBDA; margin-top: 2px;">Après une estimation, une visite, un long silence, avant la fin d'un mandat.</div></div>
+              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Avis de valeur</b><div style="color: #CBEBDA; margin-top: 2px;">Ventes comparables et argumentaire prêts avant votre rendez-vous.</div></div>
+            </div>
             <button class="action" style="background: #2FD16B; color: #0A2E28;" onclick="showTab('integrations')">Relier mon WhatsApp</button>
           </div>
         </div>
@@ -1353,7 +1359,20 @@
     </section>
 
     <section id="tab-pige" class="hidden">
-      <template class="page-tip-src">Collez une annonce de particulier que vous avez consultée : Bob en tire la fiche, la compare aux ventes réelles du secteur, lui donne une priorité et vous prépare l'argumentaire d'appel. Bob ne contacte jamais le vendeur lui-même : c'est vous qui appelez.</template>
+      <template class="page-tip-src">Bob, l'assistant commercial de votre agence : il prépare, vous décidez. Aucun appel, aucun avis de valeur et aucune relance sans votre accord, et rien n'est envoyé à une personne qui n'a pas accepté d'être contactée.</template>
+      <div id="as-tabs" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+        <button class="pill as-tab" data-as="today" onclick="showAssistant('today')">Aujourd'hui</button>
+        <button class="pill as-tab" data-as="pige" onclick="showAssistant('pige')">Chasse aux mandats</button>
+        <button class="pill as-tab" data-as="qualif" onclick="showAssistant('qualif')">Qualification</button>
+        <button class="pill as-tab" data-as="relances" onclick="showAssistant('relances')">Relances</button>
+        <button class="pill as-tab" data-as="avis" onclick="showAssistant('avis')">Avis de valeur</button>
+      </div>
+      <div id="as-today" class="as-pane"></div>
+      <div id="as-qualif" class="as-pane hidden"></div>
+      <div id="as-relances" class="as-pane hidden"></div>
+      <div id="as-avis" class="as-pane hidden"></div>
+      <div id="as-pige" class="as-pane hidden">
+      <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px; max-width: 80ch;">Collez une annonce de particulier que vous avez consultée : Bob en tire la fiche, la compare aux ventes réelles du secteur, lui donne une priorité et vous prépare l'argumentaire d'appel. Si vous la recollez plus tard, Bob compare avec la fois précédente : baisse de prix, durée de mise en vente, texte changé. Bob ne contacte jamais le vendeur lui-même : c'est vous qui appelez.</p>
       <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px;">
         <div class="card" style="flex: 2; min-width: 300px;">
           <div class="label" style="margin-bottom: 8px; font-weight: 600;">Ajouter une annonce</div>
@@ -1379,6 +1398,7 @@
         </div>
       </div>
       <div id="pige-list"></div>
+      </div>
     </section>
 
     <section id="tab-appointments" class="hidden">
@@ -3345,7 +3365,7 @@ function showTab(name) {
   if (name === "integrations") { loadWhatsAppStatus(); loadContactPoints(); loadIntegrationsStatus(); loadWaTemplates(); }
   if (name === "knowledge") { loadKnowledge(); loadCompanyProfile(); }
   if (name === "appointments") { loadAppointments(currentAppointmentView); loadBookingSettings(); }
-  if (name === "pige") loadPige();  // lot 81
+  if (name === "pige") showAssistant(assistantPane || "today");  // lots 81 et 146
   if (name === "leads") loadLeads();  // lot 83
   if (name === "bob") { if (currentBusinessType === "RESTAURANT") { loadFulfillment(); loadGuidedFlow(); } /* lot 106 : ni négociation, ni tutoiement ; lot 107 : boutons */ else if (!isRdvSector()) { loadNegotiationSettings(); loadAddressForm(); loadGuidedFlow(); loadFulfillment(); } if (isRdvSector()) loadGuidedFlow();  /* lots 96 à 98 : concession, agence, courtier */ if (currentBusinessType === "INSURANCE_BROKER") loadInsuranceProfile(); if (currentBusinessType === "REAL_ESTATE") loadRealEstateProfile(); if (currentBusinessType === "SOFTWARE") loadSoftwareProfile(); loadHandoffSettings(); loadStrategySettings(); loadFollowupSettings(); }
   if (name === "quotes") loadQuotes(currentQuoteView);  // lot 53
@@ -5051,16 +5071,31 @@ function pigeCard(l) {
     <div style="margin-top: 4px;">${esc(pigeFacts(l)) || "<span style='color: var(--muted);'>Fiche à compléter</span>"}</div>
     ${l.owner_phone || l.owner_name ? `<div style="margin-top: 4px;">Vendeur : ${esc([l.owner_name, l.owner_phone].filter(Boolean).join(" · "))}</div>` : ""}
     ${a.reasons && a.reasons.length ? `<div style="margin-top: 4px; color: var(--muted);">${esc(a.reasons.join(" · "))}</div>` : ""}
+    ${pigeChanges(l)}
     ${dvfLine}
     ${a.buyers && a.buyers.length ? `<div style="margin-top: 6px;">Acheteurs de votre base : ${esc(a.buyers.join(", "))}</div>` : ""}
     <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
       ${l.status !== "OPPOSITION" && a.priority !== "NE_PAS_APPELER" ? `<button class="action" onclick="togglePigeScript(${jsArg(l.id)})">Argumentaire d'appel</button>` : ""}
       ${l.status !== "OPPOSITION" ? `<button class="action secondary" onclick="togglePigeEdit(${jsArg(l.id)})">Suivi et fiche</button>` : ""}
+      ${l.status !== "OPPOSITION" && l.transaction === "VENTE" && ["APPARTEMENT", "MAISON"].includes(l.property_type) ? `<button class="action secondary" onclick="newValuationFromPige(${jsArg(l.id)})">Avis de valeur</button>` : ""}
       ${l.status !== "OPPOSITION" ? `<button class="action secondary" onclick="deletePige(${jsArg(l.id)})">Supprimer</button>` : ""}
     </div>
     <div id="pige-script-${l.id}" class="hidden" style="margin-top: 10px;"></div>
     <div id="pige-edit-${l.id}" class="hidden" style="margin-top: 10px;"></div>
   </div>`;
+}
+
+function pigeChanges(l) {  // lot 146 : ce que Bob a remarqué en comparant avec la fois précédente
+  const c = l.changes || {};
+  const parts = [];
+  const money = (x) => `${Number(x).toLocaleString("fr-FR")} €`;
+  const day = (iso) => new Date(iso).toLocaleDateString("fr-FR");
+  if (c.price_drop) parts.push(`<strong style="color: var(--danger);">Prix baissé de ${money(c.price_drop.amount)} le ${esc(day(c.price_drop.on))} (${money(c.price_drop.from)} → ${money(c.price_drop.to)})</strong>`);
+  if (c.price_up) parts.push(`Prix monté de ${money(c.price_up.amount)} le ${esc(day(c.price_up.on))}`);
+  if (c.text_changed) parts.push("texte de l'annonce modifié");
+  if (l.online_days_now != null) parts.push(`en ligne depuis ${l.online_days_now} jours`);
+  if (l.recheck_on) parts.push(`à relire le ${esc(day(l.recheck_on))}`);
+  return parts.length ? `<div style="margin-top: 4px;">${parts.join(" · ")}</div>` : "";
 }
 
 async function togglePigeScript(id) {
@@ -5125,12 +5160,14 @@ async function addPigeListing() {
   msg.style.color = "var(--muted)"; msg.textContent = "Analyse…";
   const days = document.getElementById("pige-days").value;
   try {
-    await api("/api/v1/pige", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    const added = await api("/api/v1/pige", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       text, url: document.getElementById("pige-url").value.trim() || null, online_days: days ? parseInt(days, 10) : null,
       price_dropped: document.getElementById("pige-dropped").checked }) });
     ["pige-text", "pige-url", "pige-days"].forEach((i) => (document.getElementById(i).value = ""));
     document.getElementById("pige-dropped").checked = false;
-    msg.style.color = "var(--success)"; msg.textContent = "Annonce ajoutée : vérifiez la fiche, puis ouvrez l'argumentaire.";
+    msg.style.color = "var(--success)"; msg.textContent = added.repasted
+      ? "Annonce déjà dans votre pige : Bob l'a comparée avec la fois précédente (voir « Ce que Bob a remarqué »)."
+      : "Annonce ajoutée : vérifiez la fiche, puis ouvrez l'argumentaire.";
     loadPige();
   } catch (e) { msg.style.color = "var(--danger)"; msg.textContent = e.message; }
 }
@@ -5138,6 +5175,261 @@ async function addPigeListing() {
 async function deletePige(id) {
   if (!(await bobConfirm("Supprimer cette annonce ?", "Elle sera retirée de votre pige.", { confirmLabel: "Supprimer", danger: true }))) return;
   try { await api(`/api/v1/pige/${id}`, { method: "DELETE" }); loadPige(); } catch (e) { toast(e.message, "error"); }
+}
+
+// ---- Lot 146 : Bob, l'assistant commercial de votre agence ----
+var assistantPane = "today";  // var : lisible même si showTab("pige") est appelé avant cette ligne
+let relanceItems = [];
+let currentValuation = null;
+const AS_TONES = { CHAUD: "tone-danger", TIEDE: "tone-warning", FROID: "tone-info", VENDU: "tone-success" };
+const AS_MISSIONS = { PIGE: "Chasse aux mandats", RELANCES: "Relances", AVIS: "Avis de valeur" };
+const AS_PANE_OF = { PIGE: "pige", RELANCES: "relances", AVIS: "avis" };
+
+function showAssistant(name) {
+  assistantPane = name;
+  document.querySelectorAll("#tab-pige .as-pane").forEach((el) => el.classList.toggle("hidden", el.id !== `as-${name}`));
+  document.querySelectorAll("#as-tabs .as-tab").forEach((b) => {
+    const on = b.dataset.as === name;
+    b.style.background = on ? "var(--accent-fill)" : "var(--panel-2)";
+    b.style.color = on ? "var(--on-accent)" : "var(--text)";
+  });
+  if (name === "today") loadAssistantToday();
+  else if (name === "pige") loadPige();
+  else if (name === "qualif") loadQualification();
+  else if (name === "relances") loadRelances();
+  else if (name === "avis") loadValuations();
+}
+
+function todoAction(mission, appointmentId) {
+  if (appointmentId) newValuation(appointmentId);
+  else showAssistant(AS_PANE_OF[mission] || "today");
+}
+
+function asUnavailable(box, message) {
+  box.innerHTML = `<div class="card"><p style="margin: 0;">${esc(message)}</p></div>`;
+}
+
+async function loadAssistantToday() {
+  const box = document.getElementById("as-today");
+  box.innerHTML = "<p class='loading-text'>Chargement</p>";
+  let t;
+  try { t = await api("/api/v1/assistant/today"); } catch (e) { box.textContent = e.message; return; }
+  if (!t.available) { asUnavailable(box, t.message); return; }
+  const card = (title, text, figure, pane, label) => `<div class="card" style="display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+      <strong style="font-size: 16px;">${title}</strong><span style="color: var(--muted);">${text}</span>
+      <strong style="color: var(--accent); margin-top: auto;">${esc(figure)}</strong>
+      <span><button class="action secondary" onclick="showAssistant(${jsArg(pane)})">${label}</button></span></div>`;
+  const p = t.pige;
+  const todo = t.todo.length ? t.todo.map((i) => `<div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13px;">
+      <button class="action ${i.action === "Appeler" || i.action === "Valider" ? "" : "secondary"}" style="min-width: 92px;" onclick="todoAction(${jsArg(i.mission)}, ${jsArg(i.appointment_id || "")})">${esc(i.action)}</button>
+      <span style="flex: 1;">${esc(i.text)}</span>
+      ${i.tone ? `<span class="pill ${AS_TONES[i.tone]}" style="height: 22px; font-size: 11px;">${i.tone === "CHAUD" ? "Chaud" : "Tiède"}</span>` : ""}
+      <span style="color: var(--muted); font-size: 12px; min-width: 130px; text-align: right;">${esc(AS_MISSIONS[i.mission])}</span></div>`).join("")
+    : `<p style="color: var(--muted); margin: 8px 0 0;">Rien d'urgent aujourd'hui. Collez une annonce de particulier pour lancer la chasse aux mandats.</p>`;
+  box.innerHTML = `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+      ${card("Chasse aux mandats", "Annonces de particuliers à appeler, baisses de prix, biens en vente depuis longtemps.", `${p.to_call} à appeler · ${p.drops} baisse${p.drops > 1 ? "s" : ""} de prix`, "pige", "Voir les annonces")}
+      ${card("Qualification", "Budget, financement, secteur, critères, motivation, délai : Bob pose les questions et classe vos contacts.", `${t.qualification.hot} chaud${t.qualification.hot > 1 ? "s" : ""} · ${t.qualification.warm} tiède${t.qualification.warm > 1 ? "s" : ""} cette semaine`, "qualif", "Voir les contacts")}
+      ${card("Relances", "Après une estimation, après une visite, contacts endormis, mandats qui arrivent à échéance.", `${t.relances} à valider`, "relances", "Voir les relances")}
+      ${card("Avis de valeur", "Ventes DVF comparables, fourchette, argumentaire vendeur : vous ajustez et vous signez.", `${t.to_prepare} à préparer (rendez-vous des 7 jours)`, "avis", "Préparer")}
+    </div>
+    <div class="card" style="margin-top: 14px;"><strong style="font-size: 16px;">À faire aujourd'hui</strong>${todo}</div>`;
+}
+
+async function loadQualification() {
+  const box = document.getElementById("as-qualif");
+  box.innerHTML = "<p class='loading-text'>Chargement</p>";
+  let q;
+  try { q = await api("/api/v1/assistant/qualification"); } catch (e) { box.textContent = e.message; return; }
+  const rows = q.contacts.map((c) => `<div style="padding: 12px 0; border-top: 1px solid var(--border); font-size: 13px;">
+      <div style="display: flex; gap: 8px; align-items: center;"><strong>${esc(c.name)}</strong><span class="pill ${AS_TONES[c.score] || ""}" style="height: 22px; font-size: 11px;">${esc(c.score_label)}</span>
+      ${c.seller ? `<button class="action secondary" style="margin-left: auto;" onclick="newValuationForCustomer(${jsArg(c.customer_id)})">Avis de valeur</button>` : ""}</div>
+      <div style="margin-top: 4px;">${c.lines.map(esc).join("<br>")}</div>
+      <div style="margin-top: 4px; color: var(--muted);">${esc(c.reasons.join(" · "))}</div></div>`).join("");
+  box.innerHTML = `<div class="card"><strong style="font-size: 16px;">Vos contacts, classés par Bob</strong>
+      <p style="margin: 4px 0 0; color: var(--muted); font-size: 13px;">Budget, financement, secteur, critères, motivation du vendeur et délai, notés au fil des conversations. Classement par des règles fixes, jamais par l'avis de l'IA : ${q.counts.CHAUD} chaud${q.counts.CHAUD > 1 ? "s" : ""}, ${q.counts.TIEDE} tiède${q.counts.TIEDE > 1 ? "s" : ""}, ${q.counts.FROID} froid${q.counts.FROID > 1 ? "s" : ""}.</p>
+      ${rows || `<p style="color: var(--muted);">Pas encore de contact qualifié : Bob remplit les fiches dès que vos clients lui écrivent.</p>`}</div>`;
+}
+
+async function newValuationForCustomer(customerId) {
+  showAssistant("avis");
+  let pre = {};
+  try { pre = await api(`/api/v1/assistant/valuations/prefill?customer_id=${encodeURIComponent(customerId)}`); } catch (e) { toast(e.message, "error"); }
+  renderValuationForm(pre);
+}
+
+async function loadRelances() {
+  const box = document.getElementById("as-relances");
+  box.innerHTML = "<p class='loading-text'>Chargement</p>";
+  try { relanceItems = await api("/api/v1/assistant/relances"); } catch (e) { asUnavailable(box, e.message); return; }
+  const intro = `<p style="margin: 0 0 12px; color: var(--muted); font-size: 13px; max-width: 84ch;">Bob prépare chaque message et choisit le canal autorisé : WhatsApp si le client a écrit depuis moins de 20 h, e-mail s'il a donné son accord, sinon un appel à faire par vous. Rien ne part sans votre validation.</p>`;
+  const rows = relanceItems.map((r) => `<div class="card" style="margin-bottom: 10px; font-size: 13px;">
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><span class="pill tone-accent" style="height: 22px; font-size: 11px;">${esc(r.kind_label)}</span><strong>${esc(r.who)}</strong>
+      <span style="margin-left: auto; color: var(--muted);">${esc(r.channel_label)}${r.phone ? ` · ${esc(r.phone)}` : ""}</span></div>
+      <textarea id="rel-text-${r.id}" class="input" rows="3" style="margin-top: 8px; resize: vertical;" ${r.channel === "CALL" ? "readonly" : ""}>${esc(r.text)}</textarea>
+      <div style="display: flex; gap: 8px; margin-top: 8px;">
+        ${r.channel === "CALL" ? `<button class="action" onclick="markRelance(${jsArg(r.id)}, 'done')">Fait</button>` : `<button class="action" onclick="sendRelance(${jsArg(r.id)})">Envoyer</button>`}
+        <button class="action secondary" onclick="markRelance(${jsArg(r.id)}, 'snooze')">Plus tard (7 jours)</button>
+        <button class="action secondary" onclick="markRelance(${jsArg(r.id)}, 'dismiss')">Ignorer</button>
+      </div></div>`).join("");
+  box.innerHTML = intro + (rows || `<div class="card"><p style="margin: 0; color: var(--muted);">Aucune relance à valider. Bob vous en proposera 3 et 10 jours après une estimation, le lendemain d'une visite sans issue notée, après 60 jours de silence d'un contact, et 30 puis 7 jours avant la fin d'un mandat (date de fin à noter sur la fiche du bien).</p></div>`)
+    + `<p style="font-size: 12px; color: var(--muted);">Messages préparés par Bob à partir de vos fiches, sans IA. Vous pouvez les modifier avant l'envoi.</p>`;
+}
+
+async function sendRelance(id) {
+  const text = document.getElementById(`rel-text-${id}`).value.trim();
+  try {
+    const r = await api(`/api/v1/assistant/relances/${id}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    toast(r.channel === "WHATSAPP" ? "Message envoyé sur WhatsApp." : "E-mail envoyé.");
+    loadRelances();
+  } catch (e) { toast(e.message, "error"); loadRelances(); }
+}
+
+async function markRelance(id, action) {
+  try {
+    await api(`/api/v1/assistant/relances/${id}/${action}`, { method: "POST" });
+    toast(action === "snooze" ? "Reportée de 7 jours." : action === "done" ? "Noté." : "Relance ignorée.");
+    loadRelances();
+  } catch (e) { toast(e.message, "error"); }
+}
+
+const VAL_TYPES = [["APPARTEMENT", "Appartement"], ["MAISON", "Maison"]];
+
+async function loadValuations() {
+  const box = document.getElementById("as-avis");
+  box.innerHTML = "<p class='loading-text'>Chargement</p>";
+  let data;
+  try { data = await api("/api/v1/assistant/valuations"); } catch (e) { asUnavailable(box, e.message); return; }
+  const fmt = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+  const prepare = data.to_prepare.map((a) => `<div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px;">
+      <span style="flex: 1;">Rendez-vous d'estimation le ${esc(fmt(a.at))}${a.label ? ` · ${esc(a.label)}` : ""}</span>
+      <button class="action" onclick="newValuation(${jsArg(a.appointment_id)})">Préparer</button></div>`).join("");
+  const list = data.valuations.map((v) => `<div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px;">
+      <span style="flex: 1;"><strong>${esc(v.property_label)} ${v.surface} m² · ${esc(v.postal_code)}</strong>${v.client_name ? ` · ${esc(v.client_name)}` : ""}<br><span style="color: var(--muted);">${v.status === "FINAL" ? "Validé" : "Brouillon"}${v.value_mid ? ` · ${Number(v.value_mid).toLocaleString("fr-FR")} €` : ""}</span></span>
+      <button class="action secondary" onclick="editValuation(${jsArg(v.id)})">Ouvrir</button></div>`).join("");
+  box.innerHTML = `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;">
+      <div class="card"><strong style="font-size: 16px;">À préparer</strong>${prepare || `<p style="color: var(--muted); font-size: 13px;">Aucun rendez-vous d'estimation dans les 7 prochains jours.</p>`}
+        <div style="margin-top: 12px;"><button class="action secondary" onclick="newValuation('')">Nouvel avis de valeur</button></div></div>
+      <div class="card"><strong style="font-size: 16px;">Vos avis de valeur</strong>${list || `<p style="color: var(--muted); font-size: 13px;">Pas encore d'avis de valeur.</p>`}</div></div>
+    <div id="val-editor" style="margin-top: 14px;"></div>`;
+}
+
+async function newValuation(appointmentId) {
+  if (assistantPane !== "avis") { showTab("pige"); showAssistant("avis"); }
+  let pre = {};
+  if (appointmentId) { try { pre = await api(`/api/v1/assistant/valuations/prefill?appointment_id=${encodeURIComponent(appointmentId)}`); } catch (e) { toast(e.message, "error"); } }
+  renderValuationForm(pre);
+}
+
+async function newValuationFromPige(pigeId) {
+  showAssistant("avis");
+  let pre = {};
+  try { pre = await api(`/api/v1/assistant/valuations/prefill?pige_id=${encodeURIComponent(pigeId)}`); } catch (e) { toast(e.message, "error"); }
+  renderValuationForm(pre);
+}
+
+function renderValuationForm(pre) {
+  const box = document.getElementById("val-editor") || document.getElementById("as-avis");
+  const f = (key, label, type = "text") => `<div><label for="val-${key}" style="font-size: 12px; color: var(--muted); display: block;">${label}</label><input id="val-${key}" class="input" type="${type}" value="${esc(pre[key] ?? "")}"></div>`;
+  box.innerHTML = `<div class="card"><strong style="font-size: 16px;">Nouvel avis de valeur</strong>
+    <p style="margin: 4px 0 10px; color: var(--muted); font-size: 13px;">Bob cherche les ventes comparables (même code postal, même type, surface à ±30 %, 24 derniers mois publiés).</p>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px;">
+      <div><label for="val-property_type" style="font-size: 12px; color: var(--muted); display: block;">Type de bien</label><select id="val-property_type" class="input">${VAL_TYPES.map(([v, t]) => `<option value="${v}" ${pre.property_type === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      ${f("postal_code", "Code postal")}${f("city", "Ville")}${f("address", "Adresse")}${f("surface", "Surface (m²)", "number")}${f("rooms", "Pièces", "number")}${f("land_surface", "Terrain (m²)", "number")}${f("dpe", "DPE (A à G)")}${f("client_name", "Vendeur")}
+    </div>
+    <input type="hidden" id="val-appointment_id" value="${esc(pre.appointment_id || "")}"><input type="hidden" id="val-pige_id" value="${esc(pre.pige_id || "")}">
+    <button class="action" style="margin-top: 10px;" onclick="createValuation()">Chercher les ventes comparables</button></div>`;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function createValuation() {
+  const v = (k) => document.getElementById(`val-${k}`).value.trim();
+  const num = (k) => (v(k) ? parseInt(v(k), 10) : null);
+  const body = { property_type: v("property_type"), postal_code: v("postal_code"), city: v("city") || null, address: v("address") || null,
+    surface: num("surface"), rooms: num("rooms"), land_surface: num("land_surface"), dpe: v("dpe").toUpperCase() || null,
+    client_name: v("client_name") || null, appointment_id: v("appointment_id") || null, pige_id: v("pige_id") || null };
+  if (!/^\d{5}$/.test(body.postal_code) || !body.surface) { toast("Indiquez au moins le code postal et la surface.", "error"); return; }
+  try {
+    currentValuation = await api("/api/v1/assistant/valuations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    renderValuation();
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function editValuation(id) {
+  try { currentValuation = await api(`/api/v1/assistant/valuations/${id}`); renderValuation(); } catch (e) { toast(e.message, "error"); }
+}
+
+function renderValuation() {
+  const v = currentValuation;
+  const box = document.getElementById("val-editor");
+  const fig = v.figures;
+  const money = (x) => (x == null ? "" : Math.round(x));
+  const comps = v.comparables.map((c, i) => `<tr><td><input type="checkbox" class="val-kept" data-i="${i}" ${c.kept ? "checked" : ""} aria-label="Garder cette vente"></td>
+      <td>${esc(new Date(c.sold_on).toLocaleDateString("fr-FR"))}</td><td>${esc(c.commune || v.postal_code)}</td><td>${c.surface} m²</td><td>${c.rooms ?? "—"}</td>
+      <td>${Number(c.price).toLocaleString("fr-FR")} €</td><td>${Number(c.per_m2).toLocaleString("fr-FR")} €</td></tr>`).join("");
+  const rowsAdj = v.adjustments.length ? [...v.adjustments] : [{ label: "État général", detail: "", pct: 0 }, { label: "Extérieur", detail: "", pct: 0 }, { label: "Travaux", detail: "", pct: 0 }];
+  while (rowsAdj.length < 4) rowsAdj.push({ label: "", detail: "", pct: 0 });
+  const adj = rowsAdj
+    .map((a, i) => `<div style="display: grid; grid-template-columns: 1fr 1.4fr 80px; gap: 6px; margin-top: 6px;">
+      <input class="input val-adj-label" value="${esc(a.label)}" aria-label="Ajustement ${i + 1}"><input class="input val-adj-detail" value="${esc(a.detail)}" placeholder="Ex. jardin 300 m²" aria-label="Détail ${i + 1}">
+      <input class="input val-adj-pct" type="number" step="0.5" value="${esc(a.pct)}" aria-label="Pourcentage ${i + 1}"></div>`).join("");
+  box.innerHTML = `<div class="card" style="font-size: 13px;">
+    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><strong style="font-size: 16px;">Avis de valeur · ${esc(v.property_label)} ${v.surface} m², ${esc(v.postal_code)} ${esc(v.city || "")}</strong>
+      <span class="pill ${v.status === "FINAL" ? "tone-success" : "tone-info"}" style="height: 22px; font-size: 11px;">${v.status === "FINAL" ? "Validé" : "Brouillon"}</span>
+      <span style="margin-left: auto; display: flex; gap: 8px;"><button class="action secondary" onclick="openValuationDoc(${jsArg(v.id)})">Aperçu du document</button><button class="action" onclick="saveValuation(true)">Valider et créer le document</button></span></div>
+    <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 12px;">
+      <div><div class="label" style="font-weight: 600;">Ventes comparables (DVF)</div>
+        ${v.comparables.length ? `<table style="width: 100%; border-collapse: collapse; margin-top: 6px; white-space: nowrap;"><thead><tr style="text-align: left; color: var(--muted); font-size: 12px;"><th></th><th>Date</th><th>Commune</th><th>Surface</th><th>Pièces</th><th>Prix</th><th>€/m²</th></tr></thead><tbody>${comps}</tbody></table>`
+          : `<p style="color: var(--muted);">Pas de vente comparable publiée pour ce code postal : appuyez l'avis sur votre visite et votre connaissance du secteur.</p>`}
+        ${fig ? `<p style="margin: 8px 0 0;">${fig.count} vente${fig.count > 1 ? "s" : ""} gardée${fig.count > 1 ? "s" : ""} (${esc(fig.period)}) : médiane <strong>${Number(fig.median_m2).toLocaleString("fr-FR")} €/m²</strong>, de ${Number(fig.low_m2).toLocaleString("fr-FR")} à ${Number(fig.high_m2).toLocaleString("fr-FR")} €/m². Avec vos ajustements (${fig.adjust_pct > 0 ? "+" : ""}${fig.adjust_pct} %) : <strong>${Number(fig.base).toLocaleString("fr-FR")} €</strong>.</p>` : ""}
+        <div class="label" style="font-weight: 600; margin-top: 14px;">Argumentaire vendeur <span style="font-weight: 400; color: var(--muted);">(modifiable)</span></div>
+        <textarea id="val-argument" class="input" rows="7" style="margin-top: 6px; resize: vertical;">${esc(v.argument || "")}</textarea>
+        <button class="action secondary" style="margin-top: 6px;" onclick="rewriteArgument()">Réécrire avec les chiffres à jour</button></div>
+      <div><div class="label" style="font-weight: 600;">Vos ajustements (%)</div>${adj}
+        <button class="action secondary" style="margin-top: 8px;" onclick="saveValuation(false)">Recalculer</button>
+        <div style="background: var(--accent-soft); border-radius: 12px; padding: 14px; margin-top: 14px;"><div style="color: var(--accent); font-size: 12px; font-weight: 600;">Valeur retenue par vous (€)</div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px;">
+            <input id="val-low" class="input" type="number" value="${money(v.value_low)}" aria-label="Valeur basse" placeholder="Basse">
+            <input id="val-mid" class="input" type="number" value="${money(v.value_mid)}" aria-label="Valeur conseillée" placeholder="Conseillée">
+            <input id="val-high" class="input" type="number" value="${money(v.value_high)}" aria-label="Valeur haute" placeholder="Haute"></div>
+          <p style="margin: 8px 0 0; font-size: 12px; color: var(--muted);">Bob propose, vous décidez : le document porte votre valeur et votre nom. Ce n'est pas une expertise.</p></div>
+        <button class="action secondary" style="margin-top: 10px;" onclick="deleteValuation(${jsArg(v.id)})">Supprimer cet avis</button></div>
+    </div></div>`;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function valuationPayload() {
+  const adjustments = [...document.querySelectorAll(".val-adj-label")].map((el, i) => ({
+    label: el.value.trim(), detail: document.querySelectorAll(".val-adj-detail")[i].value.trim(),
+    pct: parseFloat(document.querySelectorAll(".val-adj-pct")[i].value || "0") })).filter((a) => a.label && (a.pct || a.detail));
+  const num = (id) => (document.getElementById(id).value ? Number(document.getElementById(id).value) : null);
+  return { kept: [...document.querySelectorAll(".val-kept")].map((el) => el.checked), adjustments,
+    value_low: num("val-low"), value_mid: num("val-mid"), value_high: num("val-high"), argument: document.getElementById("val-argument").value };
+}
+
+async function saveValuation(finalize) {
+  const body = { ...valuationPayload(), finalize };
+  try {
+    currentValuation = await api(`/api/v1/assistant/valuations/${currentValuation.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    renderValuation();
+    if (finalize) { toast("Avis validé."); openValuationDoc(currentValuation.id); }
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function rewriteArgument() {
+  try {
+    await api(`/api/v1/assistant/valuations/${currentValuation.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...valuationPayload(), argument: undefined }) });
+    const r = await api(`/api/v1/assistant/valuations/${currentValuation.id}/argument`, { method: "POST" });
+    document.getElementById("val-argument").value = r.argument;
+  } catch (e) { toast(e.message, "error"); }
+}
+
+function openValuationDoc(id) {
+  openPosterPage(`/api/v1/assistant/valuations/${encodeURIComponent(id)}/document`);
+}
+
+async function deleteValuation(id) {
+  if (!(await bobConfirm("Supprimer cet avis de valeur ?", "Il sera effacé de votre espace.", { confirmLabel: "Supprimer", danger: true }))) return;
+  try { await api(`/api/v1/assistant/valuations/${id}`, { method: "DELETE" }); currentValuation = null; loadValuations(); } catch (e) { toast(e.message, "error"); }
 }
 
 // ---- Lot 80 : alertes « nouveau bien » et bailleurs en DPE F ou G ----

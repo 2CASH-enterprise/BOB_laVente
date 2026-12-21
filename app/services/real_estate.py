@@ -112,6 +112,11 @@ FURNISHED = {"MEUBLE": "meublé", "VIDE": "vide", "INDIFFERENT": "meublé ou vid
 GUARANTORS = {"GARANT": "avec garant", "VISALE": "garantie Visale", "AUCUN": "sans garant"}
 OCCUPANCY = {"LIBRE": "libre", "LOUE": "loué", "OCCUPE_PROPRIETAIRE": "occupé par le propriétaire"}
 DPE_CLASSES = {c: f"DPE {c}" for c in "ABCDEFG"}  # lot 80 : classe énergie du bien du propriétaire
+# Lot 146 — motivation du vendeur (demandée une fois, avec tact ; « préfère ne pas le dire » clôt la question).
+MOTIVATIONS = {"MUTATION": "mutation professionnelle", "FAMILLE": "famille qui s'agrandit", "SEPARATION": "séparation",
+               "SUCCESSION": "succession", "RETRAITE": "retraite", "INVESTISSEMENT": "investissement ou arbitrage",
+               "AUTRE": "autre raison", "NON_DIT": "préfère ne pas le dire"}
+URGENT_MOTIVATIONS = ("MUTATION", "SEPARATION", "SUCCESSION")
 
 # champ : (projets concernés, type, contrainte) — type : text (longueur), int, enum (dict), bool
 FIELDS = {
@@ -131,13 +136,14 @@ FIELDS = {
     "rooms": (("VENTE", "GESTION"), "int", 50),
     "occupancy": (("VENTE", "GESTION"), "enum", OCCUPANCY),
     "dpe": (("VENTE", "GESTION"), "enum", DPE_CLASSES),
+    "motivation": (("VENTE",), "enum", MOTIVATIONS),
     "criteria": (("ACHAT", "LOCATION", "VENTE", "GESTION"), "text", 300),
 }
 # Ordre des questions utiles (une à la fois), par projet.
 NEXT_QUESTIONS = {
     "ACHAT": ("property_type", "zone", "budget", "financing", "timeline", "rooms_min"),
     "LOCATION": ("zone", "budget", "move_in", "rooms_min", "furnished"),
-    "VENTE": ("address", "property_type", "surface", "timeline"),
+    "VENTE": ("address", "property_type", "surface", "timeline", "motivation"),
     "GESTION": ("address", "property_type", "occupancy"),
 }
 FIELD_LABELS = {
@@ -146,7 +152,7 @@ FIELD_LABELS = {
     "must_sell": "bien à vendre avant d'acheter", "furnished": "meublé ou vide", "guarantor": "garant",
     "move_in": "date d'entrée souhaitée", "address": "adresse ou secteur du bien", "surface": "surface du bien",
     "rooms": "nombre de pièces du bien", "occupancy": "bien libre ou loué", "criteria": "critères",
-    "dpe": "classe DPE du bien",
+    "dpe": "classe DPE du bien", "motivation": "raison de la vente (une seule fois, avec tact)",
 }
 
 
@@ -241,6 +247,13 @@ def score(projects: dict, has_appointment: bool, outcome: str | None) -> tuple[s
     soon = [p for p, d in projects.items() if d.get("timeline") in SOON]
     for p in soon:
         reasons.append(f"{PROJECTS[p].lower()} {TIMELINES[projects[p]['timeline']]}")
+    # Lot 146 : une mutation, une séparation ou une succession pressent la vente, même sans date donnée.
+    vente = projects.get("VENTE") or {}
+    if vente.get("motivation") in MOTIVATIONS and vente["motivation"] != "NON_DIT":
+        reasons.append(f"motivation : {MOTIVATIONS[vente['motivation']]}")
+    if vente.get("motivation") in URGENT_MOTIVATIONS and vente.get("timeline") in (None, "NE_SAIT_PAS") \
+            and "VENTE" not in soon:
+        soon.append("VENTE")
     achat = projects.get("ACHAT") or {}
     if achat.get("financing") in ("ACCORD_BANCAIRE", "COMPTANT"):
         reasons.append(FINANCING[achat["financing"]])
@@ -278,7 +291,7 @@ def _project_line(project: str, data: dict) -> str:
     if data.get("budget"):
         parts.append(f"budget {data['budget']}")
     for key, labels in (("financing", FINANCING), ("furnished", FURNISHED), ("guarantor", GUARANTORS),
-                        ("occupancy", OCCUPANCY), ("dpe", DPE_CLASSES)):
+                        ("occupancy", OCCUPANCY), ("dpe", DPE_CLASSES), ("motivation", MOTIVATIONS)):
         if data.get(key):
             parts.append(labels[data[key]])
     if data.get("move_in"):

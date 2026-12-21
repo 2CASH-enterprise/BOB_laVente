@@ -236,7 +236,8 @@ async def test_api_flow_for_a_starter_agency(client, db_session):
     assert body["analysis"]["priority"] == "HAUTE" and body["analysis"]["priority_label"] == "Haute"
     assert body["analysis"]["dvf"]["status"] == "PENDING" and body["analysis"]["buyers"] == []
     again = await client.post("/api/v1/pige", headers=headers, json={"text": AD_SALE})
-    assert again.status_code == 409 and again.json()["detail"] == "Cette annonce est déjà dans votre pige."
+    # Lot 146 : recollée, la même annonce est comparée avec la fois précédente (plus de refus « déjà dans votre pige »).
+    assert again.status_code == 200 and again.json()["repasted"] is True and again.json()["seen_count"] == 2
     short = await client.post("/api/v1/pige", headers=headers, json={"text": "T3 Lyon"})
     assert short.status_code == 422
     script = (await client.get(f"/api/v1/pige/{body['id']}/script", headers=headers)).json()

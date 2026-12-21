@@ -138,7 +138,8 @@ def test_property_sheet_values_are_checked():
     keys = {f["key"]: f for f in defs["APPARTEMENT"]["key_fields"]}
     assert list(keys) == ["transaction", "city", "fees", "surface", "rooms", "dpe"]
     assert keys["transaction"]["options"] == ["Vente", "Location"] and keys["rooms"]["numeric"] is True
-    assert [f["key"] for f in product_sheets.common_definitions(True)] == ["highlights", "reference", "visit_link"]
+    assert [f["key"] for f in product_sheets.common_definitions(True)] == ["highlights", "reference", "visit_link",
+                                                                          "mandate_type", "mandate_end"]  # lot 146
 
 
 @pytest.mark.parametrize("text, code", [

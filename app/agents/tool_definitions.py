@@ -307,6 +307,11 @@ TOOL_DEFINITIONS = [
                               "description": "Vente, gestion : bien libre, loué ou occupé par le propriétaire"},
                 "dpe": {"type": "string", "enum": list("ABCDEFG"),
                         "description": "Vente, gestion : classe DPE de son bien, seulement s'il la connaît"},
+                "motivation": {"type": "string",
+                               "enum": ["MUTATION", "FAMILLE", "SEPARATION", "SUCCESSION", "RETRAITE", "INVESTISSEMENT",
+                                        "AUTRE", "NON_DIT"],
+                               "description": "Vente : pourquoi il vend, avec ses mots ramenés à une valeur ; NON_DIT s'il "
+                                              "préfère ne pas le dire (ne repose jamais la question)"},
                 "criteria": {"type": "string", "description": "Autres critères importants, avec ses mots (jardin, calme…)"},
             },
             "required": ["project"],
