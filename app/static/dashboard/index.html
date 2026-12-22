@@ -889,6 +889,8 @@
   .immo-bob-missions span { color: #CBEBDA; line-height: 1.45; }
   @media (max-width: 900px) { .immo-bob-band { grid-template-columns: 1fr; } }
   html.brand-immo100 .home-hero h2.immo-section-title { font-family: "Bricolage Grotesque", var(--font, sans-serif); font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }  /* lot 148 c */
+  #immo-home-top { margin-bottom: 18px; }  /* lot 148 f */
+  #immo-onboarding .card { margin-bottom: 18px; }
   .immo-home-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
   .immo-home-head h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; }
   .immo-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
@@ -1106,6 +1108,8 @@
     <div class="page-head hidden"><h1 style="display: flex; align-items: center;"><span id="page-title">Accueil</span><button class="tip hidden page-tip-btn"></button><span class="tip-bubble page-tip-bubble" hidden></span></h1></div>
     <section id="tab-overview">
       <div id="immo-move" class="immo-move hidden"></div>
+      <div id="immo-home-top" class="immo-home-head hidden"></div>
+      <div id="immo-onboarding"></div>  <!-- lot 148 f : « Premiers pas » juste sous le nom de l'agence -->
       <div id="immo-home" class="immo-home hidden"></div>
       <div id="team-home"></div>
       <div id="home-root"><p class="loading-text">Chargement de l'accueil</p></div>
@@ -3659,7 +3663,7 @@ function renderHome(h) {
       <div class="pills"><span class="pill tone-accent">${h.ai_messages} message${h.ai_messages > 1 ? "s" : ""} traité${h.ai_messages > 1 ? "s" : ""} par Bob</span>${waiting}</div>
     </div>
     <div id="plan-usage-card"></div>
-    <div id="onboarding-card"></div>
+    ${immoBrand ? "" : '<div id="onboarding-card"></div>'}
     <div class="kpi-grid">${kpis}</div>
     <div class="home-row">
       <div class="card span-2" id="home-todo">
@@ -3766,7 +3770,7 @@ async function loadHome() {
 
 // ---- Lot 41 : « Premiers pas » — ce qu'il reste à faire pour que Bob travaille ----
 async function loadOnboarding() {
-  const box = document.getElementById("onboarding-card");
+  const box = document.getElementById(typeof currentBrand !== "undefined" && currentBrand === "IMMO100" ? "immo-onboarding" : "onboarding-card");  // lot 148 f
   if (!box) return;
   let o;
   try { o = await api("/api/v1/tenants/me/onboarding"); } catch (e) { return; }
@@ -3792,7 +3796,7 @@ async function hideOnboarding() {
   if (!(await bobConfirm("Masquer les premiers pas ?", "Vous pourrez toujours faire ces étapes depuis le menu. La carte ne s'affichera plus sur l'accueil.", { confirmLabel: "Masquer" }))) return;
   try {
     await api("/api/v1/tenants/me/onboarding", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hidden: true }) });
-    document.getElementById("onboarding-card").innerHTML = "";
+    ["onboarding-card", "immo-onboarding"].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ""; });
   } catch (e) { toast(e.message, "error"); }
 }
 
@@ -4241,6 +4245,8 @@ function applyBrand(t) {
     kitBtn.onclick = () => showTab("immokit");
     nav.appendChild(kitBtn);
   }
+  const oldOnb = document.getElementById("onboarding-card");  // lot 148 f : « Premiers pas » passe sous le nom de l'agence
+  if (oldOnb) { oldOnb.remove(); loadOnboarding(); }
   const kitCard = document.getElementById("immo-kit");  // le kit quitte « Ma fiche Immo100 » pour sa page
   if (kitCard && kitCard.parentElement.id !== "tab-immokit") { kitCard.style.marginTop = "0"; document.getElementById("tab-immokit").appendChild(kitCard); }
   const products = document.getElementById("nav-products");
@@ -4275,7 +4281,8 @@ async function loadImmoHome() {
   try { h = await api("/api/v1/tenants/me/immo100/home"); } catch (e) { box.classList.add("hidden"); return; }
   const kitNav = document.getElementById("nav-immo-kit");
   if (kitNav) kitNav.classList.toggle("hidden", !h.linked);
-  if (!h.linked) { box.classList.add("hidden"); return; }
+  const top = document.getElementById("immo-home-top");
+  if (!h.linked) { box.classList.add("hidden"); top.classList.add("hidden"); return; }
   let relances = null;
   try { const t = await api("/api/v1/assistant/today"); if (t.available) relances = t.relances; } catch (e) {}
   const kpi = (label, value, sub) => `<div class="immo-kpi"><span>${esc(label)}</span><b>${esc(value)}</b><small>${esc(sub)}</small></div>`;
@@ -4284,10 +4291,11 @@ async function loadImmoHome() {
       <span class="pill ${r.seller ? "tone-warning" : "tone-accent"}" style="height: 22px; font-size: 11px;">${r.seller ? "Vendeur" : "Demande"}</span>
       <span style="flex: 1;">${esc(r.project)} · ${esc(r.origin)}</span><span style="color: var(--muted); font-size: 12.5px;">${esc(when(r.at))}</span></div>`).join("")
     : `<p style="color: var(--muted); font-size: 13.5px; margin: 8px 0 0;">Pas encore de demande. Elles arrivent ici et par e-mail dès qu'un particulier écrit à votre agence.</p>`;
-  box.innerHTML = `<div class="immo-home-head"><div><h1>${esc(h.name)}</h1>
+  top.innerHTML = `<div><h1>${esc(h.name)}</h1>
       <div style="color: var(--muted); margin-top: 4px;">${h.verified ? '<strong style="color: var(--accent);">● Agence vérifiée sur Immo100</strong>' : "Fiche Immo100"}</div></div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;"><a class="action secondary" href="${esc(h.url)}" target="_blank" rel="noopener" style="text-decoration: none;">Voir ma fiche publique</a><button class="action" onclick="showTab('products')">Ajouter un bien</button></div></div>
-    <div class="immo-kpis">${kpi("Vues de votre fiche", h.views_month, "ce mois-ci")}${kpi("Demandes reçues", h.requests_month, `dont ${h.sellers_month} vendeur${h.sellers_month > 1 ? "s" : ""}`)}${h.scans_month != null ? kpi("Scans de vos QR", h.scans_month, "ce mois-ci") : ""}${relances != null ? kpi("Relances à valider", relances, "Bob, votre assistant") : ""}</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;"><a class="action secondary" href="${esc(h.url)}" target="_blank" rel="noopener" style="text-decoration: none;">Voir ma fiche publique</a><button class="action" onclick="showTab('products')">Ajouter un bien</button></div>`;
+  top.classList.remove("hidden");
+  box.innerHTML = `<div class="immo-kpis">${kpi("Vues de votre fiche", h.views_month, "ce mois-ci")}${kpi("Demandes reçues", h.requests_month, `dont ${h.sellers_month} vendeur${h.sellers_month > 1 ? "s" : ""}`)}${h.scans_month != null ? kpi("Scans de vos QR", h.scans_month, "ce mois-ci") : ""}${relances != null ? kpi("Relances à valider", relances, "Bob, votre assistant") : ""}</div>
     <div class="immo-home-grid"><div class="card" style="margin: 0;"><strong style="font-size: 16px;">Dernières demandes</strong>${recent}</div>
       <div class="immo-bob" id="immo-bob-box"></div></div>`;
   renderImmoBob();

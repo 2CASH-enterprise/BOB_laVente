@@ -208,3 +208,11 @@ def test_whatsapp_call_to_action_lives_in_the_bob_box():
     box = HTML[HTML.index("function renderImmoBob()"):HTML.index("async function loadImmoHome()")]
     assert 'immoWaConnected === false' in box and 'onclick="openWhatsAppCard()">Connecter WhatsApp</button>' in box
     assert "onclick=\"showTab('pige')\">Ouvrir</button>" in box
+
+
+def test_onboarding_sits_under_the_agency_name():
+    """Lot 148 f : sur l'accueil Immo100, « Premiers pas » vient juste sous le nom de l'agence, avant les chiffres."""
+    overview = HTML[HTML.index('<section id="tab-overview">'):HTML.index('<section id="tab-immo100"')]
+    assert overview.index('id="immo-home-top"') < overview.index('id="immo-onboarding"') < overview.index('id="immo-home"')
+    assert "${immoBrand ? \"\" : '<div id=\"onboarding-card\"></div>'}" in HTML
+    assert 'currentBrand === "IMMO100" ? "immo-onboarding" : "onboarding-card"' in HTML
