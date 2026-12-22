@@ -33,7 +33,11 @@ async def create(db, user, now: datetime | None = None, purpose: str = "WHATSAPP
     token = secrets.token_urlsafe(32)
     db.add(MagicLogin(tenant_id=user.tenant_id, user_id=user.id, token_hash=_digest(token), purpose=purpose,
                       expires_at=now + VALID, created_at=now))
-    url = f"{get_settings().public_base_url.rstrip('/')}/dashboard/?connexion={token}"
+    from app.models.tenant import Tenant
+    from app.services import brand
+
+    # Lot 148 : une agence immobilière française se connecte sur immo100.fr/espace.
+    url = brand.dashboard_url(await db.get(Tenant, user.tenant_id), f"?connexion={token}")
     return {"url": url, "expire_le": (now + VALID).isoformat()}
 
 

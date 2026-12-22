@@ -68,3 +68,11 @@ def kit_report_task() -> dict:
     from app.services.immo100_kit import monthly_reports
 
     return asyncio.run(_with_db(monthly_reports))
+
+
+@celery_app.task(name="app.workers.immo100.brand_refresh_task")
+def brand_refresh_task() -> int:
+    """Lot 148 — toutes les 15 min : adresses des agences habillées Immo100 (pour les e-mails)."""
+    from app.services.brand import refresh
+
+    return asyncio.run(_with_db(refresh))

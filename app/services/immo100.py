@@ -296,7 +296,9 @@ def _footer(agency: DirectoryAgency) -> str:
 def _manage_line(agency: DirectoryAgency) -> str:
     """Lot 141 — fiche vérifiée : son espace ; sinon, le lien direct « C'est mon agence »."""
     if verified(agency):
-        return f"Votre espace agence : {get_settings().public_base_url.rstrip('/')}/dashboard/"
+        from app.services import brand
+
+        return f"Votre espace agence : {(brand.espace_base() if own_site() else brand.bob_base())}/dashboard/"
     return (f"Pour compléter votre fiche (logo, horaires, annonces), cliquez sur « C'est mon agence » : "
             f"{claim_url(agency)}")
 

@@ -120,6 +120,9 @@ async def register_tenant(
         raise HTTPException(status_code=422, detail="Type d'activité inconnu")
     from app.services import cgu, sector_access
 
+    from app.services import brand
+
+    brand.check_signup(payload.business_type, country)  # lot 148 : agences françaises → Immo100
     await sector_access.check(db, request, payload.business_type)  # lot 138 : secteur ouvert ou invitation
 
     if payload.cgu_version != cgu.CGU_VERSION:  # lot 136 : case cochée, version en vigueur

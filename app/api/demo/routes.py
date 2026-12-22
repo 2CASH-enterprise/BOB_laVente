@@ -323,8 +323,9 @@ async def promote_demo(
         raise HTTPException(status_code=404, detail="Session de démo introuvable")
     if not tenant.is_demo:
         raise HTTPException(status_code=400, detail="Ce compte n'est plus un compte de démonstration")
-    from app.services import sector_access
+    from app.services import brand, sector_access
 
+    brand.check_signup(tenant.business_type, tenant.country)  # lot 148 : agences françaises → Immo100
     await sector_access.check(db, request, tenant.business_type)  # lot 138 : garder sa démo = s'inscrire
 
     if not payload.email.strip() or "@" not in payload.email:

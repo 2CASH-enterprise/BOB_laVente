@@ -56,6 +56,39 @@ async def _out(db, agency) -> dict:
     }
 
 
+@router.get("/home")
+async def home(user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 148 — accueil de l'espace agence Immo100 : chiffres du mois et dernières demandes (sans données du client)."""
+    from datetime import datetime, timezone
+
+    from sqlalchemy import select
+
+    from app.models.immo100 import AgencyQrCode, DirectoryRequest
+    from app.services import immo100_kit as kit
+
+    agency = await immo100.of_tenant(db, user.tenant_id)
+    if agency is None:
+        return {"linked": False}
+    now = datetime.now(timezone.utc)
+    first, end = kit.month_bounds(now.astimezone(immo100.PARIS).date())
+    month = immo100.month_of(now)
+    rows = (await db.execute(select(DirectoryRequest.project, DirectoryRequest.created_at, AgencyQrCode.support)
+                             .outerjoin(AgencyQrCode, AgencyQrCode.id == DirectoryRequest.qr_id)
+                             .where(DirectoryRequest.agency_id == agency.id, DirectoryRequest.outcome == "SENT")
+                             .order_by(DirectoryRequest.created_at.desc()).limit(5))).all()
+    sellers = (await db.execute(select(DirectoryRequest.id).where(
+        DirectoryRequest.agency_id == agency.id, DirectoryRequest.month == month, DirectoryRequest.outcome == "SENT",
+        DirectoryRequest.project == "VENTE"))).all()
+    scans = (await kit.stats(db, agency, first, end))["scans"] if kit.available() and immo100.verified(agency) else None
+    return {"linked": True, "name": agency.name, "url": immo100.agency_url(agency), "verified": immo100.verified(agency),
+            "views_month": agency.views_month_count if agency.views_month == month else 0,
+            "requests_month": (await immo100.requests_this_month(db, agency))["received"], "sellers_month": len(sellers),
+            "scans_month": scans,
+            "recent": [{"project": immo100.PROJECTS.get(p, p), "seller": p == "VENTE",
+                        "origin": kit.SUPPORTS[sup][0] if sup in kit.SUPPORTS else "Votre fiche Immo100",
+                        "at": at.isoformat() if at else None} for p, at, sup in rows]}
+
+
 @router.get("")
 async def get_fiche(user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
     agency = await immo100.of_tenant(db, user.tenant_id)

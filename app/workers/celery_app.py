@@ -173,6 +173,10 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=7, minute=40),
     },
     # Lot 145 : rapport mensuel des QR codes aux agences (le 1er du mois).
+    "immo100-brand-refresh": {  # lot 148
+        "task": "app.workers.immo100.brand_refresh_task",
+        "schedule": crontab(minute="*/15"),
+    },
     "immo100-kit-report": {
         "task": "app.workers.immo100.kit_report_task",
         "schedule": crontab(day_of_month=1, hour=8, minute=5),

@@ -197,6 +197,19 @@ async def _start_watchdog() -> None:
 
     if get_settings().watchdog_enabled:
         app.state.watchdog_task = asyncio.create_task(watchdog.loop())
+        app.state.brand_task = asyncio.create_task(_brand_refresh_once())  # lot 148
+
+
+async def _brand_refresh_once() -> None:
+    """Lot 148 — au démarrage : adresses des agences habillées Immo100 (puis toutes les 15 min par le worker)."""
+    from app.core.database import AsyncSessionLocal
+    from app.services import brand
+
+    try:
+        async with AsyncSessionLocal() as db:
+            await brand.refresh(db)
+    except Exception:  # noqa: BLE001 — jamais bloquant au démarrage
+        pass
 
 class FreshPages(StaticFiles):
     """

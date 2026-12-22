@@ -260,6 +260,12 @@ async def finalize(db, claim: DirectoryClaim, agency: DirectoryAgency, *, passwo
     link = await magic_login.create(db, owner, now, purpose="IMMO100")
     await db.commit()
     link["url"] += "&rubrique=immo100"
+    try:  # lot 148 : ses premiers e-mails partent déjà aux couleurs d'Immo100
+        from app.services import brand
+
+        await brand.refresh(db)
+    except Exception:  # noqa: BLE001
+        pass
     await notify_team(agency, claim, "Fiche vérifiée et espace créé")
     return link
 

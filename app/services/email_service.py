@@ -70,13 +70,22 @@ def build_message(
     from app.services.email_layout import render_html
 
     settings = get_settings()
-    display_name = _sanitize_display_name(from_name if from_name is not None else settings.smtp_from_name)
+    for_customer = from_name is not None
+    # Lot 148 : e-mail À une agence immobilière française habillée Immo100 → nom, couleurs et liens d'Immo100.
+    from app.services import brand
+
+    house = brand.IMMO100 if not for_customer and brand.branded_email(to) else None
+    if house:
+        body = brand.rebrand_links(body)
+        html = brand.rebrand_links(html) if html is not None else None
+    display_name = _sanitize_display_name(
+        from_name if from_name is not None else ("Immo100" if house else settings.smtp_from_name))
 
     alternative = MIMEMultipart("alternative")
     alternative.attach(MIMEText(body, "plain", _charset="utf-8"))
-    for_customer = from_name is not None
     # Lot 60 : un email peut fournir sa propre version HTML (rapport mensuel, avec graphiques).
-    alternative.attach(MIMEText(html if html is not None else render_html(subject, body, display_name or "Bob", for_customer),
+    alternative.attach(MIMEText(html if html is not None else render_html(subject, body, display_name or "Bob", for_customer,
+                                                                           house=house),
                                 "html", _charset="utf-8"))
     if invite:
         # Lot 102 : invitation d'agenda (Gmail, Outlook, iPhone la reconnaissent) + le fichier .ics en pièce jointe.

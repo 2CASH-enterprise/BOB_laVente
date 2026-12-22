@@ -95,8 +95,9 @@ def _block(paragraph: str) -> str:
     return f'<p style="margin: 0 0 16px;">{_inline(chr(10).join(lines))}</p>'
 
 
-def render_html(subject: str, body: str, brand: str, for_customer: bool) -> str:
-    """Email complet (HTML) à partir de son texte. brand = nom affiché en tête (boutique ou Bob)."""
+def render_html(subject: str, body: str, brand: str, for_customer: bool, house: str | None = None) -> str:
+    """Email complet (HTML) à partir de son texte. brand = nom affiché en tête (boutique ou Bob).
+    house = "IMMO100" (lot 148) : e-mail à une agence française, aux couleurs d'Immo100."""
     text = body.replace("\r\n", "\n").strip()
     footer_text = ""
     marker = f"\n{FOOTER_SEPARATOR}\n"
@@ -108,6 +109,14 @@ def render_html(subject: str, body: str, brand: str, for_customer: bool) -> str:
     if for_customer:
         header = f'<span class="brand" style="font-size: 18px; font-weight: 800; color: {GREEN};">{_e(brand)}</span>'
         default_footer = f"Cet email vous est envoyé par {_e(brand)}."
+    elif house == "IMMO100":
+        from app.services import immo100
+
+        logo = immo100.asset_url("icone-512.png")
+        header = (f'<img src="{_e(logo)}" width="32" height="32" alt="" style="vertical-align: middle; border-radius: 8px; border: 0;">'
+                  f'<span class="brand" style="font-size: 18px; font-weight: 800; color: #0A4F45; vertical-align: middle; margin-left: 8px;">Immo100</span>')
+        default_footer = ("Immo100 · l'annuaire des agences immobilières · immo100.fr<br>"
+                          "Immo100 est édité par AgenC'AI. Assistant propulsé par Bob.")
     else:
         logo = get_settings().public_base_url.rstrip("/") + "/dashboard/icon-192.png"
         header = (f'<img src="{_e(logo)}" width="32" height="32" alt="" style="vertical-align: middle; border-radius: 8px; border: 0;">'

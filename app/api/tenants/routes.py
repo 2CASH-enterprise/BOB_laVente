@@ -33,6 +33,9 @@ class TenantResponse(BaseModel):
     active: bool
     # Lot 51 — Bob en pause pour toute la boutique, ou échéance proche : bandeau du tableau de bord.
     bob_status: dict | None = None
+    # Lot 148 — « IMMO100 » : agence immobilière française, espace aux couleurs d'Immo100 (sinon None).
+    brand: str | None = None
+    brand_url: str | None = None
     # Lot 73 e — photo de profil WhatsApp Business (barre latérale), si elle existe.
     logo_url: str | None = None
 
@@ -64,8 +67,12 @@ async def get_my_tenant(
 
     from app.services.wa_account_info import profile_url
 
-    return TenantResponse.model_validate(tenant).model_copy(update={"bob_status": bob_pause.status(tenant).as_dict(),
-                                                                    "logo_url": profile_url(tenant.id)})
+    from app.services import brand
+
+    house = brand.of(tenant)
+    return TenantResponse.model_validate(tenant).model_copy(update={
+        "bob_status": bob_pause.status(tenant).as_dict(), "logo_url": profile_url(tenant.id), "brand": house,
+        "brand_url": f"{brand.espace_base()}/dashboard/" if house else None})
 
 
 @router.put("/me/profile", response_model=TenantResponse, dependencies=[Depends(require_role("ADMIN"))])
@@ -174,8 +181,9 @@ async def update_business_type(
             detail="Le type d'activité a déjà été choisi. Pour le changer, contactez le support Bob.",
         )
     if payload.business_type != tenant.business_type:  # lot 138 : pas vers un secteur fermé (sauf invitation)
-        from app.services import sector_access
+        from app.services import brand, sector_access
 
+        brand.check_signup(payload.business_type, tenant.country)  # lot 148
         await sector_access.check(db, request, payload.business_type)
     previous = tenant.business_type
     tenant.business_type = payload.business_type
