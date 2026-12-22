@@ -199,3 +199,12 @@ def test_bob_band_spans_the_fiche_page():
     band = fiche.index('class="card immo-bob-band"')
     assert band > fiche.index('onclick="saveImmoFiche()"') and band > fiche.index('id="immo-listings"')
     assert fiche.count("Bob, l'assistant commercial de votre agence") == 1 and ".immo-bob-missions" in HTML
+
+
+def test_whatsapp_call_to_action_lives_in_the_bob_box():
+    """Lot 148 e : sur l'accueil Immo100, « Connecter WhatsApp » est dans l'encadré Bob ; le bandeau beige reste pour les autres."""
+    assert 'h.whatsapp_connected === false && !immoBrand ? `<div class="home-wa-banner"' in HTML
+    assert "if (immoBrand) { immoWaConnected = h.whatsapp_connected; renderImmoBob(); }" in HTML
+    box = HTML[HTML.index("function renderImmoBob()"):HTML.index("async function loadImmoHome()")]
+    assert 'immoWaConnected === false' in box and 'onclick="openWhatsAppCard()">Connecter WhatsApp</button>' in box
+    assert "onclick=\"showTab('pige')\">Ouvrir</button>" in box

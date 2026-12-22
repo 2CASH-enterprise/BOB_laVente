@@ -3646,7 +3646,9 @@ function renderHome(h) {
   const insuranceRow = insurer ? insuranceHomeRow(h) : "";  // lot 54
 
   // Lot 73 c : tant qu'aucun numéro n'est connecté, la première chose à faire est rappelée en haut de l'accueil.
-  const waBanner = h.whatsapp_connected === false ? `<div class="home-wa-banner" id="home-wa-banner">
+  const immoBrand = typeof currentBrand !== "undefined" && currentBrand === "IMMO100";  // lot 148 e
+  if (immoBrand) { immoWaConnected = h.whatsapp_connected; renderImmoBob(); }
+  const waBanner = h.whatsapp_connected === false && !immoBrand ? `<div class="home-wa-banner" id="home-wa-banner">
       <div><b>Connectez votre WhatsApp pour que Bob réponde à vos clients</b><span>C'est la première étape : quelques minutes, avec votre compte Facebook.</span></div>
       <button class="action" onclick="openWhatsAppCard()">Connecter WhatsApp</button></div>` : "";
   document.getElementById("home-root").innerHTML = waBanner + (h.example ? `<div class="example-ribbon"><span aria-hidden="true">👁</span><span>Exemple : voici à quoi ressemblera votre accueil quand Bob travaillera pour vous. Chiffres et clients fictifs.</span></div>` : "") + `
@@ -4255,6 +4257,18 @@ function applyBrand(t) {
 }
 
 
+// Lot 148 e : tant que WhatsApp n'est pas connecté, l'encadré Bob de l'accueil Immo100 est l'appel à l'action (plus de bandeau).
+var immoWaConnected = null;
+function renderImmoBob() {
+  const box = document.getElementById("immo-bob-box");
+  if (!box) return;
+  box.innerHTML = immoWaConnected === false
+    ? `<strong style="font-size: 17px;">Bob, l'assistant commercial de votre agence</strong>
+       <p>Connectez votre WhatsApp : Bob répondra à vos clients 24 h/24. Quelques minutes, avec votre compte Facebook.</p><button onclick="openWhatsAppCard()">Connecter WhatsApp</button>`
+    : `<strong style="font-size: 17px;">Bob, l'assistant commercial de votre agence</strong>
+       <p>Chasse aux mandats, qualification, relances et avis de valeur : Bob prépare, vous décidez.</p><button onclick="showTab('pige')">Ouvrir</button>`;
+}
+
 async function loadImmoHome() {
   const box = document.getElementById("immo-home");
   let h;
@@ -4275,8 +4289,8 @@ async function loadImmoHome() {
       <div style="display: flex; gap: 8px; flex-wrap: wrap;"><a class="action secondary" href="${esc(h.url)}" target="_blank" rel="noopener" style="text-decoration: none;">Voir ma fiche publique</a><button class="action" onclick="showTab('products')">Ajouter un bien</button></div></div>
     <div class="immo-kpis">${kpi("Vues de votre fiche", h.views_month, "ce mois-ci")}${kpi("Demandes reçues", h.requests_month, `dont ${h.sellers_month} vendeur${h.sellers_month > 1 ? "s" : ""}`)}${h.scans_month != null ? kpi("Scans de vos QR", h.scans_month, "ce mois-ci") : ""}${relances != null ? kpi("Relances à valider", relances, "Bob, votre assistant") : ""}</div>
     <div class="immo-home-grid"><div class="card" style="margin: 0;"><strong style="font-size: 16px;">Dernières demandes</strong>${recent}</div>
-      <div class="immo-bob"><strong style="font-size: 17px;">Bob, l'assistant commercial de votre agence</strong>
-        <p>Chasse aux mandats, qualification, relances et avis de valeur : Bob prépare, vous décidez.</p><button onclick="showTab('pige')">Ouvrir</button></div></div>`;
+      <div class="immo-bob" id="immo-bob-box"></div></div>`;
+  renderImmoBob();
   box.classList.remove("hidden");
 }
 
