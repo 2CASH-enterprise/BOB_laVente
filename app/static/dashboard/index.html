@@ -882,6 +882,12 @@
   html.brand-immo100 .bob-brand, html.brand-immo100 #login-signup-line { display: none; }
   #login-screen .immo-brand { color: var(--accent); }
   .immo-home { display: grid; gap: 14px; margin-bottom: 22px; }
+  .immo-bob-band { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.6fr); gap: 24px; align-items: center; padding: 24px; }  /* lot 148 d */
+  .immo-bob-missions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .immo-bob-missions > div { background: #14473A; border-radius: 12px; padding: 12px 14px; }
+  .immo-bob-missions b { display: block; margin-bottom: 3px; }
+  .immo-bob-missions span { color: #CBEBDA; line-height: 1.45; }
+  @media (max-width: 900px) { .immo-bob-band { grid-template-columns: 1fr; } }
   html.brand-immo100 .home-hero h2.immo-section-title { font-family: "Bricolage Grotesque", var(--font, sans-serif); font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }  /* lot 148 c */
   .immo-home-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
   .immo-home-head h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; }
@@ -1157,18 +1163,20 @@
             <div id="immo-listings"></div>
             <button class="action secondary" onclick="showTab('products')">Ajouter un bien</button>
           </div>
-          <div class="card" style="background: #0A4F45; color: #fff; font-size: 13px;">
-            <div style="font-size: 12px; color: #9FD9B8; font-weight: 600;">Inclus dans votre espace</div>
-            <div style="font-size: 17px; font-weight: 700; margin: 4px 0 6px;">Bob, l'assistant commercial de votre agence</div>
-            <p style="margin: 0 0 10px; color: #CBEBDA;">Bob répond à vos clients 24 h/24, propose vos biens et prend les visites dans votre agenda. Vous gardez la main sur chaque appel, chaque avis de valeur et chaque message. Vos 10 premières conversations sont offertes.</p>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
-              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Chasse aux mandats</b><div style="color: #CBEBDA; margin-top: 2px;">Repère les baisses de prix et les biens qui ne se vendent pas, prépare vos appels.</div></div>
-              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Qualification</b><div style="color: #CBEBDA; margin-top: 2px;">Répond à toute heure et classe chaque contact : chaud, tiède, froid.</div></div>
-              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Relances</b><div style="color: #CBEBDA; margin-top: 2px;">Après une estimation, une visite, un long silence, avant la fin d'un mandat.</div></div>
-              <div style="background: #14473A; border-radius: 10px; padding: 10px;"><b>Avis de valeur</b><div style="color: #CBEBDA; margin-top: 2px;">Ventes comparables et argumentaire prêts avant votre rendez-vous.</div></div>
-            </div>
-            <button class="action" style="background: #2FD16B; color: #0A2E28;" onclick="showTab('integrations')">Relier mon WhatsApp</button>
-          </div>
+        </div>
+      </div>
+      <div class="card immo-bob-band" style="background: #0A4F45; color: #fff; font-size: 13px; margin-top: 16px;">  <!-- lot 148 d : pleine largeur -->
+        <div class="immo-bob-intro">
+          <div style="font-size: 12px; color: #9FD9B8; font-weight: 600;">Inclus dans votre espace</div>
+          <div style="font-size: 19px; font-weight: 700; margin: 4px 0 8px;">Bob, l'assistant commercial de votre agence</div>
+          <p style="margin: 0 0 14px; color: #CBEBDA; line-height: 1.5;">Bob répond à vos clients 24 h/24, propose vos biens et prend les visites dans votre agenda. Vous gardez la main sur chaque appel, chaque avis de valeur et chaque message. Vos 10 premières conversations sont offertes.</p>
+          <button class="action" style="background: #2FD16B; color: #0A2E28;" onclick="showTab('integrations')">Relier mon WhatsApp</button>
+        </div>
+        <div class="immo-bob-missions">
+          <div><b>Chasse aux mandats</b><span>Repère les baisses de prix et les biens qui ne se vendent pas, prépare vos appels.</span></div>
+          <div><b>Qualification</b><span>Répond à toute heure et classe chaque contact : chaud, tiède, froid.</span></div>
+          <div><b>Relances</b><span>Après une estimation, une visite, un long silence, avant la fin d'un mandat.</span></div>
+          <div><b>Avis de valeur</b><span>Ventes comparables et argumentaire prêts avant votre rendez-vous.</span></div>
         </div>
       </div>
           <div class="card" id="immo-kit" style="margin-top: 16px;"></div>

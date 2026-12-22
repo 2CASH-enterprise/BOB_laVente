@@ -191,3 +191,11 @@ def test_kit_has_its_own_page_and_home_reads_top_down():
     assert 'document.getElementById("tab-immokit").appendChild(kitCard)' in HTML
     assert "openImmoKitTab" not in HTML
     assert '<h2 class="immo-section-title">Bob, votre assistant' in HTML
+
+
+def test_bob_band_spans_the_fiche_page():
+    """Lot 148 d : l'encadré Bob de « Ma fiche Immo100 » est une bande pleine largeur sous la fiche, plus une colonne."""
+    fiche = HTML[HTML.index('<section id="tab-immo100"'):HTML.index('<section id="tab-immokit"')]
+    band = fiche.index('class="card immo-bob-band"')
+    assert band > fiche.index('onclick="saveImmoFiche()"') and band > fiche.index('id="immo-listings"')
+    assert fiche.count("Bob, l'assistant commercial de votre agence") == 1 and ".immo-bob-missions" in HTML
