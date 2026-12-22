@@ -113,6 +113,13 @@ def visible():
     return (DirectoryAgency.closed_at.is_(None), DirectoryAgency.removed_at.is_(None))
 
 
+DEMO = "DEMO"  # lot 148 b : fiche de démonstration de l'agence de test (jamais publique : removed_by = DEMO)
+
+
+def is_demo(agency: DirectoryAgency) -> bool:
+    return agency.removed_by == DEMO and agency.removed_at is not None
+
+
 def reachable(agency: DirectoryAgency) -> bool:
     return bool(agency.contact_status == "VALIDATED" and agency.contact_email and agency.opted_out_at is None)
 
@@ -164,10 +171,10 @@ def page_of(items: list, page: int) -> tuple[list, int]:
 
 async def by_slug(db, slug: str) -> DirectoryAgency | None:
     """La fiche d'après les 14 chiffres du SIRET en fin d'adresse (l'adresse reste valable si le nom change)."""
-    match = re.search(r"(\d{14})/?$", slug or "")
+    match = re.search(r"(\d{14}|demo[0-9a-f]{10})/?$", slug or "", re.I)  # lot 148 b : fiche de démonstration
     if not match:
         return None
-    return (await db.execute(select(DirectoryAgency).where(DirectoryAgency.siret == match.group(1)))).scalar_one_or_none()
+    return (await db.execute(select(DirectoryAgency).where(DirectoryAgency.siret == match.group(1).upper()))).scalar_one_or_none()
 
 
 def distance(a: DirectoryAgency, b: DirectoryAgency) -> float | None:

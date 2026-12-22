@@ -244,7 +244,7 @@ async def import_city(db, city: str, now: datetime | None = None, fetch=None, pa
             setattr(agency, key, value)
         agency.seen_at, agency.closed_at = now, None
         run.kept += 1
-    gone = [s for s, a in existing.items() if s not in seen and a.closed_at is None]
+    gone = [s for s, a in existing.items() if s not in seen and a.closed_at is None and a.removed_by != "DEMO"]  # lot 148 b
     if gone:
         await db.execute(update(DirectoryAgency).where(DirectoryAgency.siret.in_(gone)).values(closed_at=now))
     run.closed = len(gone)

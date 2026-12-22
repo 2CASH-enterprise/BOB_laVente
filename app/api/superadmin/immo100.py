@@ -219,6 +219,8 @@ async def remove(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: Cur
 @router.post("/agencies/{agency_id}/restore")
 async def restore(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
     agency = await _agency(db, agency_id)
+    if immo100.is_demo(agency):  # lot 148 b : la fiche de démonstration ne devient jamais publique
+        raise HTTPException(status_code=409, detail="Fiche de démonstration de l'agence de test : elle reste hors de l'annuaire.")
     who = await _name(db, admin)
     if agency.removed_at is not None:
         agency.removed_at = agency.removed_by = None

@@ -124,6 +124,9 @@ async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)
     found = await immo100.by_slug(db, slug)
     if found is None:
         return _html(pages.message_page("Fiche introuvable", "Cette agence n'est pas dans l'annuaire Immo100."), 404)
+    if immo100.is_demo(found):  # lot 148 b : la fiche de démonstration de l'agence de test n'est jamais publiée
+        return _html(pages.message_page("Fiche de démonstration", "Cette fiche sert à essayer l'espace agence : elle n'est "
+                                        "pas publiée dans l'annuaire Immo100."), 404)
     if found.removed_at or found.closed_at:
         return _html(pages.message_page("Fiche retirée", "Cette fiche n'est plus disponible dans l'annuaire Immo100."), 410)
     if slug != found.slug:

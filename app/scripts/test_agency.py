@@ -8,7 +8,13 @@ Agence de test (lot 146 b) : une agence immobilière en formule Pro, avec des do
 - Le mot de passe est demandé au clavier (jamais affiché, jamais dans l'historique du terminal).
 - Numéros de téléphone de la plage réservée à la fiction par l'Arcep (06 39 98 xx xx) et adresses @example.com :
   aucun message ne peut atteindre une vraie personne. Aucun compte WhatsApp n'est relié.
-- Pas de date d'échéance (paid_until vide) : jamais de pause ni d'e-mail d'échéance. Jamais dans Immo100.
+- Pas de date d'échéance (paid_until vide) : jamais de pause ni d'e-mail d'échéance.
+- Lot 148 b : une fiche Immo100 de DÉMONSTRATION est rattachée à l'agence (« Ma fiche Immo100 », « Mon kit QR », accueil
+  de l'espace). Elle n'est jamais publique : retirée de l'annuaire (removed_by = DEMO), donc absente des villes, quartiers,
+  recherche, plan du site, sans page publique ; ses QR mènent à l'accueil d'immo100.fr ; l'import Sirene ne la touche pas
+  et le Super Admin ne peut pas la remettre. Pour l'ajouter à une agence de test déjà créée (sans mot de passe) :
+
+    docker compose exec api python -m app.scripts.test_agency --email VOTRE_EMAIL_ICI --fiche
 """
 import argparse
 import asyncio
@@ -44,10 +50,75 @@ async def _reset(db, email: str) -> None:
     tenant = await db.get(Tenant, user.tenant_id)
     if tenant is None or tenant.name != NAME:
         sys.exit("Cette adresse appartient à un vrai compte : rien n'a été supprimé.")
+    from app.models.immo100 import DirectoryAgency
+    from app.services import immo100
+
+    await db.execute(delete(DirectoryAgency).where(DirectoryAgency.tenant_id == tenant.id,
+                                                   DirectoryAgency.removed_by == immo100.DEMO))  # lot 148 b
     await db.execute(delete(User).where(User.tenant_id == tenant.id))
     await db.execute(delete(Tenant).where(Tenant.id == tenant.id))  # le reste suit (ON DELETE CASCADE)
     await db.commit()
     print("Ancienne agence de test supprimée.")
+
+
+async def attach_fiche(db, tenant, now: datetime):
+    """Lot 148 b : fiche de démonstration (jamais publique) + chiffres fictifs pour l'accueil et le kit QR."""
+    import secrets
+
+    from app.models.immo100 import AgencyQrScan, DirectoryAgency, DirectoryRequest
+    from app.services import immo100, immo100_kit
+
+    found = (await db.execute(select(DirectoryAgency).where(DirectoryAgency.tenant_id == tenant.id))).scalars().first()
+    if found is not None:
+        if not immo100.is_demo(found):
+            sys.exit("Cette agence est déjà reliée à une vraie fiche Immo100 : rien n'a été changé.")
+        return found
+    siret = "DEMO" + tenant.id.hex[:10].upper()  # jamais un vrai SIRET (lettres)
+    agency = DirectoryAgency(
+        siret=siret, siren=siret[:9], slug=f"agence-test-agencai-{siret.lower()}", name=NAME,
+        legal_name="AGENCE TEST AGENCAI (FICTIVE)", naf="68.31Z", address="1 rue de l'Essai", postal_code="69003",
+        commune="Lyon", city="lyon", zone="lyon-3e", seen_at=now, opt_out_token=secrets.token_hex(16),
+        removed_at=now, removed_by=immo100.DEMO, contact_status="VALIDATED", contact_kind="GENERIC",
+        contact_email=tenant.email, contact_note="Fiche de démonstration (agence de test)",
+        tenant_id=tenant.id, verified_at=now, public_phone="+33639980100", hours="Lundi au samedi, 9 h – 19 h",
+        description="Agence fictive pour essayer l'espace agence Immo100. Aucune donnée réelle.",
+        views_total=1250, views_month=now.strftime("%Y-%m"), views_month_count=412)
+    db.add(agency)
+    await db.flush()
+    vitrine = await immo100_kit.qr_for(db, agency, "VITRINE")
+    carte = await immo100_kit.qr_for(db, agency, "CARTE")
+    today = now.astimezone(immo100.PARIS).date()
+    for qr, counts in ((vitrine, (4, 2, 6, 3, 5)), (carte, (1, 2, 0, 3, 1))):
+        for back, count in enumerate(counts):
+            if count:
+                db.add(AgencyQrScan(qr_id=qr.id, day=today - timedelta(days=back), count=count))
+        qr.scans = sum(counts)
+        qr.last_scan_at = now
+    month = now.strftime("%Y-%m")
+    for n, (project, qr, hours) in enumerate((("VENTE", vitrine, 3), ("ACHAT", None, 20), ("LOCATION", carte, 30),
+                                              ("VENTE", None, 52)), start=1):
+        db.add(DirectoryRequest(agency_id=agency.id, month=month, project=project, client_name=f"Client fictif {n}",
+                                client_email=f"client{n}@example.com", message="Demande fictive (démonstration).",
+                                consent_at=now, outcome="SENT", qr_id=qr.id if qr else None,
+                                created_at=now - timedelta(hours=hours)))
+    await db.flush()
+    return agency
+
+
+async def add_fiche(email: str, now: datetime | None = None) -> None:
+    """--fiche : rattache la fiche de démonstration à une agence de test existante."""
+    from app.core.database import AsyncSessionLocal
+    from app.models.tenant import Tenant
+    from app.models.user import User
+
+    now = now or datetime.now(timezone.utc)
+    async with AsyncSessionLocal() as db:
+        user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+        tenant = await db.get(Tenant, user.tenant_id) if user else None
+        if tenant is None or tenant.name != NAME:
+            sys.exit("Aucune agence de test avec cette adresse : rien n'a été changé.")
+        await attach_fiche(db, tenant, now)
+        await db.commit()
 
 
 async def create(email: str, password: str, full_name: str, reset: bool, now: datetime | None = None) -> str:
@@ -148,6 +219,7 @@ async def create(email: str, password: str, full_name: str, reset: bool, now: da
             if new_price is not None:
                 pige.repaste(listing, {**fields, "price": new_price}, text.replace("410 000", "395 000"), None, False, now)
             await pige.analyze(db, tenant, listing)
+        await attach_fiche(db, tenant, now)  # lot 148 b
         await db.commit()
         return str(tenant.id)
 
@@ -157,7 +229,12 @@ def main() -> None:
     parser.add_argument("--email", required=True, help="adresse de connexion de l'agence de test (non utilisée ailleurs)")
     parser.add_argument("--name", default="Agent Test", help="nom affiché sur les avis de valeur")
     parser.add_argument("--reset", action="store_true", help="supprime l'agence de test existante et la recrée")
+    parser.add_argument("--fiche", action="store_true", help="ajoute seulement la fiche Immo100 de démonstration")
     args = parser.parse_args()
+    if args.fiche:
+        asyncio.run(add_fiche(args.email.strip().lower()))
+        print("Fiche Immo100 de démonstration rattachée (jamais publique). Rechargez l'espace agence.")
+        return
     password = getpass.getpass("Mot de passe de l'agence de test (10 caractères au moins) : ")
     if len(password) < 10 or getpass.getpass("Encore une fois : ") != password:
         sys.exit("Mots de passe trop courts ou différents : rien n'a été créé.")
