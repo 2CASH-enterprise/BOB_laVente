@@ -182,3 +182,12 @@ def test_dashboard_markup():
 def test_beat_and_monitoring():
     assert '"app.workers.immo100.brand_refresh_task"' in (ROOT / "workers" / "celery_app.py").read_text()
     assert "app.workers.immo100.brand_refresh_task" in (ROOT / "services" / "monitoring.py").read_text()
+
+
+def test_kit_has_its_own_page_and_home_reads_top_down():
+    """Lot 148 c : « Mon kit QR » ouvre sa propre page ; sur l'accueil Immo100, plus de « Bonjour » au milieu de la page."""
+    assert '<section id="tab-immokit" class="hidden">' in HTML
+    assert 'if (name === "immokit") loadImmoKit();' in HTML and 'kitBtn.dataset.tab = "immokit"' in HTML
+    assert 'document.getElementById("tab-immokit").appendChild(kitCard)' in HTML
+    assert "openImmoKitTab" not in HTML
+    assert '<h2 class="immo-section-title">Bob, votre assistant' in HTML

@@ -882,6 +882,7 @@
   html.brand-immo100 .bob-brand, html.brand-immo100 #login-signup-line { display: none; }
   #login-screen .immo-brand { color: var(--accent); }
   .immo-home { display: grid; gap: 14px; margin-bottom: 22px; }
+  html.brand-immo100 .home-hero h2.immo-section-title { font-family: "Bricolage Grotesque", var(--font, sans-serif); font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }  /* lot 148 c */
   .immo-home-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
   .immo-home-head h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; }
   .immo-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
@@ -1171,6 +1172,9 @@
         </div>
       </div>
           <div class="card" id="immo-kit" style="margin-top: 16px;"></div>
+    </section>
+    <section id="tab-immokit" class="hidden">
+      <template class="page-tip-src">Vos supports imprimés et numériques avec leur QR code : chacun mène à votre fiche Immo100. Les scans sont comptés sans aucune donnée personnelle, et un rapport vous est envoyé le 1er de chaque mois.</template>
     </section>
     <section id="tab-conversations" class="hidden">
       <div id="conv-list">
@@ -3415,11 +3419,12 @@ function showTab(name) {
   // Sur l'accueil, le message de bienvenue tient lieu de titre.
   document.querySelector(".page-head").classList.toggle("hidden", name === "overview");
   closeSidebar();
-  ["overview", "immo100", "conversations", "leads", "customers", "complaints", "products", "orders", "pige", "appointments", "quotes", "contracts", "reports", "team", "integrations", "knowledge", "bob", "settings"].forEach((t) =>
+  ["overview", "immo100", "immokit", "conversations", "leads", "customers", "complaints", "products", "orders", "pige", "appointments", "quotes", "contracts", "reports", "team", "integrations", "knowledge", "bob", "settings"].forEach((t) =>
     document.getElementById("tab-" + t).classList.toggle("hidden", t !== name)
   );
   if (name === "overview") loadOverview();
   if (name === "immo100") loadImmoFiche();  // lot 141
+  if (name === "immokit") loadImmoKit();  // lot 148 c : « Mon kit QR » a sa propre page
   if (name === "conversations") loadConversations();
   if (name === "customers") { loadCustomers(); loadCampaignEligibleCount(); loadKit(); initCustomersDrop(); }  // lot 59 : kit et import Excel
   if (name === "reports") loadReports();  // lot 60
@@ -3638,7 +3643,9 @@ function renderHome(h) {
       <button class="action" onclick="openWhatsAppCard()">Connecter WhatsApp</button></div>` : "";
   document.getElementById("home-root").innerHTML = waBanner + (h.example ? `<div class="example-ribbon"><span aria-hidden="true">👁</span><span>Exemple : voici à quoi ressemblera votre accueil quand Bob travaillera pour vous. Chiffres et clients fictifs.</span></div>` : "") + `
     <div class="home-hero">
-      <div><h1>${hello}</h1><p>Voici ce que Bob a fait pour vous ces ${h.period_days} derniers jours.</p></div>
+      <div>${typeof currentBrand !== "undefined" && currentBrand === "IMMO100"
+        ? `<h2 class="immo-section-title">Bob, votre assistant · ${h.period_days} derniers jours</h2><p>Messages traités, clients qui attendent et choses à faire aujourd'hui.</p>`
+        : `<h1>${hello}</h1><p>Voici ce que Bob a fait pour vous ces ${h.period_days} derniers jours.</p>`}</div>
       <div class="pills"><span class="pill tone-accent">${h.ai_messages} message${h.ai_messages > 1 ? "s" : ""} traité${h.ai_messages > 1 ? "s" : ""} par Bob</span>${waiting}</div>
     </div>
     <div id="plan-usage-card"></div>
@@ -4195,7 +4202,7 @@ async function loadOverview() {
 
 // ---- Lot 148 : Espace agence Immo100 (agences immobilières françaises) ----
 var currentBrand = null;  // var : lu par loadOverview, même si l'accueil s'affiche avant cette ligne
-const IMMO_NAV_ORDER = ["overview", "immo100", "immo-kit-nav", "leads", "conversations", "pige", "products", "appointments", "customers"];
+const IMMO_NAV_ORDER = ["overview", "immo100", "immokit", "leads", "conversations", "pige", "products", "appointments", "customers"];
 
 function onImmoHost() {
   return /(^|\.)immo100\.fr$/.test(window.location.hostname) || window.location.pathname.indexOf("/espace/") === 0;
@@ -4218,16 +4225,18 @@ function applyBrand(t) {
   const nav = document.querySelector(".sidebar nav");
   if (!document.getElementById("nav-immo-kit")) {
     const kitBtn = document.createElement("button");
-    kitBtn.id = "nav-immo-kit"; kitBtn.dataset.label = "Mon kit QR";  // pas de data-tab : ce n'est pas une page
+    kitBtn.id = "nav-immo-kit"; kitBtn.dataset.tab = "immokit"; kitBtn.dataset.label = "Mon kit QR";
     kitBtn.className = document.getElementById("nav-immo100").classList.contains("hidden") ? "hidden" : "";
     kitBtn.innerHTML = '<span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></svg></span>Mon kit QR';
-    kitBtn.onclick = openImmoKitTab;
+    kitBtn.onclick = () => showTab("immokit");
     nav.appendChild(kitBtn);
   }
+  const kitCard = document.getElementById("immo-kit");  // le kit quitte « Ma fiche Immo100 » pour sa page
+  if (kitCard && kitCard.parentElement.id !== "tab-immokit") { kitCard.style.marginTop = "0"; document.getElementById("tab-immokit").appendChild(kitCard); }
   const products = document.getElementById("nav-products");
   products.dataset.label = "Mes biens"; products.lastChild.textContent = "Mes biens";
   IMMO_NAV_ORDER.slice().reverse().forEach((tab) => {
-    const btn = tab === "immo-kit-nav" ? document.getElementById("nav-immo-kit") : nav.querySelector(`button[data-tab="${tab}"]`);
+    const btn = nav.querySelector(`button[data-tab="${tab}"]`);
     if (btn) nav.insertBefore(btn, nav.firstChild);
   });
   if (!onImmoHost() && t.brand_url) {
@@ -4237,10 +4246,6 @@ function applyBrand(t) {
   }
 }
 
-function openImmoKitTab() {
-  showTab("immo100");
-  setTimeout(() => { const k = document.getElementById("immo-kit"); if (k) k.scrollIntoView({ behavior: "smooth", block: "start" }); }, 400);
-}
 
 async function loadImmoHome() {
   const box = document.getElementById("immo-home");
