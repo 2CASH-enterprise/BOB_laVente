@@ -32,7 +32,15 @@ SUPPORTS = {  # code: (libellé, description)
     "RESEAUX": ("Image réseaux sociaux", "Carré 1 080 px"),
     "QR": ("QR code seul", "PNG haute définition et SVG"),
     "BIEN": ("Affiche d'un bien", "A4 ou A3"),
+    "SITEWA": ("Bouton WhatsApp de votre site", "Bob répond aux visiteurs de votre site"),  # lot 149
 }
+# Lot 149 (22/12, validé par Thérèse) : Bob reste sur WhatsApp (et sur le RCS quand il sera lancé), jamais dans une fenêtre
+# de discussion sur le site de l'agence. Le bouton mène au numéro WhatsApp de l'agence par /q/<code>, puis par le lien
+# suivi de Bob (/w/<code>, point de contact « Site internet ») : clics comptés, client noté « venu du site internet ».
+SITE_CP_PREFIX = "IMSITE"
+SITE_CP_NAME = "Site internet"
+SITE_GREETING = "Bonjour, je viens de votre site internet."
+SITE_SHAPES = {"FLOAT": "Une question ? Écrivez-nous", "INLINE": "Écrivez-nous sur WhatsApp"}
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sans 0/O ni 1/I : lisible quand on tape l'adresse
 PINE, LEAF, INK, MINT = "#0A4F45", "#2FD16B", "#10221D", "#9FD9B8"
 
@@ -115,6 +123,13 @@ async def target(db, qr: AgencyQrCode) -> str:
     if agency is None or agency.removed_at or agency.closed_at or not immo100.verified(agency):
         return immo100.url()
     base = immo100.agency_url(agency)
+    if qr.support == "SITEWA":  # lot 149 : WhatsApp de l'agence ; sans WhatsApp relié, sa fiche (jamais une page cassée)
+        cp, _ = await site_contact_point(db, agency, create=False)
+        if cp is not None and cp.active:
+            from app.services import brand
+
+            return f"{brand.bob_base()}/w/{cp.code}"
+        return base
     if qr.product_id:
         return f"{base}?bien={qr.product_id}&src={qr.code}#ask"
     return f"{base}?src={qr.code}"
@@ -354,6 +369,51 @@ def signature_html(agency: DirectoryAgency, qr: AgencyQrCode, person: str | None
             f'<tr><td style="padding:0 0 8px">{who}</td></tr><tr><td><a href="{e(short_url(qr))}">'
             f'<img src="{e(immo100.url("badge.png"))}" width="280" height="36" alt="Agence vérifiée sur Immo100" style="border:0;display:block">'
             f'</a></td></tr></table>')
+
+
+async def site_contact_point(db, agency: DirectoryAgency, create: bool = True):
+    """Lot 149 — le point de contact « Site internet » de l'agence et son compte WhatsApp ; (None, None) sans WhatsApp relié."""
+    from app.models.contact_point import ContactPoint
+    from app.models.whatsapp_account import WhatsAppAccount
+
+    if agency.tenant_id is None:
+        return None, None
+    account = (await db.execute(select(WhatsAppAccount).where(WhatsAppAccount.tenant_id == agency.tenant_id))).scalar_one_or_none()
+    if account is None or not account.display_phone_number:
+        return None, None
+    cp = (await db.execute(select(ContactPoint).where(
+        ContactPoint.tenant_id == agency.tenant_id, ContactPoint.code.startswith(SITE_CP_PREFIX),
+        ContactPoint.archived_at.is_(None)).order_by(ContactPoint.created_at).limit(1))).scalar_one_or_none()
+    if cp is None and create:
+        cp = ContactPoint(tenant_id=agency.tenant_id, code=SITE_CP_PREFIX + secrets.token_hex(4), name=SITE_CP_NAME,
+                          greeting=SITE_GREETING, channel="WEBSITE", active=True)
+        db.add(cp)
+        await db.commit()
+    return cp, account
+
+
+def clean_greeting(text: str | None) -> str:
+    """Le message déjà écrit pour le visiteur : une ligne, 200 caractères, sans crochets (réservés au suivi [W:…])."""
+    text = re.sub(r"\s+", " ", (text or "").replace("[", "(").replace("]", ")")).strip()[:200]
+    return text or SITE_GREETING
+
+
+_BUBBLE = ('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+           'stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 5h16v11H9l-5 4z"/></svg>')
+
+
+def site_snippet(qr: AgencyQrCode, shape: str = "FLOAT") -> str:
+    """Le code à coller : un simple lien stylé (aucun script, aucun logo WhatsApp), flottant ou dans la page."""
+    label = SITE_SHAPES.get(shape, SITE_SHAPES["FLOAT"])
+    style = ("display:inline-flex;align-items:center;gap:9px;background:#0A4F45;color:#fff;border-radius:999px;"
+             "font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:700;text-decoration:none;line-height:1.2;")
+    if shape == "INLINE":
+        style += "padding:12px 20px;font-size:15px;"
+    else:
+        style += ("position:fixed;right:20px;bottom:20px;z-index:2147483000;padding:13px 18px;font-size:14px;"
+                  "box-shadow:0 8px 24px rgba(10,79,69,.28);")
+    return (f'<a href="{e(short_url(qr))}" target="_blank" rel="noopener" style="{style}" '
+            f'aria-label="{e(label)} (WhatsApp)">{_BUBBLE}<span>{e(label)}</span></a>')
 
 
 def badge_snippet(qr: AgencyQrCode) -> str:

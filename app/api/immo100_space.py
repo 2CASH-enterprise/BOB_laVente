@@ -199,8 +199,40 @@ async def kit(user: CurrentUser = Depends(get_current_user), db: AsyncSession = 
     rows = (await db.execute(select(Product).where(Product.tenant_id == agency.tenant_id, Product.active.is_(True))
                              .order_by(Product.created_at.desc()).limit(100))).scalars().all()
     listings = [{"id": str(p.id), "title": p.name, "missing": k.compliance(p)} for p in rows if estate_status(p) == "Disponible"]
-    return {"available": True, "supports": supports, "listings": listings,
-            "month": await k.stats(db, agency, first, end), "previous": await k.stats(db, agency, prev_first, prev_end)}
+    month = await k.stats(db, agency, first, end)
+    return {"available": True, "supports": supports, "listings": listings, "site": await _site(db, agency, month),
+            "month": month, "previous": await k.stats(db, agency, prev_first, prev_end)}
+
+
+async def _site(db, agency, month: dict) -> dict:
+    """Lot 149 — le bouton WhatsApp pour le site de l'agence (seulement une fois son WhatsApp relié)."""
+    from app.services import immo100_kit as k
+
+    cp, account = await k.site_contact_point(db, agency)
+    if cp is None:
+        return {"connected": False}
+    qr = await k.qr_for(db, agency, "SITEWA")
+    clicks = next((s["scans"] for s in month["supports"] if s["support"] == "SITEWA"), 0)
+    return {"connected": True, "url": k.short_label(qr), "message": cp.greeting, "clicks_month": clicks,
+            "snippets": {shape: k.site_snippet(qr, shape) for shape in k.SITE_SHAPES}}
+
+
+class SiteButtonIn(BaseModel):
+    message: str = Field(default="", max_length=300)
+
+
+@router.put("/kit/site", dependencies=[Depends(require_role("ADMIN"))])
+async def kit_site(payload: SiteButtonIn, user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 149 — change le message déjà écrit pour le visiteur (le code collé sur le site ne change pas)."""
+    from app.services import immo100_kit as k
+
+    agency = await _kit_agency(db, user)
+    cp, _ = await k.site_contact_point(db, agency)
+    if cp is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Connectez d'abord votre WhatsApp pour que Bob réponde aux visiteurs de votre site.")
+    cp.greeting = k.clean_greeting(payload.message)
+    await db.commit()
+    return {"message": cp.greeting}
 
 
 @router.get("/kit/bien/{product_id}")

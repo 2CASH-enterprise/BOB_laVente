@@ -882,6 +882,13 @@
   html.brand-immo100 .bob-brand, html.brand-immo100 #login-signup-line { display: none; }
   #login-screen .immo-brand { color: var(--accent); }
   .immo-home { display: grid; gap: 14px; margin-bottom: 22px; }
+  .immo-site-card:empty { display: none; }  /* lot 149 */
+  .immo-site-card { border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+  .immo-site-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+  .immo-site-help { font-size: 12.5px; color: var(--muted); margin: 6px 0 12px; line-height: 1.45; }
+  .immo-site-preview { background: var(--panel-2); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .immo-site-page { position: relative; height: 150px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); transform: translateZ(0); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  @media (max-width: 900px) { .immo-site-grid { grid-template-columns: 1fr; } }
   .immo-bob-band { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.6fr); gap: 24px; align-items: center; padding: 24px; }  /* lot 148 d */
   .immo-bob-missions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .immo-bob-missions > div { background: #14473A; border-radius: 12px; padding: 12px 14px; }
@@ -6146,14 +6153,77 @@ async function loadImmoKit() {
       <div style="flex: 1;"><b>${esc(l.title)}</b>${l.missing.length ? `<div style="font-size: 12px; color: var(--muted);">Pour une affiche complète, ajoutez : ${esc(l.missing.join(", "))}.</div>` : `<div style="font-size: 12px; color: var(--muted);">Mentions principales renseignées.</div>`}</div>
       <button class="action secondary" onclick="openImmoKitBien(${jsArg(l.id)}, 'A4')">A4</button><button class="action secondary" onclick="openImmoKitBien(${jsArg(l.id)}, 'A3')">A3</button></div>`).join("")
     : `<p style="margin: 0; color: var(--muted);">Aucun bien disponible. Ajoutez un bien dans Annonces pour créer son affiche.</p>`;
+  immoSite = k.site || null;
   box.innerHTML = `<div class="label" style="font-weight: 600;">Mon kit Immo100</div>
     <p style="margin: 4px 0 12px; font-size: 13px; color: var(--muted);">Un QR code par support : chacun mène à votre fiche Immo100, et plus tard à Bob, sans rien réimprimer. Les scans sont comptés sans aucune donnée personnelle.</p>
+    <div id="immo-site-card" class="immo-site-card"></div>
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">${cards}</div>
     <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px;">
       <div style="flex: 1; min-width: 260px;"><p style="margin: 0 0 6px; font-weight: 600;">Affiches de vos biens</p>${listings}<p style="margin: 6px 0 0; font-size: 11.5px; color: var(--muted);">Cette liste est une aide : vous restez responsable des mentions de vos annonces.</p></div>
       <div style="flex: 1; min-width: 260px; font-size: 13px;"><p style="margin: 0 0 6px; font-weight: 600;">D'où viennent vos visiteurs ce mois-ci : ${scans(k.month)}, ${k.month.requests} demande${k.month.requests > 1 ? "s" : ""} après un scan</p>
         <table style="width: 100%; font-size: 13px;"><thead><tr><th style="text-align: left;">Support</th><th style="text-align: right;">Scans</th><th style="text-align: right;">Demandes</th></tr></thead><tbody>${bySupport}</tbody></table>${biens}
         <p style="margin: 8px 0 0; color: var(--muted); font-size: 12px;">Le mois dernier : ${scans(k.previous)}, ${k.previous.requests} demande${k.previous.requests > 1 ? "s" : ""}. Un rapport vous est envoyé par e-mail le 1er de chaque mois.</p></div></div>`;
+  renderImmoSite();
+}
+
+// ---- Lot 149 : bouton WhatsApp pour le site de l'agence (Bob reste sur WhatsApp, jamais de discussion sur le site) ----
+var immoSite = null;
+var immoSiteShape = "FLOAT";
+
+function renderImmoSite() {
+  const box = document.getElementById("immo-site-card");
+  if (!box || !immoSite) return;
+  if (!immoSite.connected) {
+    box.innerHTML = `<div><b style="font-size: 16px;">Bouton WhatsApp pour votre site</b>
+      <p class="immo-site-help">Connectez d'abord votre WhatsApp pour que Bob réponde aux visiteurs de votre site.</p>
+      <button class="action" onclick="openWhatsAppCard()">Connecter WhatsApp</button></div>`;
+    return;
+  }
+  const shape = (code, label) => `<button class="action ${immoSiteShape === code ? "" : "secondary"}" onclick="setImmoSiteShape(${jsArg(code)})">${esc(label)}</button>`;
+  box.innerHTML = `<div class="immo-site-grid"><div>
+      <b style="font-size: 16px;">Bouton WhatsApp pour votre site</b>
+      <p class="immo-site-help">Les visiteurs de votre site vous écrivent sur WhatsApp en un clic, et Bob leur répond 24 h/24. Les clics sont comptés dans « D'où viennent vos visiteurs ».</p>
+      <div class="label" style="margin-bottom: 6px;">Forme du bouton</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">${shape("FLOAT", "Flottant, en bas à droite")}${shape("INLINE", "Dans la page")}</div>
+      <label class="label" style="display: block;">Message déjà écrit pour le visiteur
+        <input id="immo-site-message" class="input" maxlength="200" value="${esc(immoSite.message)}"></label>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+        <button class="action secondary" onclick="saveImmoSiteMessage()">Enregistrer le message</button>
+        <button class="action" onclick="copyImmoSite()">Copier le code</button>
+        <button class="action secondary" onclick="mailImmoSite()">Envoyer à mon webmaster</button></div>
+      <p class="immo-site-help" style="margin-top: 10px;">${esc(immoSite.url)} · ${immoSite.clicks_month} clic${immoSite.clicks_month > 1 ? "s" : ""} ce mois-ci</p></div>
+    <div class="immo-site-preview"><span class="immo-site-help">Aperçu</span><div class="immo-site-page">${immoSite.snippets[immoSiteShape]}</div>
+      <p class="immo-site-help">Pas de logo WhatsApp : une bulle neutre aux couleurs d'Immo100. Le message déjà écrit peut changer à tout moment, sans toucher au code collé sur votre site.</p></div></div>`;
+  box.querySelectorAll(".immo-site-page a").forEach((a) => a.addEventListener("click", (ev) => ev.preventDefault()));  // aperçu : pas un vrai clic
+}
+
+function setImmoSiteShape(code) {
+  immoSiteShape = code === "INLINE" ? "INLINE" : "FLOAT";
+  renderImmoSite();
+}
+
+async function saveImmoSiteMessage() {
+  try {
+    const r = await api("/api/v1/tenants/me/immo100/kit/site", { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: document.getElementById("immo-site-message").value }) });
+    immoSite.message = r.message;
+    renderImmoSite();
+    toast("Message enregistré : il s'applique tout de suite, sans changer le code de votre site.");
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function copyImmoSite() {
+  try {
+    await navigator.clipboard.writeText(immoSite.snippets[immoSiteShape]);
+    toast(immoSiteShape === "FLOAT" ? "Code copié : collez-le une fois, juste avant la fin de la page (balise </body>) ou dans un bloc « code HTML »."
+      : "Code copié : collez-le dans la page, à l'endroit où le bouton doit apparaître (bloc « code HTML »).");
+  } catch (e) { toast("Copie impossible : sélectionnez le code à la main.", "error"); }
+}
+
+function mailImmoSite() {
+  const where = immoSiteShape === "FLOAT" ? "une seule fois, juste avant la fin de la page (balise </body>), sur toutes les pages" : "dans la page, à l'endroit où le bouton doit apparaître";
+  const body = `Bonjour,\n\nPeux-tu ajouter ce bouton sur notre site, ${where} ? C'est un simple lien, sans script.\n\n${immoSite.snippets[immoSiteShape]}\n\nMerci !`;
+  window.location.href = "mailto:?subject=" + encodeURIComponent("Bouton WhatsApp à ajouter sur notre site") + "&body=" + encodeURIComponent(body);
 }
 
 function openImmoKitPage(support, size) {
