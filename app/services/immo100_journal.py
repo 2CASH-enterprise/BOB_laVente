@@ -128,6 +128,53 @@ async def _unique_slug(db, base: str) -> str:
     return slug
 
 
+async def next_subjects(db, kind: str) -> list[tuple[str, str]]:
+    """Lot 147 : sujets (guides ou portraits) dans l'ordre où les traiter : les moins traités d'abord, puis l'ordre de la
+    liste. Un article ajouté à la main fait donc avancer la rotation : aucun sujet n'est traité deux fois avant les autres."""
+    subjects = GUIDES if kind == "GUIDE" else PORTRAITS
+    used: dict = {}
+    for (topic,) in (await db.execute(select(JournalArticle.topic).where(JournalArticle.kind == kind))).all():
+        used[topic] = used.get(topic, 0) + 1
+    order = {code: i for i, (code, _) in enumerate(subjects)}
+    return sorted(subjects, key=lambda s: (used.get(s[0], 0), order[s[0]]))
+
+
+def plan_for(kind: str, code: str) -> tuple[str, str | None, str | None, str, str]:
+    """(sujet, ville, zone, titre, adresse) d'un guide ou d'un portrait, comme dans le calendrier."""
+    if kind == "GUIDE":
+        title = dict(GUIDES)[code]
+        return code, None, None, title, f"guide-{code}"
+    name = dict(PORTRAITS)[code]
+    return code, all_zones()[code]["city"], code, f"Vivre à {name} : le quartier et ses prix", f"vivre-{slugify(name)}"
+
+
+class JournalError(Exception):
+    pass
+
+
+async def add_article(db, kind: str, code: str, publish_on: date, today: date | None = None) -> JournalArticle:
+    """Lot 147 — article hors calendrier (guide ou portrait), à la date choisie (n'importe quel jour, 8 h)."""
+    today = today or today_paris()
+    if kind not in ("GUIDE", "QUARTIER"):
+        raise JournalError("Choisissez un guide ou un portrait de quartier.")
+    subjects = dict(GUIDES if kind == "GUIDE" else PORTRAITS)
+    if code not in subjects:
+        raise JournalError("Sujet inconnu.")
+    last = next_month(next_month(date(today.year, today.month, 1))) - timedelta(days=1)
+    if not today <= publish_on <= last:
+        raise JournalError(f"Choisissez une date entre aujourd'hui et le {date_label(last)}.")
+    first = date(publish_on.year, publish_on.month, 1)
+    if first >= START:  # le calendrier de ce mois doit exister avant, sinon il ne serait jamais créé
+        await ensure_month(db, first)
+    topic, city, zone, title, slug = plan_for(kind, code)
+    article = JournalArticle(slug=await _unique_slug(db, slug), kind=kind, topic=topic, city=city, zone=zone,
+                             publish_on=publish_on, status="PLANNED", title=title)
+    db.add(article)
+    await db.commit()
+    await db.refresh(article)
+    return article
+
+
 async def ensure_month(db, first: date) -> int:
     """Les 4 sujets d'un mois (une seule fois) : prix Lyon, guide, prix Rennes, portrait."""
     if first < START:
@@ -138,10 +185,8 @@ async def ensure_month(db, first: date) -> int:
     if exists:
         return 0
     days = tuesdays(first.year, first.month)
-    guides = (await db.execute(select(func.count()).select_from(JournalArticle).where(JournalArticle.kind == "GUIDE"))).scalar_one()
-    portraits = (await db.execute(select(func.count()).select_from(JournalArticle).where(JournalArticle.kind == "QUARTIER"))).scalar_one()
-    code, guide_title = GUIDES[guides % len(GUIDES)]
-    zone, name = PORTRAITS[portraits % len(PORTRAITS)]
+    code, guide_title = (await next_subjects(db, "GUIDE"))[0]
+    zone, name = (await next_subjects(db, "QUARTIER"))[0]
     label = month_label(first)
     plan = [
         ("PRIX", "lyon", "lyon", None, f"Prix de l'immobilier à Lyon : les ventes à fin {label}", f"prix-immobilier-lyon-{slugify(label)}"),

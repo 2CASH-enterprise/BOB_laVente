@@ -31,6 +31,12 @@ class ArticleIn(BaseModel):
     social: list[str] = Field(default_factory=list, max_length=2)
 
 
+class NewArticleIn(BaseModel):  # lot 147
+    kind: str = Field(pattern=r"^(GUIDE|QUARTIER)$")
+    topic: str = Field(min_length=1, max_length=60)
+    publish_on: date
+
+
 class RegenerateIn(BaseModel):
     instruction: str = Field("", max_length=500)
 
@@ -71,11 +77,20 @@ def _full(a: JournalArticle) -> dict:
             "ai_tokens": a.ai_tokens}
 
 
+async def _first_month(db) -> date:
+    """Premier mois à afficher : celui du calendrier (janvier 2027), ou plus tôt si un article y a été ajouté (lot 147)."""
+    from sqlalchemy import func
+
+    earliest = (await db.execute(select(func.min(JournalArticle.publish_on)))).scalar_one_or_none()
+    return min(journal.START, date(earliest.year, earliest.month, 1)) if earliest else journal.START
+
+
 @router.get("")
 async def month(month: str = "", db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
     today = journal.today_paris()
+    start = await _first_month(db)
     try:
-        first = date.fromisoformat(f"{month}-01") if month else max(date(today.year, today.month, 1), journal.START)
+        first = date.fromisoformat(f"{month}-01") if month else max(date(today.year, today.month, 1), start)
     except ValueError:
         raise HTTPException(422, detail="Mois invalide (AAAA-MM)") from None
     await journal.ensure_month(db, first)
@@ -84,8 +99,42 @@ async def month(month: str = "", db: AsyncSession = Depends(get_db), _: CurrentS
                              .order_by(JournalArticle.publish_on))).scalars().all()
     before = date(first.year - (first.month == 1), (first.month - 2) % 12 + 1, 1)
     return {"month": first.strftime("%Y-%m"), "label": journal.month_label(first).capitalize(),
-            "prev": before.strftime("%Y-%m") if before >= journal.START else None, "next": end.strftime("%Y-%m"),
+            "prev": before.strftime("%Y-%m") if before >= start else None, "next": end.strftime("%Y-%m"),
             "rows": [_row(a) for a in rows]}
+
+
+@router.get("/subjects")
+async def subjects(db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
+    """Lot 147 : sujets proposés pour un article ajouté (les moins traités d'abord) et dates possibles."""
+    today = journal.today_paris()
+    last = journal.next_month(journal.next_month(date(today.year, today.month, 1)))
+
+    async def listing(kind):
+        used = {t for (t,) in (await db.execute(select(JournalArticle.topic).where(JournalArticle.kind == kind))).all()}
+        return [{"code": code, "label": journal.plan_for(kind, code)[3], "used": code in used}
+                for code, _ in await journal.next_subjects(db, kind)]
+
+    from datetime import timedelta
+
+    return {"GUIDE": await listing("GUIDE"), "QUARTIER": await listing("QUARTIER"), "min": today.isoformat(),
+            "max": (last - timedelta(days=1)).isoformat()}
+
+
+@router.post("", status_code=201)
+async def add(payload: NewArticleIn, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    """Lot 147 — article hors calendrier, préparé tout de suite ; rien n'est publié sans validation."""
+    try:
+        article = await journal.add_article(db, payload.kind, payload.topic, payload.publish_on)
+    except journal.JournalError as exc:
+        raise HTTPException(422, detail=str(exc)) from None
+    await _audit(db, admin, "IMMO100_ARTICLE_ADDED", article, {"publish_on": article.publish_on.isoformat()})
+    try:
+        from app.workers.immo100 import journal_draft_task
+
+        journal_draft_task.delay(str(article.id))
+    except Exception:  # noqa: BLE001 — la tâche horaire prendra le relais
+        pass
+    return _full(article)
 
 
 @router.get("/{article_id}")

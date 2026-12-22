@@ -81,6 +81,33 @@ app = FastAPI(
 
 app.add_middleware(SecurityHeadersMiddleware)
 
+
+class HeadAsGetMiddleware:
+    """Lot 147 — pages publiques d'Immo100 : une requête HEAD (vérificateurs de liens, aperçus) reçoit les en-têtes de la
+    page (même code, même type) sans le corps, au lieu d'un 404. Seulement sous /immo100/."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "HEAD" or not scope["path"].startswith("/immo100/"):
+            await self.inner(scope, receive, send)
+            return
+
+        async def headers_only(message):
+            if message["type"] == "http.response.body":
+                if not message.get("more_body"):
+                    await send({"type": "http.response.body", "body": b"", "more_body": False})
+                return
+            await send(message)
+
+        # Une requête HEAD n'est jamais un vrai visiteur : elle passe pour un robot (ni vue, ni scan de QR comptés).
+        headers = [(k, v) for k, v in scope.get("headers", []) if k != b"user-agent"] + [(b"user-agent", b"head-check-bot")]
+        await self.inner({**scope, "method": "GET", "headers": headers}, receive, headers_only)
+
+
+app.add_middleware(HeadAsGetMiddleware)
+
 # Lot 67 — monitoring technique : le journal de l'application et les erreurs 500 remontent au Super Admin.
 from app.services import monitoring as _monitoring  # noqa: E402
 

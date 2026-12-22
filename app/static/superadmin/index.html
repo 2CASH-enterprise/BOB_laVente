@@ -471,8 +471,8 @@
 
      <div id="journal-section" class="hidden">
       <div class="page-head">
-        <div><h1>Immo100 · Journal</h1><p>4 articles par mois, publiés le mardi à 8 h. Un brouillon est prêt 10 jours avant ; rien n'est publié sans votre validation.</p></div>
-        <div class="row" id="journal-months" style="flex: 0 1 auto;"></div>
+        <div><h1>Immo100 · Journal</h1><p>4 articles par mois, publiés le mardi à 8 h, plus ceux que vous ajoutez. Un brouillon est prêt 10 jours avant ; rien n'est publié sans votre validation.</p></div>
+        <div class="row" style="flex: 0 1 auto; gap: 8px;"><button class="btn primary" data-perm="prospects.edit" onclick="openJournalAdd()">Ajouter un article</button><div class="row" id="journal-months" style="flex: 0 1 auto;"></div></div>
       </div>
       <section class="card"><div class="table-wrap"><table>
         <thead><tr><th>Date</th><th>Rubrique</th><th>Titre</th><th>État</th><th></th></tr></thead>
@@ -1311,6 +1311,37 @@ async function loadJournal(month) {
   const badge = document.getElementById("nav-count-journal");
   badge.textContent = todo; badge.classList.toggle("hidden", !todo);
   applyPerms();
+}
+
+let journalSubjects = null;  // lot 147 : article hors calendrier
+
+async function openJournalAdd() {
+  try { journalSubjects = await api("/api/v1/superadmin/immo100/journal/subjects"); } catch (e) { toast(e.message, "error"); return; }
+  const radio = (v, t, on) => `<label style="display: inline-flex; gap: 6px; align-items: center; margin: 0 16px 0 0; color: var(--text); font-weight: 600; font-size: 14px;"><input type="radio" name="ja-kind" value="${v}" ${on ? "checked" : ""} onchange="journalAddSubjects()"> ${t}</label>`;
+  openModal(`<h3>Ajouter un article</h3>
+    <p class="muted" style="font-size: 13.5px; margin: 0 0 6px;">L'article est préparé tout de suite. Vous le relisez et le validez ; il paraît le jour choisi à 8 h, et Naomy le partage le jour même à 9 h puis 3 jours après à midi.</p>
+    <label>Type</label><div>${radio("GUIDE", "Guide", true)}${radio("QUARTIER", "Portrait de quartier", false)}</div>
+    <label for="ja-topic">Sujet</label><select id="ja-topic" class="input"></select>
+    <label for="ja-date">Parution (à 8 h)</label><input id="ja-date" class="input" type="date" min="${esc(journalSubjects.min)}" max="${esc(journalSubjects.max)}" value="${esc(journalSubjects.min)}">
+    <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 16px;"><button class="btn" onclick="closeProspectModal()">Annuler</button><button class="btn primary" onclick="journalAdd()">Ajouter et préparer</button></div>`);
+  journalAddSubjects();
+}
+
+function journalAddSubjects() {
+  const kind = document.querySelector('input[name="ja-kind"]:checked').value;
+  document.getElementById("ja-topic").innerHTML = journalSubjects[kind].map((s) =>
+    `<option value="${esc(s.code)}">${esc(s.label)}${s.used ? " (déjà traité)" : ""}</option>`).join("");
+}
+
+async function journalAdd() {
+  const body = { kind: document.querySelector('input[name="ja-kind"]:checked').value, topic: document.getElementById("ja-topic").value,
+                 publish_on: document.getElementById("ja-date").value };
+  try {
+    const a = await api("/api/v1/superadmin/immo100/journal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    closeProspectModal();
+    toast(`Article ajouté pour le ${a.publish_label} : le brouillon arrive dans une à deux minutes.`);
+    loadJournal(a.publish_on.slice(0, 7));
+  } catch (e) { toast(e.message, "error"); }
 }
 
 async function openJournal(id) {
