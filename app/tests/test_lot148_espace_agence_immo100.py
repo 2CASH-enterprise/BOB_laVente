@@ -173,7 +173,7 @@ async def test_agency_home(client, db_session, site):
 def test_dashboard_markup():
     for marker in ('classList.add("brand-immo100")', "html.brand-immo100 .sidebar", 'class="immo-brand"', "data-immo-icon",
                    "Assistant propulsé par Bob · AgenC'AI", "Trouvez votre agence dans l'annuaire", "function applyBrand(t)",
-                   '"/api/v1/tenants/me/immo100/home"', "Votre espace agence est maintenant sur", "Mon kit QR",
+                   '"/api/v1/tenants/me/immo100/home"', "Votre espace agence est aussi sur", "Mon kit QR",
                    'products.dataset.label = "Mes biens"', "applyBrand(t);"):
         assert marker in HTML, marker
     assert 'id="login-signup-line"' in HTML  # « Créer un compte » masqué sur immo100.fr
@@ -216,3 +216,11 @@ def test_onboarding_sits_under_the_agency_name():
     assert overview.index('id="immo-home-top"') < overview.index('id="immo-onboarding"') < overview.index('id="immo-home"')
     assert "${immoBrand ? \"\" : '<div id=\"onboarding-card\"></div>'}" in HTML
     assert 'currentBrand === "IMMO100" ? "immo-onboarding" : "onboarding-card"' in HTML
+
+
+def test_bob_keeps_its_own_dashboard_on_agencai():
+    """Lot 150 d : l'habillage Immo100 ne s'applique que sur immo100.fr/espace ; sur agenc-ai.com/bob, le tableau de bord
+    reste celui de Bob, et une agence française n'y voit que le bandeau qui l'invite sur immo100.fr."""
+    fn = HTML[HTML.index("function applyBrand(t)"):HTML.index("// Lot 148 e : tant que WhatsApp")]
+    assert 'currentBrand = immo && onImmoHost() ? "IMMO100" : null;' in fn
+    assert fn.index('getElementById("immo-move")') < fn.index("if (!on) return;")

@@ -4230,9 +4230,17 @@ function onImmoHost() {
 }
 
 function applyBrand(t) {
-  currentBrand = t.brand || null;
+  // Lot 150 d : l'habillage Immo100 ne s'applique que sur immo100.fr/espace ; sur agenc-ai.com, Bob garde son tableau de bord
+  // (une agence française y voit seulement le bandeau qui l'invite à passer sur immo100.fr).
+  const immo = t.brand === "IMMO100";
+  currentBrand = immo && onImmoHost() ? "IMMO100" : null;
   const on = currentBrand === "IMMO100";
   document.documentElement.classList.toggle("brand-immo100", on || onImmoHost());
+  if (immo && !onImmoHost() && t.brand_url) {
+    const move = document.getElementById("immo-move");
+    move.innerHTML = `<span>Votre espace agence est aussi sur <strong>immo100.fr/espace</strong>, aux couleurs d'Immo100. Vous pouvez continuer ici ou vous y connecter avec les mêmes identifiants.</span><a class="action" href="${esc(t.brand_url)}" style="text-decoration: none;">Ouvrir immo100.fr/espace</a>`;
+    move.classList.remove("hidden");
+  }
   if (!on) return;
   const site = (t.brand_url || "").replace(/\/espace\/dashboard\/?$/, "");
   if (!document.getElementById("immo-fonts")) {
@@ -4262,11 +4270,6 @@ function applyBrand(t) {
     const btn = nav.querySelector(`button[data-tab="${tab}"]`);
     if (btn) nav.insertBefore(btn, nav.firstChild);
   });
-  if (!onImmoHost() && t.brand_url) {
-    const move = document.getElementById("immo-move");
-    move.innerHTML = `<span>Votre espace agence est maintenant sur <strong>immo100.fr/espace</strong>, aux couleurs d'Immo100. Vous pouvez continuer ici ou vous y connecter avec les mêmes identifiants.</span><a class="action" href="${esc(t.brand_url)}" style="text-decoration: none;">Ouvrir immo100.fr/espace</a>`;
-    move.classList.remove("hidden");
-  }
 }
 
 
