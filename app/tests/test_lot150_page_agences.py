@@ -88,3 +88,13 @@ async def test_letters_need_the_domain(client, db_session):
     await agency(db_session, status="POSTAL")
     sales = await member(db_session, "SALES")
     assert (await client.get("/api/v1/superadmin/immo100/letters?city=lyon", headers=sales)).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_hero_shows_the_agency_space_on_a_laptop(client):
+    """Lot 150 b : à droite de l'accroche, l'espace agence (capture fictive) sur un écran d'ordinateur."""
+    html = (await client.get("/immo100/agences/")).text
+    assert 'class="pro-laptop"' in html and immo100.asset_url("espace-agence.jpg") in html and "données fictives" in html
+    assert "pro-card" not in html.split("</style>", 2)[-1]  # l'ancienne carte d'exemple a disparu
+    img = await client.get("/immo100/static/espace-agence.jpg")
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg" and img.content[:3] == b"\xff\xd8\xff"

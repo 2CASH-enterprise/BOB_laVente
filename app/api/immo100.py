@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["immo100"])
 HTML_HEADERS = {"Cache-Control": "public, max-age=300"}
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static" / "immo100"
-ASSETS = {"icone.svg": "image/svg+xml", "icone-32.png": "image/png", "icone-512.png": "image/png",
+ASSETS = {"espace-agence.jpg": "image/jpeg", "icone.svg": "image/svg+xml", "icone-32.png": "image/png", "icone-512.png": "image/png",
           "apple-touch-icon.png": "image/png", "immo100-logo.jpg": "image/jpeg"}
 
 

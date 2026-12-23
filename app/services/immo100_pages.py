@@ -815,7 +815,7 @@ def search_page(query: str, results: list[DirectoryAgency]) -> str:
 
 
 PRO_CSS = """<style>
-.pro-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,470px);gap:clamp(32px,5vw,64px);align-items:center;padding-top:40px}
+.pro-hero{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(32px,5vw,64px);align-items:center;padding-top:40px}
 @media(max-width:980px){.pro-hero{grid-template-columns:1fr}}
 .pro-kicker{display:inline-block;background:#14473A;color:#9FD9B8;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
 .pro-hero h1{font-size:clamp(40px,5.4vw,64px);margin:18px 0 0;max-width:15ch}
@@ -824,6 +824,12 @@ PRO_CSS = """<style>
 .pro-find button{font:inherit;font-weight:700;border:0;border-radius:12px;background:var(--leaf);color:var(--leaf-ink);padding:0 20px;min-height:48px;cursor:pointer}
 .pro-find .suggest{color:var(--ink)}
 .pro-small{font-size:13.5px;color:#9FD9B8;margin:12px 0 0}
+.pro-laptop{margin:0}.pro-laptop .screen{background:#0E1714;border-radius:16px 16px 0 0;padding:12px 12px 14px;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.pro-laptop .screen i{display:block;width:6px;height:6px;border-radius:50%;background:#2A3833;margin:0 auto 8px}
+.pro-laptop img{display:block;width:100%;height:auto;border-radius:4px;aspect-ratio:16/10;background:var(--paper)}
+.pro-laptop .base{height:14px;margin:0 -5%;background:linear-gradient(#C9D3CE,#9FAEA7);border-radius:0 0 14px 14px;position:relative}
+.pro-laptop .base:before{content:"";position:absolute;left:42%;right:42%;top:0;height:5px;background:#8E9C96;border-radius:0 0 6px 6px}
+.pro-laptop figcaption{font-size:13px;color:var(--mint);margin-top:14px;text-align:center}
 .pro-card{background:#fff;color:var(--ink);border-radius:20px;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .pro-card .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.pro-card .kpis div{background:var(--paper);border-radius:10px;padding:10px}
 .pro-card .kpis b{font-size:22px;display:block}.pro-card .kpis span{font-size:12px;color:var(--stone)}
@@ -937,12 +943,10 @@ def agencies_page(agency: DirectoryAgency | None = None) -> str:
                  f'<p>{e(where)} · SIREN {e(agency.siren or "")}</p><a class="btn" href="{e(claim_href)}">C\'est mon agence</a></div>')
     else:
         yours = find + '<p class="pro-small">Gratuit · sans engagement · aucune commission sur vos ventes ou vos locations</p>'
-    example = ('<div class="pro-card" aria-label="Exemple d\'espace agence"><div style="display:flex;gap:12px;align-items:center">'
-               '<div style="width:52px;height:52px;border-radius:12px;background:var(--mist)"></div><div><b class="d" style="font-size:19px">'
-               'Lumière Immobilier</b><div class="ok">● Agence vérifiée sur Immo100</div></div></div><div class="kpis">'
-               '<div><b class="d">412</b><span>vues de la fiche</span></div><div><b class="d">9</b><span>demandes</span></div>'
-               '<div><b class="d">3</b><span>vendeurs</span></div></div><p class="note">Exemple d\'espace agence (données fictives). '
-               'Votre logo, vos annonces, vos horaires, et les demandes qui arrivent avec le projet du client.</p></div>')
+    example = (f'<figure class="pro-laptop"><div class="screen"><i></i><img src="{e(immo100.asset_url("espace-agence.jpg"))}" '
+               f'width="1600" height="1000" alt="L\'espace agence Immo100 : premiers pas, vues de la fiche, demandes reçues, scans des QR, '
+               f'dernières demandes et Bob, l\'assistant commercial" loading="eager"></div><div class="base"></div>'
+               f'<figcaption>Votre espace agence (exemple, données fictives)</figcaption></figure>')
     body = f"""{PRO_CSS}<div class="dark hero"><div class="wrap">{header(dark=True)}<main id="contenu" class="pro-hero">
 <div><span class="pro-kicker">Pour les agences de Lyon et de Rennes</span>
 <h1 class="d">Votre agence est déjà sur Immo100. Prenez-en les commandes.</h1>
