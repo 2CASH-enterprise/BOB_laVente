@@ -443,7 +443,7 @@ def test_dashboard_has_the_immo100_section_and_magic_rubrique():
     html = (ROOT / "static" / "dashboard" / "index.html").read_text()
     assert 'data-tab="immo100"' in html and 'id="tab-immo100"' in html and 'class="hidden" onclick="showTab(\'immo100\')"' in html
     assert 'pendingTab = magicRubrique === "immo100" ? "immo100" : "integrations";' in html
-    assert '"overview", "immo100", "immokit", "conversations"' in html and "loadImmoLink();" in html
+    assert '"overview", "immo100", "immokit", "communication", "conversations"' in html and "loadImmoLink();" in html
     assert "Vos 10 premières conversations sont offertes." in html
     section = html[html.index('<section id="tab-immo100"'):html.index('<section id="tab-conversations"')]
     assert "€" not in section  # aucun prix tant que l'offre n'est pas décidée

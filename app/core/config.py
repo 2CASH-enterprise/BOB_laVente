@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     naomy_allowed_host: str = "agenc-ai.com"
     naomy_allowed_path: str = "/naomy/api/bob/"
     naomy_base_url: str = "https://agenc-ai.com/naomy"
+    # Lot 152 — contrat « Espace » v1 (Naomy dans l'espace Immo100). Éteint tant que Naomy n'a pas ouvert ses routes.
+    naomy_espace_enabled: bool = False
     naomy_whatsapp_number: str = ""
     # Lot 130 b — numéro AgenC'AI par pays pour les liens de prospection (« PAYS=+numéro », séparés par des virgules) ;
     # pays absent : naomy_whatsapp_number (+33). Le +225 est servi par Naomy depuis son lot 9g (24/11).

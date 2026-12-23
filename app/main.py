@@ -62,6 +62,7 @@ from app.api.formations import router as formations_router  # lot 139
 from app.api.immo100 import router as immo100_router  # lot 140
 from app.api.superadmin.immo100 import router as superadmin_immo100_router  # lot 140
 from app.api.immo100_space import router as immo100_space_router  # lot 141
+from app.api.espace import router as espace_router  # lot 152
 from app.api.superadmin.immo100_journal import router as superadmin_journal_router  # lot 142
 from app.api.assistant import router as assistant_router  # lot 146
 from app.core.config import get_settings
@@ -184,6 +185,7 @@ app.include_router(formations_router)  # lot 139
 app.include_router(immo100_router)  # lot 140
 app.include_router(superadmin_immo100_router)  # lot 140
 app.include_router(immo100_space_router)  # lot 141
+app.include_router(espace_router)  # lot 152
 app.include_router(superadmin_journal_router)  # lot 142
 app.include_router(assistant_router)  # lot 146
 

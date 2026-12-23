@@ -904,11 +904,33 @@
   .immo-kpi { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
   .immo-kpi b { display: block; font-size: 28px; font-weight: 800; margin-top: 4px; font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; color: var(--text); }
   .immo-kpi span, .immo-kpi small { color: var(--muted); font-size: 13px; }
-  .immo-home-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; }
+  .immo-home-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }  /* lot 152 */
   @media (max-width: 900px) { .immo-home-grid { grid-template-columns: 1fr; } }
   .immo-bob { background: #0A4F45; color: #FFFFFF; border-radius: var(--radius); padding: 20px; }
   .immo-bob p { color: #CBEBDA; margin: 6px 0 12px; font-size: 13.5px; }
   .immo-bob button { background: #2FD16B; color: #0A2E28; border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; font: inherit; font-weight: 700; }
+  /* Lot 152 — un seul espace pour tous les agents : « À faire aujourd'hui », « Votre équipe », « Communication ». */
+  .immo-todo { margin-bottom: 14px; }
+  .immo-todo-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+  .immo-todo-row > span:nth-child(2) { flex: 1; }
+  .agent-tag { display: inline-block; min-width: 54px; text-align: center; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #E6F4EC; color: #0A4F45; }
+  .agent-tag.naomy { background: #FCE9F1; color: #9D174D; }
+  .immo-team { display: flex; flex-direction: column; gap: 12px; }
+  .immo-team-title { font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; font-size: 17px; font-weight: 700; }
+  .immo-agent { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+  .immo-agent p { color: var(--muted); margin: 2px 0 10px; font-size: 13px; }
+  .immo-agent-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--accent); }
+  .immo-agent-soon { border: 1px dashed var(--border); border-radius: var(--radius); padding: 14px 16px; font-size: 13px; color: var(--muted); }
+  .immo-steps { display: flex; flex-direction: column; gap: 12px; }
+  .immo-step { display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+  .immo-step > b:first-child { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: #E6F4EC; color: #0A4F45; display: flex; align-items: center; justify-content: center; }
+  .immo-step > div { flex: 1; }
+  .immo-step small { display: block; color: var(--muted); font-size: 13px; }
+  .immo-never { background: #0A4F45; color: #FFFFFF; border-radius: var(--radius); padding: 20px 22px; }
+  .immo-never ul { margin: 10px 0 0; padding-left: 18px; color: #CBEBDA; font-size: 14px; line-height: 1.6; }
+  .immo-comm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  @media (max-width: 900px) { .immo-comm-grid { grid-template-columns: 1fr; } }
+  .nav-count { margin-left: auto; background: #2FD16B; color: #0A2E28; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 700; }
   .immo-move { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #E3F3EC; color: #0A4F45; border: 1px solid #C9E6D7; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-weight: 600; }
 </style>
 </head>
@@ -1194,6 +1216,11 @@
     </section>
     <section id="tab-immokit" class="hidden">
       <template class="page-tip-src">Vos supports imprimés et numériques avec leur QR code : chacun mène à votre fiche Immo100. Les scans sont comptés sans aucune donnée personnelle, et un rapport vous est envoyé le 1er de chaque mois.</template>
+    </section>
+    <!-- Lot 152 : Naomy dans l'espace Immo100 (rubrique « Communication ») -->
+    <section id="tab-communication" class="hidden">
+      <template class="page-tip-src">Naomy, votre community manager, prépare vos posts Facebook et Instagram. Vous validez chaque post avant sa publication.</template>
+      <div id="immo-communication"></div>
     </section>
     <section id="tab-conversations" class="hidden">
       <div id="conv-list">
@@ -3438,11 +3465,12 @@ function showTab(name) {
   // Sur l'accueil, le message de bienvenue tient lieu de titre.
   document.querySelector(".page-head").classList.toggle("hidden", name === "overview");
   closeSidebar();
-  ["overview", "immo100", "immokit", "conversations", "leads", "customers", "complaints", "products", "orders", "pige", "appointments", "quotes", "contracts", "reports", "team", "integrations", "knowledge", "bob", "settings"].forEach((t) =>
+  ["overview", "immo100", "immokit", "communication", "conversations", "leads", "customers", "complaints", "products", "orders", "pige", "appointments", "quotes", "contracts", "reports", "team", "integrations", "knowledge", "bob", "settings"].forEach((t) =>
     document.getElementById("tab-" + t).classList.toggle("hidden", t !== name)
   );
   if (name === "overview") loadOverview();
   if (name === "immo100") loadImmoFiche();  // lot 141
+  if (name === "communication") loadCommunication();  // lot 152
   if (name === "immokit") loadImmoKit();  // lot 148 c : « Mon kit QR » a sa propre page
   if (name === "conversations") loadConversations();
   if (name === "customers") { loadCustomers(); loadCampaignEligibleCount(); loadKit(); initCustomersDrop(); }  // lot 59 : kit et import Excel
@@ -4223,7 +4251,7 @@ async function loadOverview() {
 
 // ---- Lot 148 : Espace agence Immo100 (agences immobilières françaises) ----
 var currentBrand = null;  // var : lu par loadOverview, même si l'accueil s'affiche avant cette ligne
-const IMMO_NAV_ORDER = ["overview", "immo100", "immokit", "leads", "conversations", "pige", "products", "appointments", "customers"];
+const IMMO_NAV_ORDER = ["overview", "immo100", "immokit", "leads", "conversations", "pige", "communication", "products", "appointments", "customers"];
 
 function onImmoHost() {
   return /(^|\.)immo100\.fr$/.test(window.location.hostname) || window.location.pathname.indexOf("/espace/") === 0;
@@ -4260,6 +4288,13 @@ function applyBrand(t) {
     kitBtn.onclick = () => showTab("immokit");
     nav.appendChild(kitBtn);
   }
+  if (!document.getElementById("nav-communication")) {  // lot 152 : Naomy, rubrique de l'espace Immo100
+    const comBtn = document.createElement("button");
+    comBtn.id = "nav-communication"; comBtn.dataset.tab = "communication"; comBtn.dataset.label = "Communication";
+    comBtn.innerHTML = '<span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></span>Communication<span class="nav-count hidden" id="nav-communication-count"></span>';
+    comBtn.onclick = () => showTab("communication");
+    nav.appendChild(comBtn);
+  }
   const oldOnb = document.getElementById("onboarding-card");  // lot 148 f : « Premiers pas » passe sous le nom de l'agence
   if (oldOnb) { oldOnb.remove(); loadOnboarding(); }
   const kitCard = document.getElementById("immo-kit");  // le kit quitte « Ma fiche Immo100 » pour sa page
@@ -4285,6 +4320,66 @@ function renderImmoBob() {
        <p>Chasse aux mandats, qualification, relances et avis de valeur : Bob prépare, vous décidez.</p><button onclick="showTab('pige')">Ouvrir</button>`;
 }
 
+// Lot 152 — un seul espace pour tous les agents (contrat « Espace » v1) : les agents autres que Bob passent par Bob,
+// de serveur à serveur. Le navigateur ne voit jamais leurs routes.
+var immoEspace = null;
+var immoTodo = [];
+const AGENT_STATES = { BIENTOT: "Bientôt disponible", A_ACTIVER: "À activer", A_RELIER: "Facebook et Instagram à relier",
+  ACTIF: "Active", PAUSE: "En pause", INDISPONIBLE: "Momentanément indisponible" };
+
+async function loadEspace() {
+  try { immoEspace = await api("/api/v1/tenants/me/espace"); } catch (e) { immoEspace = { agents: [], a_faire: [] }; }
+  const count = document.getElementById("nav-communication-count");
+  if (count) { const n = immoEspace.a_faire.length; count.textContent = String(n); count.classList.toggle("hidden", !n); }
+  return immoEspace;
+}
+
+function renderImmoTodo(today, esp) {
+  immoTodo = [];
+  ((esp && esp.a_faire) || []).forEach((a) => {
+    const main = a.actions.find((x) => x.principale) || a.actions[0];
+    immoTodo.push({ agent: "Naomy", text: a.titre, action: main ? main.libelle : "Voir", primary: true, go: () => showTab("communication") });
+  });
+  ((today && today.todo) || []).forEach((x) => {
+    immoTodo.push({ agent: "Bob", text: x.text, action: x.action, primary: false,
+      go: () => { showTab("pige"); showAssistant(AS_PANE_OF[x.mission] || "today"); } });
+  });
+  const rows = immoTodo.map((x, i) => `<div class="immo-todo-row"><span class="agent-tag ${x.agent === "Naomy" ? "naomy" : ""}">${esc(x.agent)}</span><span>${esc(x.text)}</span>
+      <button class="action ${x.primary ? "" : "secondary"}" style="padding: 6px 12px;" onclick="immoTodoGo(${i})">${esc(x.action)}</button></div>`).join("");
+  const empty = today ? "Rien à faire pour l'instant. Les actions de vos agents arrivent ici chaque jour."
+    : "Les actions du jour de Bob arrivent ici dès qu'il est activé : annonces à appeler, relances à valider, avis de valeur à préparer.";
+  return `<div class="card immo-todo"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px;"><strong style="font-size: 16px;">À faire aujourd'hui</strong>
+      ${immoTodo.length ? `<span style="color: var(--muted); font-size: 12.5px;">${immoTodo.length} action${immoTodo.length > 1 ? "s" : ""}</span>` : ""}</div>
+      ${rows || `<p style="color: var(--muted); font-size: 13.5px; margin: 8px 0 0;">${empty}</p>`}</div>`;
+}
+
+function immoTodoGo(i) { if (immoTodo[i]) immoTodo[i].go(); }
+
+function renderImmoAgents(esp) {
+  return ((esp && esp.agents) || []).map((a) => `<div class="immo-agent"><strong style="font-size: 16px;">${esc(a.nom)}</strong><p>${esc(a.role)}</p>
+      <div class="immo-agent-foot"><span>● ${esc(AGENT_STATES[a.etat] || AGENT_STATES.INDISPONIBLE)}</span><button class="action secondary" style="padding: 6px 12px;" onclick="showTab('communication')">${a.etat === "ACTIF" ? "Ouvrir" : "Découvrir"}</button></div></div>`).join("");
+}
+
+async function loadCommunication() {
+  const box = document.getElementById("immo-communication");
+  const esp = await loadEspace();
+  const naomy = esp.agents.find((a) => a.code === "NAOMY");
+  const etat = naomy ? naomy.etat : "BIENTOT";
+  const soon = '<span class="pill tone-info">Bientôt disponible</span>';
+  const intro = `<p style="color: var(--muted); max-width: 80ch; margin: 0 0 18px;">Naomy, votre community manager, prépare des posts Facebook et Instagram pour vos biens, vos baisses de prix et les articles du journal Immo100 de votre quartier. Chaque post respecte les mentions obligatoires des annonces, et vous le validez avant qu'il parte.</p>`;
+  if (etat === "ACTIF") {
+    box.innerHTML = `${intro}<div class="card">Naomy est active. Vos posts à valider arrivent ici${esp.a_faire.length ? ` : ${esp.a_faire.length} en attente` : ""}.</div>`;
+    return;
+  }
+  const note = etat === "INDISPONIBLE" ? `<div class="card" style="margin-bottom: 14px;">Naomy est momentanément indisponible. Réessayez dans quelques minutes.</div>` : "";
+  box.innerHTML = `${intro}${note}<div class="immo-comm-grid"><div class="immo-steps">
+      <div class="immo-step"><b>1</b><div><strong>Activer Naomy</strong><small>Dans cet espace, avec votre connexion actuelle.</small></div>${soon}</div>
+      <div class="immo-step"><b>2</b><div><strong>Relier votre Page Facebook et votre compte Instagram</strong><small>Une fenêtre Facebook s'ouvre pour donner votre accord, puis vous revenez ici.</small></div></div>
+      <div class="immo-step"><b>3</b><div><strong>Valider vos premiers posts</strong><small>Naomy vous propose ses premiers posts dans « À valider ».</small></div></div></div>
+    <div class="immo-never"><strong style="font-size: 18px;">Ce que Naomy ne fait jamais</strong><ul><li>Publier sans votre accord</li><li>Retoucher les photos de vos biens</li>
+      <li>Donner l'adresse exacte d'un bien, sauf si vous le demandez</li><li>Inventer un chiffre, un avis ou un témoignage</li><li>Montrer une donnée de vos clients</li></ul></div></div>`;
+}
+
 async function loadImmoHome() {
   const box = document.getElementById("immo-home");
   let h;
@@ -4293,8 +4388,9 @@ async function loadImmoHome() {
   if (kitNav) kitNav.classList.toggle("hidden", !h.linked);
   const top = document.getElementById("immo-home-top");
   if (!h.linked) { box.classList.add("hidden"); top.classList.add("hidden"); return; }
-  let relances = null;
-  try { const t = await api("/api/v1/assistant/today"); if (t.available) relances = t.relances; } catch (e) {}
+  let relances = null, today = null;
+  const [t, esp] = await Promise.all([api("/api/v1/assistant/today").catch(() => null), loadEspace()]);
+  if (t && t.available) { relances = t.relances; today = t; }
   const kpi = (label, value, sub) => `<div class="immo-kpi"><span>${esc(label)}</span><b>${esc(value)}</b><small>${esc(sub)}</small></div>`;
   const when = (iso) => iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
   const recent = h.recent.length ? h.recent.map((r) => `<div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px;">
@@ -4305,9 +4401,10 @@ async function loadImmoHome() {
       <div style="color: var(--muted); margin-top: 4px;">${h.verified ? '<strong style="color: var(--accent);">● Agence vérifiée sur Immo100</strong>' : "Fiche Immo100"}</div></div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;"><a class="action secondary" href="${esc(h.url)}" target="_blank" rel="noopener" style="text-decoration: none;">Voir ma fiche publique</a><button class="action" onclick="showTab('products')">Ajouter un bien</button></div>`;
   top.classList.remove("hidden");
-  box.innerHTML = `<div class="immo-kpis">${kpi("Vues de votre fiche", h.views_month, "ce mois-ci")}${kpi("Demandes reçues", h.requests_month, `dont ${h.sellers_month} vendeur${h.sellers_month > 1 ? "s" : ""}`)}${h.scans_month != null ? kpi("Scans de vos QR", h.scans_month, "ce mois-ci") : ""}${relances != null ? kpi("Relances à valider", relances, "Bob, votre assistant") : ""}</div>
+  box.innerHTML = `${renderImmoTodo(today, esp)}<div class="immo-kpis">${kpi("Vues de votre fiche", h.views_month, "ce mois-ci")}${kpi("Demandes reçues", h.requests_month, `dont ${h.sellers_month} vendeur${h.sellers_month > 1 ? "s" : ""}`)}${h.scans_month != null ? kpi("Scans de vos QR", h.scans_month, "ce mois-ci") : ""}${relances != null ? kpi("Relances à valider", relances, "Bob, votre assistant") : ""}</div>
     <div class="immo-home-grid"><div class="card" style="margin: 0;"><strong style="font-size: 16px;">Dernières demandes</strong>${recent}</div>
-      <div class="immo-bob" id="immo-bob-box"></div></div>`;
+      <div class="immo-team"><span class="immo-team-title">Votre équipe</span><div class="immo-bob" id="immo-bob-box"></div>${renderImmoAgents(esp)}
+        <div class="immo-agent-soon"><strong style="color: var(--text);">D'autres agents bientôt</strong><br>Chaque nouvel agent arrive ici, dans le même espace, avec la même connexion.</div></div></div>`;
   renderImmoBob();
   box.classList.remove("hidden");
 }
