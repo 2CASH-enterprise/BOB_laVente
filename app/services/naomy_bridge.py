@@ -186,6 +186,11 @@ def product_view(product, insurance: bool, category_name: str | None = None) -> 
     if product.vehicle:
         sheet.update(product.vehicle)
     compare_at = sheet.pop("compare_at_price", None)
+    # Lot 151 — champs privés du mandat (lot 146) : jamais envoyés à Naomy.
+    from app.services.product_sheets import PRIVATE_FIELDS
+
+    for key in PRIVATE_FIELDS:
+        sheet.pop(key, None)
     view = {"id": str(product.id), "reference": product.sku, "nom": product.name, "description": product.description,
             "categorie_bob": product.bob_category, "rayon": category_name, "actif": bool(product.active),
             "fiche": sheet, "photos": photos_view(product), "modifie_le": iso(product.updated_at or product.created_at)}
