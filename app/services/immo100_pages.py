@@ -35,7 +35,11 @@ a{color:var(--pine)}a:hover{color:var(--ink)}
 .top nav a.pro{padding:9px 15px;border:1.5px solid currentColor;border-radius:12px}
 .dark{background:var(--pine);color:#fff}.dark .brand small{color:#9FD9B8}.dark a{color:#fff}.dark .top nav a.pro{color:var(--leaf)}
 @media(max-width:480px){.brand small{display:none}}
-@media(max-width:760px){.top nav a.opt{display:none}.top nav{gap:14px}.top nav a.pro{padding:7px 11px;font-size:14px}}
+.top{position:relative}.menu-btn{display:none;margin-left:auto;background:none;border:1.5px solid currentColor;border-radius:12px;color:inherit;width:44px;height:44px;align-items:center;justify-content:center;cursor:pointer}
+.dark .menu-btn{color:#fff;border-color:rgba(255,255,255,.45)}
+@media(max-width:760px){.menu-btn{display:inline-flex}.top nav{display:none;position:absolute;right:0;top:calc(100% - 10px);z-index:20;flex-direction:column;align-items:stretch;gap:0;min-width:230px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 18px 40px rgba(10,46,40,.22)}
+.top nav.open{display:flex}.top nav a,.dark .top nav a{display:block;color:var(--ink);padding:12px 14px;border-radius:10px;font-size:16px}.top nav a:hover{background:var(--mist)}
+.top nav a.pro,.dark .top nav a.pro{border:0;margin-top:4px;background:var(--pine);color:#fff;text-align:center;padding:12px 14px;font-size:16px}}
 h1{margin:0;font-weight:800;line-height:.98}
 .hero h1{font-size:clamp(40px,6.2vw,76px)}
 .page h1{font-size:clamp(36px,5vw,64px);line-height:1}
@@ -270,8 +274,19 @@ def header(dark: bool = False) -> str:
     links = "".join(f'<a class="opt" href="{e(immo100.place_url(slug))}">{e(c["label"])}</a>' for slug, c in CITIES.items())
     return (f'<header class="top"><a class="brand" href="{e(immo100.url())}"><img src="{e(immo100.asset_url("icone.svg"))}" '
             f'alt="" width="38" height="38"><span><b class="d">Immo100</b><small>L\'annuaire des agences immobilières</small>'
-            f'</span></a><nav aria-label="Navigation principale">{links}<a class="opt" href="{e(immo100.url("journal/"))}">Le journal</a>'
-            f'<a class="opt" href="{e(immo100.url("classement/"))}">Comment nous classons</a><a class="pro" href="{e(immo100.url("agences/"))}">Vous êtes une agence</a></nav></header>')
+            f'</span></a><button class="menu-btn" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-nav">'
+            f'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/>'
+            f'<circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></button>'
+            f'<nav id="menu-nav" aria-label="Navigation principale">{links}<a class="opt" href="{e(immo100.url("journal/"))}">Le journal</a>'
+            f'<a class="pro" href="{e(immo100.url("agences/"))}">Vous êtes une agence</a></nav></header>' + MENU_SCRIPT)
+
+
+# Lot 150 c : sur téléphone, le menu s'ouvre par un bouton « trois points » (« Comment nous classons » reste dans le pied de page).
+MENU_SCRIPT = """<script>(function(){var b=document.querySelector('.top .menu-btn'),n=document.getElementById('menu-nav');if(!b||!n)return;
+function set(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.setAttribute('aria-label',o?'Fermer le menu':'Ouvrir le menu');}
+b.addEventListener('click',function(ev){ev.stopPropagation();set(!n.classList.contains('open'));});
+document.addEventListener('click',function(ev){if(!n.contains(ev.target))set(false);});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){set(false);b.focus();}});})();</script>"""
 
 
 def layout(*, title: str, description: str, canonical: str, body: str, jsonld: list | None = None,
@@ -927,11 +942,11 @@ def agencies_page(agency: DirectoryAgency | None = None) -> str:
     rows = "".join(f'<tr><td>{e(a)}</td><td><span class="no" aria-label="non">✕</span> {e(b)}</td>'
                    f'<td><span class="yes" aria-label="oui">✓</span> {e(c)}</td></tr>' for a, b, c in PRO_COMPARE)
     faq = "".join(f'<div><b>{e(a)}</b><p>{e(b)}</p></div>' for a, b in PRO_FAQ)
-    find = (f'<div class="pro-find"><form id="find-agency" class="find" action="{e(immo100.url("recherche/"))}" method="get" role="search">'
+    find = (f'<div class="pro-find" id="ma-fiche"><form id="find-agency" class="find" action="{e(immo100.url("recherche/"))}" method="get" role="search">'
             f'<label for="find-q" class="skip">Nom de votre agence</label><input id="find-q" name="q" maxlength="80" autocomplete="off" '
             f'placeholder="Nom de votre agence ou quartier" aria-controls="find-list" aria-expanded="false">'
             f'<button type="submit">Trouver ma fiche</button></form><ul class="suggest" id="find-list" hidden></ul></div>')
-    claim_href = immo100.url("agences/#trouver")
+    claim_href = "#ma-fiche"  # page générique : remonte à la recherche « Trouver ma fiche » (curseur dans le champ)
     if agency is not None and immo100.verified(agency):
         yours = (f'<div class="pro-yours"><b class="d">{e(agency.name)} : votre fiche est déjà vérifiée.</b>'
                  f'<p>Retrouvez vos demandes, votre kit QR et vos outils dans votre espace agence.</p>'
@@ -966,7 +981,7 @@ def agencies_page(agency: DirectoryAgency | None = None) -> str:
 <div><b class="n d">1</b><span><b>Retrouvez votre fiche</b><p>Par le nom de l'agence ou le quartier.</p></span></div>
 <div><b class="n d">2</b><span><b>Cliquez sur « C'est mon agence »</b><p>Un code à l'adresse de l'agence, ou votre carte professionnelle.</p></span></div>
 <div><b class="n d">3</b><span><b>Votre espace s'ouvre</b><p>Logo, horaires, annonces : votre fiche affiche « Agence vérifiée ».</p></span></div>
-{('<a class="btn" href="' + e(claim_href) + '">C&#39;est mon agence</a>') if agency is not None and not immo100.verified(agency) else ""}</div>
+{('<a class="btn" href="' + e(claim_href) + '">C&#39;est mon agence</a>') if agency is not None and not immo100.verified(agency) else ('<a class="btn" href="#ma-fiche">Trouver ma fiche</a>' if agency is None else "")}</div>
 <div class="pro-faq"><h2 class="d" style="font-size:clamp(28px,3vw,34px);margin:0 0 6px">Vos questions</h2>{faq}
 <p class="note" style="margin-top:10px"><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a></p></div></section>
 <section class="pro-end"><div style="flex:1 1 320px"><h2 class="d">Vos concurrents du quartier sont aussi sur Immo100.</h2>
@@ -975,7 +990,12 @@ def agencies_page(agency: DirectoryAgency | None = None) -> str:
     return layout(title="Vous êtes une agence immobilière ? · Immo100",
                   description="Votre agence est déjà dans l'annuaire Immo100 : revendiquez votre fiche gratuitement, passez en tête "
                               "de votre quartier et recevez toutes les demandes de vos clients.",
-                  canonical=immo100.url("agences/"), body=body, robots="noindex,follow" if agency is not None else "index,follow")
+                  canonical=immo100.url("agences/"), body=body + (FOCUS_FIND if agency is None else ""),
+                  robots="noindex,follow" if agency is not None else "index,follow")
+
+
+FOCUS_FIND = """<script>document.querySelectorAll('a[href="#ma-fiche"]').forEach(function(a){a.addEventListener('click',function(ev){
+var q=document.getElementById('find-q');if(!q)return;ev.preventDefault();q.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){q.focus();},350);});});</script>"""
 
 
 def ranking_page() -> str:

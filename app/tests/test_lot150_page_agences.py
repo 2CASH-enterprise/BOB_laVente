@@ -98,3 +98,18 @@ async def test_hero_shows_the_agency_space_on_a_laptop(client):
     assert "pro-card" not in html.split("</style>", 2)[-1]  # l'ancienne carte d'exemple a disparu
     img = await client.get("/immo100/static/espace-agence.jpg")
     assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg" and img.content[:3] == b"\xff\xd8\xff"
+
+
+@pytest.mark.asyncio
+async def test_menu_and_claim_button(client, db_session):
+    """Lot 150 c : « Comment nous classons » quitte le menu du haut (reste dans le pied de page) ; menu « trois points » sur
+    téléphone ; « Revendiquer ma fiche » remonte à la recherche (page générique) ou mène à la revendication (page adressée)."""
+    html = (await client.get("/immo100/")).text
+    top = html[html.index('<header class="top">'):html.index("</header>")]
+    assert "Comment nous classons" not in top and 'class="menu-btn"' in top and 'aria-controls="menu-nav"' in top
+    assert "Comment nous classons les agences</a>" in html  # pied de page (L111-7)
+    page = (await client.get("/immo100/agences/")).text
+    assert 'href="#ma-fiche">Revendiquer ma fiche</a>' in page and 'id="ma-fiche"' in page and "q.focus()" in page
+    a = await agency(db_session, status="VALIDATED", email="contact@lumiere.fr")
+    mine = (await client.get(f"/immo100/agences/?fiche={a.slug}")).text
+    assert f'href="{immo100.claim_url(a)}">Revendiquer ma fiche</a>' in mine
