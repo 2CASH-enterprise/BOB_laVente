@@ -187,9 +187,21 @@ async def immo100_place(db, tenant) -> dict | None:
     if agency is None:
         return None
     zone = all_zones().get(agency.zone or "")
-    return {"ville": agency.city, "ville_libelle": immo100.city_label(agency.city), "zone": agency.zone,
+    from app.services.property_ad import agency_identity
+
+    identity = await agency_identity(db, tenant)  # lot 154 (contrat 1.11) : ligne de l'agence au bas des annonces
+    return {"raison_sociale": identity["raison_sociale"], "siren": identity["siren"],
+            "carte_professionnelle": identity["carte_professionnelle"], "garant": identity["garant"],
+            "identite_complete": identity["complete"], "identite_manquants": identity["manquants"],
+            "ville": agency.city, "ville_libelle": immo100.city_label(agency.city), "zone": agency.zone,
             "zone_libelle": zone.get("label") if zone else None, "fiche": immo100.agency_url(agency),
             "verifiee": immo100.verified(agency)}
+
+
+def _annonce(product):
+    from app.services import property_ad
+
+    return property_ad.build(product)
 
 
 def photos_view(product) -> dict:
@@ -211,7 +223,9 @@ def product_view(product, insurance: bool, category_name: str | None = None) -> 
         sheet.pop(key, None)
     view = {"id": str(product.id), "reference": product.sku, "nom": product.name, "description": product.description,
             "categorie_bob": product.bob_category, "rayon": category_name, "actif": bool(product.active),
-            "fiche": sheet, "photos": photos_view(product), "modifie_le": iso(product.updated_at or product.created_at)}
+            "fiche": sheet, "photos": photos_view(product), "modifie_le": iso(product.updated_at or product.created_at),
+            # Contrat 1.11 (lot 154) : mentions d'annonce typées d'un bien immobilier (null pour tout autre produit).
+            "annonce": _annonce(product)}
     if insurance:
         view.update(prix=None, prix_barre=None, stock=None)
     else:
@@ -372,6 +386,15 @@ def collect_events(session) -> None:
             if obj.id is None:
                 obj.id = uuid.uuid4()
             add_event(session, obj.tenant_id, "produit.cree", {"produit_id": str(obj.id)}, product_id=obj.id)
+        # Contrat 1.11 (lot 154) : première mise en ligne d'un bien immobilier disponible (ancien = null).
+        from app.services.product_sheets import PROPERTY_CATEGORIES, estate_status
+
+        if isinstance(obj, Product) and obj.tenant_id and obj.bob_category in PROPERTY_CATEGORIES and obj.active \
+                and estate_status(obj) == "Disponible":
+            if obj.id is None:
+                obj.id = uuid.uuid4()
+            add_event(session, obj.tenant_id, "bien.statut_modifie",
+                      {"produit_id": str(obj.id), "ancien": None, "nouveau": "DISPONIBLE"}, product_id=obj.id)
     for obj in list(session.dirty):
         if isinstance(obj, Tenant):
             state = inspect(obj)
@@ -417,6 +440,15 @@ def collect_events(session) -> None:
             before, after = _estate_states(obj, sheet, stock)
             if before != after:
                 emit("bien.statut_modifie", {"ancien": before, "nouveau": after})
+        # Contrat 1.11 (lot 154) : un bien disponible dont l'annonce devient complète (sort des « Biens sans post »).
+        if obj.bob_category in PROPERTY_CATEGORIES and (sheet or price) and obj.active:
+            from app.services import property_ad
+            from app.services.product_sheets import estate_status
+
+            old = property_ad.old_view(obj, sheet[0] if sheet and isinstance(sheet[0], dict) else obj.sheet,
+                                       price[0] if price else None)
+            if estate_status(obj) == "Disponible" and not property_ad.is_complete(old) and property_ad.is_complete(obj):
+                emit("bien.annonce_complete")
         studio, worn = _change(state, "image_status"), _change(state, "worn_status")
         if studio and studio[1] == "DONE" and studio[0] != "DONE":
             emit("produit.photo_prete", {"type": "studio"})

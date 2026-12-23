@@ -171,9 +171,9 @@ PROPERTY_CATEGORIES: dict[str, dict] = {
         "questions": [],
     },
 }
-_DPE_CLASSES = ["A", "B", "C", "D", "E", "F", "G", "Vierge / non soumis"]
+_DPE_CLASSES = ["A", "B", "C", "D", "E", "F", "G", "DPE vierge", "Non soumis"]  # lot 154 : vierge et non soumis séparés
 FIELD_OPTIONS = {  # lot 79 : valeurs imposées (listes dans le tableau de bord)
-    "transaction": ["Vente", "Location"], "dpe": _DPE_CLASSES, "ges": _DPE_CLASSES,
+    "transaction": ["Vente", "Location"], "dpe": _DPE_CLASSES, "ges": _DPE_CLASSES[:7],
     "furnished": ["Meublé", "Vide"], "elevator": ["Oui", "Non"],
     "mandate_type": ["Simple", "Exclusif", "Semi-exclusif"],
 }
@@ -381,6 +381,12 @@ def normalize_sheet(code: str | None, raw: dict | None) -> dict | None:
         return None
     allowed = {key for key, _, _ in fields_of(code)}
     sheet = {}
+    typed: dict = {}
+    if code in PROPERTY_CATEGORIES:  # lot 154 : mentions d'annonce en champs typés (contrat 1.11)
+        from app.services import property_ad
+
+        typed = property_ad.clean_ad_fields(raw)
+        allowed -= set(property_ad.AD_FIELDS)
     for key, value in raw.items():
         if key not in allowed or value is None:
             continue
@@ -415,6 +421,7 @@ def normalize_sheet(code: str | None, raw: dict | None) -> dict | None:
         text = str(value).strip()[:MAX_VALUE]
         if text:
             sheet[key] = text
+    sheet.update(typed)
     return sheet or None
 
 

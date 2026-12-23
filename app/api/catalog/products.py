@@ -144,7 +144,7 @@ async def product_sheet_definitions(
 ) -> dict:
     """Lot 78 — catégories Bob et champs de leurs fiches (formulaire du tableau de bord). Avant /{product_id}."""
     from app.models.tenant import Tenant
-    from app.services import product_sheets
+    from app.services import product_sheets, property_ad
 
     from app.services.business_type import is_real_estate, is_restaurant
 
@@ -154,7 +154,10 @@ async def product_sheet_definitions(
     return {"categories": product_sheets.definitions(estate, restaurant),
             "common_fields": product_sheets.common_definitions(estate, restaurant),
             "default_category": None if estate or restaurant else getattr(tenant, "default_bob_category", None),
-            "real_estate": estate, "restaurant": restaurant}
+            "real_estate": estate, "restaurant": restaurant,
+            # Lot 154 — mentions d'annonce en champs typés (contrat Bob ↔ Naomy 1.11)
+            "ad_fields": property_ad.ad_definitions() if estate else [],
+            "rent_control": property_ad.rent_control_lists() if estate else None}
 
 
 @router.post("/sheets/guess", dependencies=[Depends(require_role("MANAGER"))])
@@ -244,6 +247,29 @@ async def export_products_xlsx(
     raw = spreadsheet.to_xlsx("Catalogue", [h for h, _, _ in columns], rows)
     return Response(raw, media_type=spreadsheet.XLSX_MEDIA,
                     headers={"Content-Disposition": "attachment; filename=catalogue-bob.xlsx"})
+
+
+@router.get("/{product_id}/annonce")
+async def product_ad(
+    product_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Lot 154 — l'annonce d'un bien telle que Naomy la lira : complète ou non, ce qui manque, aperçu des mentions,
+    valeurs proposées pour les champs vides (lues dans les anciens textes, à confirmer par l'agence)."""
+    from app.models.tenant import Tenant
+    from app.services import property_ad
+
+    product = await ProductRepository(db).get(tenant_id=current_user.tenant_id, record_id=product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="Produit introuvable")
+    ad = property_ad.build(product)
+    if ad is None:
+        raise HTTPException(status_code=404, detail="Ce produit n'est pas un bien immobilier.")
+    identity = await property_ad.agency_identity(db, await db.get(Tenant, current_user.tenant_id))
+    return {"annonce": ad, "suggestions": property_ad.suggestions(product),
+            "apercu": property_ad.preview(ad, identity["ligne"]),
+            "identite": {"complete": identity["complete"], "manquants": identity["manquants"]}}
 
 
 @router.get("/{product_id}", response_model=ProductResponse)

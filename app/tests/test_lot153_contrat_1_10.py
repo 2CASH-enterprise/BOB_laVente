@@ -167,7 +167,8 @@ async def test_estate_status_events(db_session, site):
     await db_session.commit()
     p.sheet = {**p.sheet, "highlights": "Balcon"}  # même statut : rien
     await db_session.commit()
-    assert await statuses() == [("DISPONIBLE", "SOUS_COMPROMIS"), ("SOUS_COMPROMIS", "VENDU")]
+    # Lot 154 (contrat 1.11) : la création d'un bien disponible envoie aussi ancien = null.
+    assert await statuses() == [(None, "DISPONIBLE"), ("DISPONIBLE", "SOUS_COMPROMIS"), ("SOUS_COMPROMIS", "VENDU")]
     # Sans statut choisi, le stock décide (0 = vendu ou loué).
     rent = Product(tenant_id=agency.id, sku="L1", name="T2 à louer", price=Decimal(900), currency="EUR", stock_quantity=1,
                    bob_category="APPARTEMENT", sheet={"transaction": "Location"}, active=True)
@@ -183,7 +184,7 @@ async def test_estate_status_events(db_session, site):
     await db_session.commit()
     shoe.sheet = {"status": "Vendu"}
     await db_session.commit()
-    assert len(await statuses()) == 3
+    assert len(await statuses()) == 5
 
 
 @pytest.mark.asyncio

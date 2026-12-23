@@ -909,6 +909,20 @@
   .immo-bob { background: #0A4F45; color: #FFFFFF; border-radius: var(--radius); padding: 20px; }
   .immo-bob p { color: #CBEBDA; margin: 6px 0 12px; font-size: 13.5px; }
   .immo-bob button { background: #2FD16B; color: #0A2E28; border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; font: inherit; font-weight: 700; }
+  /* Lot 154 — mentions d'annonce d'un bien (contrat Bob ↔ Naomy 1.11). */
+  .ad-box { max-width: 1100px; margin-bottom: 10px; }
+  .ad-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .ad-grid { grid-template-columns: 1fr; } }
+  .ad-section { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+  .ad-note { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+  .ad-pre { border-color: #9FD9B8; background: #F2FBF5; }
+  .ad-tag { font-size: 10.5px; font-weight: 700; color: #0A4F45; background: #E6F4EC; border-radius: 999px; padding: 1px 7px; }
+  .ad-status { border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; font-size: 13px; }
+  .ad-status.ok { background: #E6F4EC; color: #0A4F45; }
+  .ad-status.missing { background: #FFF8E6; color: #6B5A1E; border: 1px solid #F2DFA8; }
+  .ad-status ul { margin: 6px 0; padding-left: 18px; }
+  .ad-preview { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; font-size: 12.5px; }
+  .ad-lines { background: var(--bg); border-radius: 8px; padding: 10px 12px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
   /* Lot 152 — un seul espace pour tous les agents : « À faire aujourd'hui », « Votre équipe », « Communication ». */
   .immo-todo { margin-bottom: 14px; }
   .immo-todo-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
@@ -1868,8 +1882,16 @@
             <div id="estate-activity-options" style="display: flex; gap: 14px; flex-wrap: wrap;"></div>
           </div>
           <div style="margin-bottom: 8px;">
-            <label for="estate-card" style="font-size: 12px; color: var(--muted);">Carte professionnelle (facultatif)</label>
-            <input id="estate-card" class="input" maxlength="200" placeholder="Ex. Carte T n° CPI 6901 2024 000 012 345, CCI de Lyon">
+            <label for="estate-card" style="font-size: 12px; color: var(--muted);">Carte professionnelle : numéro (obligatoire au bas de vos annonces)</label>
+            <input id="estate-card" class="input" maxlength="200" placeholder="Ex. CPI 6901 2024 000 012 345">
+          </div>
+          <div style="margin-bottom: 8px;">  <!-- lot 154 -->
+            <label for="estate-card-issuer" style="font-size: 12px; color: var(--muted);">Carte délivrée par</label>
+            <input id="estate-card-issuer" class="input" maxlength="120" placeholder="Ex. CCI Lyon Métropole">
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label for="estate-guarantor" style="font-size: 12px; color: var(--muted);">Garant financier : nom de l'organisme (obligatoire au bas de vos annonces)</label>
+            <input id="estate-guarantor" class="input" maxlength="120" placeholder="Nom de l'organisme qui garantit les fonds">
           </div>
           <div style="margin-bottom: 8px;">
             <label for="estate-address" style="font-size: 12px; color: var(--muted);">Adresse de l'agence (facultatif, imprimée sur les affiches des biens)</label>
@@ -3038,7 +3060,8 @@ function sheetFields(prefix, code, sheet) {
   const cat = sheetCategory(code);
   if (!productSheets || !cat) return `<p style="font-size: 13px; color: var(--muted);">${productSheets && productSheets.real_estate ? "Choisissez le type de bien" : productSheets && productSheets.restaurant ? "Choisissez la rubrique de la carte" : "Choisissez une catégorie"} pour remplir la fiche.</p>`;
   sheet = sheet || {};
-  const grid = (fields) => `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px;">${fields.map((f) => sheetInput(prefix, f, sheet)).join("")}</div>`;
+  const adKeys = new Set(((productSheets && productSheets.ad_fields) || []).map((f) => f.key));  // lot 154 : dans « Annonce »
+  const grid = (fields) => `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px;">${fields.filter((f) => !adKeys.has(f.key)).map((f) => sheetInput(prefix, f, sheet)).join("")}</div>`;
   const key = cat.key_fields.length ? `<div class="label" style="margin: 6px 0; font-size: 12px;">${productSheets.real_estate ? "Champs clés — honoraires obligatoires avec un prix (loi ALUR)" : "Champs clés — ce que les clients demandent le plus"}</div>${grid(cat.key_fields)}` : "";
   const more = cat.optional_fields.concat(productSheets.common_fields);
   return `${key}<details style="margin-top: 8px;"><summary style="cursor: pointer; font-size: 13px;">Plus de détails (facultatif)</summary>
@@ -3057,6 +3080,10 @@ function readSheet(prefix, code) {
       if (checked.length) sheet[f.key] = checked.join(", ");
     } else if (el && el.value.trim() !== "") sheet[f.key] = el.value.trim();
   });
+  // Lot 154 : mentions d'annonce typées ; panneau pas encore affiché → on garde celles déjà enregistrées.
+  if (document.querySelector(`input[id^="${prefix}-ad-"], select[id^="${prefix}-ad-"]`)) return Object.assign(sheet, readAd(prefix));
+  const saved = prefix.startsWith("edit-") ? ((allProducts.find((x) => `edit-${x.id}` === prefix) || {}).sheet || {}) : {};
+  ((productSheets && productSheets.ad_fields) || []).forEach((f) => { if (saved[f.key] !== undefined && saved[f.key] !== "") sheet[f.key] = saved[f.key]; });
   return sheet;
 }
 
@@ -3076,6 +3103,95 @@ function changeEditCategory(productId) {
   const box = document.getElementById(`${prefix}-sheet-box`);
   box.dataset.code = code;
   box.innerHTML = sheetFields(prefix, code, Object.assign({}, p.sheet || {}, previous));
+  if (adState[productId]) renderAdPanel(productId);  // lot 154 : les mentions dépendent du type de bien
+}
+
+// ---- Lot 154 : mentions d'une annonce immobilière (contrat Bob ↔ Naomy 1.11) ----
+// Champs typés lus par Naomy pour le bloc de mentions de ses posts (jamais par l'IA). Les valeurs proposées viennent
+// des anciens textes de la fiche, lues seulement quand c'est sûr : l'agence vérifie et enregistre.
+var adState = {};
+const AD_SECTIONS = {
+  sale: ["fees_pct", "fees_payer", "price_excl_fees"],
+  rent: ["charges_amount", "charges_kind", "deposit_amount", "tenant_fees", "inventory_fees"],
+  frame: ["rent_zone_yn", "rent_ref_m2", "rent_complement"],
+  energy: ["energy_min", "energy_max", "energy_year"],
+  condo: ["condo_yn", "condo_lots", "condo_charges_year", "condo_procedure_yn"],
+};
+
+function plainText(text) {
+  return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
+}
+
+function rentControlOf(commune) {
+  const rc = productSheets.rent_control || { full: [], partial: [] };
+  let key = plainText(commune).replace(/\b\d{5}\b/g, "").trim();
+  if (/^lyon\b/.test(key)) key = "lyon";
+  if (/^rennes\b/.test(key)) key = "rennes";
+  return rc.full.includes(key) ? "FULL" : rc.partial.includes(key) ? "PARTIAL" : "NONE";
+}
+
+async function loadAdPanel(productId) {
+  try { adState[productId] = await api(`/api/v1/products/${encodeURIComponent(productId)}/annonce`); } catch (e) { return; }
+  renderAdPanel(productId);
+}
+
+function readAd(prefix) {
+  const out = {};
+  document.querySelectorAll(`input[id^="${prefix}-ad-"], select[id^="${prefix}-ad-"]`).forEach((el) => {
+    const key = el.id.slice(prefix.length + 4);
+    if (el.value.trim() !== "") out[key] = el.value.trim();
+  });
+  return out;
+}
+
+function adInput(prefix, f, value, pre) {
+  const id = `${prefix}-ad-${f.key}`;
+  const tag = pre ? '<span class="ad-tag">prérempli</span>' : "";
+  const cls = `input${pre ? " ad-pre" : ""}`;
+  const field = f.options
+    ? `<select id="${id}" class="${cls}"><option value="">—</option>${f.options.map((o) => `<option value="${esc(o)}" ${o === String(value) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+    : `<input id="${id}" class="${cls}" ${f.kind === "text" ? "" : 'inputmode="decimal"'} placeholder="${esc(f.hint || "")}" value="${esc(value ?? "")}">`;
+  return `<div><label for="${id}" style="font-size: 12px; color: var(--muted); display: block; margin-bottom: 2px;">${esc(f.label)} ${tag}</label>${field}</div>`;
+}
+
+function renderAdPanel(productId) {
+  const box = document.getElementById(`edit-${productId}-ad-box`);
+  const state = adState[productId];
+  if (!box || !state) return;
+  const p = allProducts.find((x) => x.id === productId) || { sheet: {} };
+  const prefix = `edit-${productId}`;
+  const typed = {};  // ce qui est déjà affiché (même vidé par l'agence) l'emporte sur la fiche et les propositions
+  document.querySelectorAll(`input[id^="${prefix}-ad-"], select[id^="${prefix}-ad-"]`).forEach((el) => { typed[el.id.slice(prefix.length + 4)] = el.value.trim(); });
+  const sheet = Object.assign({}, p.sheet || {});
+  const code = (document.getElementById(`${prefix}-bob-category`) || {}).value || p.bob_category;
+  const transaction = (document.getElementById(`${prefix}-sheet-transaction`) || {}).value || sheet.transaction || "";
+  const defs = Object.fromEntries((productSheets.ad_fields || []).map((f) => [f.key, f]));
+  const valueOf = (key) => key in typed ? [typed[key], false] : (p.sheet || {})[key] !== undefined && (p.sheet || {})[key] !== "" ? [p.sheet[key], false]
+    : state.suggestions[key] !== undefined ? [state.suggestions[key], true] : ["", false];
+  const grid = (keys) => `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px;">${keys.map((k) => { const [v, pre] = valueOf(k); return adInput(prefix, defs[k], v, pre); }).join("")}</div>`;
+  const section = (title, keys, note) => `<div class="ad-section"><strong>${esc(title)}</strong>${note ? `<div class="ad-note">${esc(note)}</div>` : ""}${grid(keys)}</div>`;
+  const housing = ["APPARTEMENT", "MAISON"].includes(code);
+  const commune = valueOf("commune")[0];
+  const control = transaction === "Location" && housing ? rentControlOf(commune) : "NONE";
+  let html = section("Le bien", ["commune"], "Choisissez la commune du bien : Bob en déduit le quartier et l'encadrement des loyers.");
+  if (transaction === "Vente") html += section("Honoraires", AD_SECTIONS.sale, "Prix hors honoraires : vérifiez la valeur proposée, puis enregistrez.");
+  if (transaction === "Location") html += section("Loyer et charges", AD_SECTIONS.rent, "Le prix du bien est le loyer charges comprises.");
+  if (control !== "NONE") html += section("Encadrement des loyers", control === "PARTIAL" ? AD_SECTIONS.frame : AD_SECTIONS.frame.slice(1),
+    "Cette commune fait partie des communes où le loyer est encadré : ces mentions sont obligatoires.");
+  if (["APPARTEMENT", "MAISON", "LOCAL"].includes(code)) html += section("Diagnostic de performance énergétique", AD_SECTIONS.energy, "Classe énergie et classe climat : dans la fiche ci-dessus.");
+  if (transaction === "Vente" && housing) html += section("Copropriété", AD_SECTIONS.condo);
+  const ad = state.annonce;
+  const status = ad.complete
+    ? `<div class="ad-status ok"><strong>Annonce complète</strong><div>Toutes les mentions obligatoires sont là. Naomy peut vous proposer un post.</div></div>`
+    : `<div class="ad-status missing"><strong>Il manque ${ad.manquants.length} mention${ad.manquants.length > 1 ? "s" : ""}</strong><ul>${ad.manquants.map((m) => `<li>${esc(m)}</li>`).join("")}</ul><div>Sans elles, Naomy ne publie pas ce bien.</div></div>`;
+  const identity = state.identite.complete ? "" : `<div class="ad-note">Au bas de chaque annonce : ${esc(state.identite.manquants.join(", ").toLowerCase())}. Complétez-les dans Réglages, « Votre agence ».</div>`;
+  box.innerHTML = `<div class="ad-grid"><div><div class="label" style="margin: 6px 0; font-size: 12px;">Annonce : mentions obligatoires pour les posts de Naomy</div>${html}</div>
+    <div>${status}${identity}<div class="ad-preview"><strong>Bloc de mentions sous le post</strong><div class="ad-note">Construit par le programme, jamais par l'IA (version enregistrée).</div>
+      <div class="ad-lines">${state.apercu.map((l) => `<div>${esc(l)}</div>`).join("")}</div></div></div></div>`;
+  const tx = document.getElementById(`${prefix}-sheet-transaction`);
+  if (tx) tx.onchange = () => renderAdPanel(productId);
+  const communeInput = document.getElementById(`${prefix}-ad-commune`);
+  if (communeInput) communeInput.onchange = () => renderAdPanel(productId);
 }
 
 async function saveDefaultCategory() {
@@ -5834,6 +5950,7 @@ function renderEditPanel(productId) {
       ${p.variants && p.variants.length ? `<p style="font-size: 12px; margin: 6px 0;">Variantes (Shopify) : ${esc(variantsSummary(p.variants))}</p>` : ""}
       <div id="edit-${p.id}-sheet-box" data-code="${esc(p.bob_category || "")}" style="margin-top: 6px;">${sheetFields(`edit-${p.id}`, p.bob_category, p.sheet)}</div>
     </div>` : ""}
+    ${productSheets && productSheets.real_estate ? `<div id="edit-${p.id}-ad-box" class="ad-box"></div>` : ""}
     <div class="photo-studio" id="photo-studio-${p.id}"></div>
     <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
       <label class="file-pick"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg>
@@ -5850,6 +5967,7 @@ function renderEditPanel(productId) {
     <button class="action secondary" onclick="deleteProduct(${jsArg(p.id)})">Supprimer le produit</button>
     <span id="edit-msg-${p.id}" style="margin-left: 10px; font-size: 13px;"></span>
   `;
+  if (productSheets && productSheets.real_estate && (productSheets.ad_fields || []).length) loadAdPanel(p.id);  // lot 154
   loadPhotoStudio(p.id);  // lot 87
 }
 
@@ -7878,7 +7996,7 @@ async function previewFollowup(stage) {
 
 // ---- Lot 79 : agence immobilière — qui parle au client (loi Hoguet, loi ALUR) ----
 let estateProfile = null;
-const ESTATE_TEXT_FIELDS = { card: "estate-card", address: "estate-address", network: "estate-network", rsac: "estate-rsac", guarantee: "estate-guarantee",
+const ESTATE_TEXT_FIELDS = { card: "estate-card", card_issuer: "estate-card-issuer", guarantor: "estate-guarantor", address: "estate-address", network: "estate-network", rsac: "estate-rsac", guarantee: "estate-guarantee",
   zones: "estate-zones", mediator: "estate-mediator", fees_url: "estate-fees-url" };
 
 async function loadRealEstateProfile() {
