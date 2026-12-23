@@ -16,6 +16,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import re
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -57,9 +58,23 @@ def signature_ok(secret: str, headers, method: str, target: str, body: bytes, no
     return hmac.compare_digest(expected, given)
 
 
+def contract_role(role) -> str:
+    """Rôles du contrat : OWNER, ADMIN, AGENT (MANAGER, AGENT et VIEWER de Bob → AGENT ; Bob bloque lui-même le VIEWER)."""
+    role = str(getattr(role, "value", role) or "").upper()
+    return role if role in ("OWNER", "ADMIN") else "AGENT"
+
+
+def can_validate(role) -> bool:
+    return contract_role(role) in ("OWNER", "ADMIN")
+
+
+def can_edit(role) -> bool:
+    return str(getattr(role, "value", role) or "").upper() != "VIEWER"
+
+
 def user_header(user_id, role: str) -> str:
     """X-Bob-Utilisateur : identifiant stable et opaque + rôle, jamais d'e-mail ni de nom (demande de Naomy)."""
-    return json.dumps({"id": str(user_id), "role": str(role).upper()}, separators=(",", ":"))
+    return json.dumps({"id": str(user_id), "role": contract_role(role)}, separators=(",", ":"))
 
 
 def enabled() -> bool:
@@ -142,7 +157,7 @@ def clean_todo(data: dict) -> list[dict]:
     return out
 
 
-NAOMY = {"code": "NAOMY", "nom": "Naomy", "role": "Communication · Facebook et Instagram", "rubrique": "communication"}
+NAOMY = {"code": "NAOMY", "nom": "Naomy", "role": "Assistante CM · Facebook et Instagram", "rubrique": "communication"}
 
 
 async def view(db, tenant, user_id, role: str, sender=None) -> dict:
@@ -168,7 +183,7 @@ async def view(db, tenant, user_id, role: str, sender=None) -> dict:
                 card.update(clean_resume(resume[1]))
             if not isinstance(items, Exception) and items[0] < 400:
                 todo = clean_todo(items[1])
-    return {"agents": [card], "a_faire": todo}
+    return {"agents": [card], "a_faire": todo, "peut_valider": can_validate(role), "peut_modifier": can_edit(role)}
 
 
 # --- Lot 153 (contrat 1.10) : événement « a_faire.change » envoyé par Naomy à Bob --------------------------------------
@@ -286,3 +301,89 @@ def immo100_subscription(tenant) -> dict | None:
         return None
     return {"offre": "BETA", "naomy_incluse": True, "statut": "actif", "paye_jusqu_au": None,
             "grace_jours": bob_pause.GRACE_DAYS}
+
+
+# --- Lot 155 : la rubrique « Naomy, Assistante CM » de l'espace (Bob relaie, de serveur à serveur) ------------------
+
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+STATUTS = ("A_VALIDER", "PROGRAMMEE", "PUBLIEE")
+POST_ACTIONS = {"valider": True, "refuser": True, "autre-version": False}  # True = OWNER ou ADMIN seulement
+
+
+class ProxyError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+    def body(self) -> dict:
+        return {"erreur": self.code, "message": self.message}
+
+
+UNAVAILABLE = ProxyError(503, "indisponible", "Naomy est momentanément indisponible. Réessayez dans quelques minutes.")
+
+
+async def _ready(db, tenant):
+    from app.services import brand, naomy_bridge
+
+    if brand.of(tenant) != brand.IMMO100 or not enabled():
+        raise ProxyError(404, "indisponible", "Naomy n'est pas encore disponible dans votre espace.")
+    if await naomy_bridge.active_connection(db, tenant.id) is None:
+        raise ProxyError(409, "non_relie", "Activez d'abord Naomy.")
+
+
+def _clean_error(status: int, data: dict) -> ProxyError:
+    message = _text(data.get("message"), 300) or "Naomy n'a pas pu faire cette action."
+    return ProxyError(status if 400 <= status < 500 else 502, _text(data.get("erreur"), 40) or "erreur", message)
+
+
+async def relay(db, tenant, user_id, role, method: str, path: str, payload: dict | None = None, sender=None) -> dict:
+    """Appel signé vers Naomy pour le compte de l'agence ; erreurs de Naomy rendues telles quelles (texte simple)."""
+    await _ready(db, tenant)
+    try:
+        status, data = await call(method, path, tenant.id, user_id, role, payload, sender=sender)
+    except Unavailable:
+        raise UNAVAILABLE from None
+    if status >= 400:
+        raise _clean_error(status, data)
+    return data
+
+
+def check_id(value: str) -> str:
+    if not ID_RE.fullmatch(value or ""):
+        raise ProxyError(400, "requete_invalide", "Identifiant invalide.")
+    return value
+
+
+def need(allowed: bool, message: str = "Seuls le propriétaire et les administrateurs de l'agence peuvent le faire."):
+    if not allowed:
+        raise ProxyError(403, "role", message)
+
+
+async def activate(db, tenant, user_id, role, sender=None) -> dict:
+    """« Activer Naomy » : Bob crée un code d'appairage ESPACE et l'envoie à Naomy (POST /activer) ; déjà reliée = ok."""
+    from app.services import brand, naomy_bridge
+
+    need(can_validate(role))
+    if brand.of(tenant) != brand.IMMO100 or not enabled():
+        raise ProxyError(404, "indisponible", "Naomy n'est pas encore disponible dans votre espace.")
+    if await naomy_bridge.active_connection(db, tenant.id) is not None:
+        return {"ok": True, "deja_reliee": True}
+    if not naomy_bridge.naomy_included(tenant):
+        raise ProxyError(403, "abonnement", "Naomy n'est pas incluse dans votre abonnement.")
+    code = await naomy_bridge.create_espace_code(db, tenant)
+    try:
+        status, data = await call("POST", "/activer", tenant.id, user_id, role, {"code_appairage": code}, sender=sender)
+    except Unavailable:
+        raise UNAVAILABLE from None
+    if status >= 400:
+        raise _clean_error(status, data)
+    return {"ok": True, "deja_reliee": False}
+
+
+def meta_url_ok(url) -> bool:
+    """L'adresse de la page d'accord de Naomy : https, chez Naomy seulement (jamais une adresse quelconque)."""
+    from app.core.config import get_settings
+
+    base = urlsplit(get_settings().naomy_base_url)
+    parts = urlsplit(str(url or ""))
+    return parts.scheme == "https" and parts.netloc == base.netloc and parts.path.startswith(base.path.rstrip("/") + "/")

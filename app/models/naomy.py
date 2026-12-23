@@ -66,6 +66,9 @@ class NaomyPairingCode(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     scope: Mapped[str] = mapped_column(String(10), nullable=False, default="complete", server_default="complete")  # lot 92
+    # Lot 155 : « ESPACE » = créé par l'espace Immo100 et envoyé à Naomy de serveur à serveur (POST /activer) ; seul ce
+    # code accepte un appairage sans numéro WhatsApp de commerçant.
+    origin: Mapped[str] = mapped_column(String(8), nullable=False, default="BOB", server_default="BOB")
 
 
 class NaomyEvent(Base):

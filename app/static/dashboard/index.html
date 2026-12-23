@@ -909,6 +909,39 @@
   .immo-bob { background: #0A4F45; color: #FFFFFF; border-radius: var(--radius); padding: 20px; }
   .immo-bob p { color: #CBEBDA; margin: 6px 0 12px; font-size: 13.5px; }
   .immo-bob button { background: #2FD16B; color: #0A2E28; border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; cursor: pointer; font: inherit; font-weight: 700; }
+  /* Lot 155 — rubrique « Naomy, Assistante CM ». */
+  .naomy-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+  .naomy-tab { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 999px; padding: 7px 14px; font-weight: 600; cursor: pointer; font: inherit; font-size: 13.5px; }
+  .naomy-tab.on { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+  .naomy-alert { margin-bottom: 12px; }
+  .naomy-alert.pause { border-left: 4px solid var(--warning, #E0A526); }
+  .naomy-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .naomy-item { display: block; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; cursor: pointer; font: inherit; color: var(--text); }
+  .naomy-item.on { border: 2px solid var(--accent); }
+  .naomy-item span, .naomy-item small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .naomy-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+  .naomy-post { padding: 0; overflow: hidden; }
+  .naomy-img { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+  .naomy-text { padding: 14px 16px; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+  .naomy-post textarea { margin: 12px; width: calc(100% - 24px); }
+  .naomy-side { display: flex; flex-direction: column; gap: 10px; }
+  .naomy-mention { display: flex; gap: 8px; font-size: 13px; padding: 3px 0; }
+  .naomy-mention.ok b { color: var(--success); }
+  .naomy-mention.ko b { color: var(--danger); }
+  .naomy-alert-line { font-size: 12.5px; color: var(--danger); margin-top: 6px; }
+  .naomy-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .naomy-results-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .naomy-table-wrap { overflow-x: auto; margin-top: 12px; }
+  .naomy-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .naomy-table th { text-align: right; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--border); }
+  .naomy-table th:first-child, .naomy-table th:last-child, .naomy-table td:first-child, .naomy-table td:last-child { text-align: left; }
+  .naomy-table td { text-align: right; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+  .naomy-table tr.gone strong { text-decoration: line-through; color: var(--muted); }
+  .naomy-row-title { display: flex; gap: 10px; align-items: center; }
+  .naomy-thumb { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 8px; object-fit: cover; background: var(--bg); display: inline-block; }
+  .naomy-dash { color: var(--muted); }
+  .naomy-check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+  @media (max-width: 900px) { .naomy-grid, .naomy-detail-grid { grid-template-columns: 1fr; } }
   /* Lot 154 — mentions d'annonce d'un bien (contrat Bob ↔ Naomy 1.11). */
   .ad-box { max-width: 1100px; margin-bottom: 10px; }
   .ad-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
@@ -1233,7 +1266,7 @@
     </section>
     <!-- Lot 152 : Naomy dans l'espace Immo100 (rubrique « Communication ») -->
     <section id="tab-communication" class="hidden">
-      <template class="page-tip-src">Naomy, votre community manager, prépare vos posts Facebook et Instagram. Vous validez chaque post avant sa publication.</template>
+      <template class="page-tip-src">Naomy, votre assistante CM, prépare vos posts Facebook et Instagram. Vous validez chaque post avant sa publication.</template>
       <div id="immo-communication"></div>
     </section>
     <section id="tab-conversations" class="hidden">
@@ -2392,7 +2425,8 @@ function api(path, options = {}, retried = false) {
       throw new Error("Session expirée, reconnectez-vous.");
     }
     if (!r.ok) {
-      const err = new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+      const body = await r.json().catch(() => ({}));
+      const err = new Error(body.detail || body.message || r.statusText);  // lot 155 : erreurs {erreur, message}
       err.status = r.status;  // lot 73 c : « aucun compte » (404) n'est pas « impossible de vérifier »
       throw err;
     }
@@ -2728,7 +2762,7 @@ var metaReturn = (() => {
   q.delete("rubrique"); q.delete("meta");
   const qs = q.toString();
   history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
-  return m === "ok" || m === "refus" ? m : null;
+  return ["ok", "refus", "aucune_page"].includes(m) ? m : null;  // lot 155 : aucune_page
 })();
 
 async function enterApp() {
@@ -4417,8 +4451,8 @@ function applyBrand(t) {
   }
   if (!document.getElementById("nav-communication")) {  // lot 152 : Naomy, rubrique de l'espace Immo100
     const comBtn = document.createElement("button");
-    comBtn.id = "nav-communication"; comBtn.dataset.tab = "communication"; comBtn.dataset.label = "Communication";
-    comBtn.innerHTML = '<span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></span>Communication<span class="nav-count hidden" id="nav-communication-count"></span>';
+    comBtn.id = "nav-communication"; comBtn.dataset.tab = "communication"; comBtn.dataset.label = "Naomy, Assistante CM";
+    comBtn.innerHTML = '<span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></span>Naomy, Assistante CM<span class="nav-count hidden" id="nav-communication-count"></span>';
     comBtn.onclick = () => showTab("communication");
     nav.appendChild(comBtn);
   }
@@ -4487,28 +4521,208 @@ function renderImmoAgents(esp) {
       <div class="immo-agent-foot"><span>● ${esc(AGENT_STATES[a.etat] || AGENT_STATES.INDISPONIBLE)}</span><button class="action secondary" style="padding: 6px 12px;" onclick="showTab('communication')">${a.etat === "ACTIF" ? "Ouvrir" : "Découvrir"}</button></div></div>`).join("");
 }
 
+// Lot 155 — rubrique « Naomy, Assistante CM » : Bob relaie vers Naomy (contrat Espace v1) ; le navigateur ne parle
+// jamais à Naomy. Les boutons portent data-act / data-id (aucun texte libre dans un onclick).
+var naomyTab = "A_VALIDER", naomySel = null, naomyEsp = null, naomyPeriod = 30, naomyPage = 1;
+const NAOMY_TABS = [["A_VALIDER", "À valider"], ["SANS_POST", "Biens sans post"], ["PROGRAMMEE", "Programmés"],
+  ["PUBLIEE", "Publiés"], ["RESULTATS", "Résultats"], ["REGLAGES", "Réglages"]];
+const POST_TYPES = { NOUVEAU: "Nouveau", BAISSE_PRIX: "Baisse de prix", VENDU_LOUE: "Vendu / Loué", JOURNAL: "Journal", AGENCE: "Agence" };
+const META_RETURN = { ok: ["Votre Page Facebook et votre compte Instagram sont reliés à Naomy.", "success"],
+  refus: ["La liaison avec Facebook n'a pas été faite. Vous pouvez réessayer quand vous voulez.", "error"],
+  aucune_page: ["Aucune Page Facebook trouvée : créez la Page de votre agence, puis recommencez.", "error"] };
+
+async function bobPrompt(title, value = "", type = "text", label = "") {
+  const r = await bobDialog({ title, fields: [{ name: "v", label, type, value }] });
+  return r === null ? null : String(r.v ?? "");
+}
+
+function naomyApi(path, method, body) {
+  const opts = method ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) } : {};
+  return api(`/api/v1/tenants/me/espace/naomy${path}`, opts);
+}
+
+function safeHttps(url) { return /^https:\/\//.test(String(url || "")) ? String(url) : ""; }
+function dateFr(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? "" : d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function numOrDash(v) { return v === null || v === undefined ? '<span class="naomy-dash">—</span>' : esc(String(v)); }
+
 async function loadCommunication() {
   const box = document.getElementById("immo-communication");
   if (metaReturn) {
-    toast(metaReturn === "ok" ? "Votre Page Facebook et votre compte Instagram sont reliés à Naomy." : "La liaison avec Facebook n'a pas été faite. Vous pouvez réessayer quand vous voulez.", metaReturn === "ok" ? "success" : "error");
+    const [text, kind] = META_RETURN[metaReturn] || META_RETURN.refus;
+    toast(text, kind);
     metaReturn = null;
   }
-  const esp = await loadEspace();
+  const esp = naomyEsp = await loadEspace();
   const naomy = esp.agents.find((a) => a.code === "NAOMY");
   const etat = naomy ? naomy.etat : "BIENTOT";
-  const soon = '<span class="pill tone-info">Bientôt disponible</span>';
-  const intro = `<p style="color: var(--muted); max-width: 80ch; margin: 0 0 18px;">Naomy, votre community manager, prépare des posts Facebook et Instagram pour vos biens, vos baisses de prix et les articles du journal Immo100 de votre quartier. Chaque post respecte les mentions obligatoires des annonces, et vous le validez avant qu'il parte.</p>`;
-  if (etat === "ACTIF") {
-    box.innerHTML = `${intro}<div class="card">Naomy est active. Vos posts à valider arrivent ici${esp.a_faire.length ? ` : ${esp.a_faire.length} en attente` : ""}.</div>`;
+  const intro = `<p style="color: var(--muted); max-width: 80ch; margin: 0 0 14px;">Naomy, votre assistante CM, prépare des posts Facebook et Instagram pour vos biens, vos baisses de prix et les articles du journal Immo100 de votre quartier. Chaque post respecte les mentions obligatoires des annonces, et vous le validez avant qu'il parte.</p>`;
+  if (etat === "ACTIF" || etat === "PAUSE") {
+    const alert = naomy.message ? `<div class="card naomy-alert ${etat === "PAUSE" ? "pause" : ""}">${esc(naomy.message)}</div>` : "";
+    box.innerHTML = `${intro}${alert}<div class="naomy-tabs">${NAOMY_TABS.map(([k, l]) => `<button class="naomy-tab ${k === naomyTab ? "on" : ""}" data-act="tab" data-id="${k}">${esc(l)}${k === "A_VALIDER" && esp.a_faire.length ? ` (${esp.a_faire.length})` : ""}</button>`).join("")}</div><div id="naomy-pane"></div>`;
+    box.onclick = naomyClick;
+    renderNaomyPane();
     return;
   }
-  const note = etat === "INDISPONIBLE" ? `<div class="card" style="margin-bottom: 14px;">Naomy est momentanément indisponible. Réessayez dans quelques minutes.</div>` : "";
+  const admin = esp.peut_valider;
+  const step1 = etat === "A_ACTIVER" ? (admin ? '<button class="action" data-act="activer">Activer Naomy</button>' : '<span class="pill">Demandez au propriétaire de l\'agence</span>')
+    : etat === "A_RELIER" ? '<span class="pill tone-success">Fait</span>' : '<span class="pill tone-info">Bientôt disponible</span>';
+  const step2 = etat === "A_RELIER" ? (admin ? '<button class="action" data-act="relier">Relier</button>' : '<span class="pill">Demandez au propriétaire de l\'agence</span>') : "";
+  const note = etat === "INDISPONIBLE" ? `<div class="card" style="margin-bottom: 14px;">Naomy est momentanément indisponible. Réessayez dans quelques minutes.</div>`
+    : naomy && naomy.message ? `<div class="card" style="margin-bottom: 14px;">${esc(naomy.message)}</div>` : "";
   box.innerHTML = `${intro}${note}<div class="immo-comm-grid"><div class="immo-steps">
-      <div class="immo-step"><b>1</b><div><strong>Activer Naomy</strong><small>Dans cet espace, avec votre connexion actuelle.</small></div>${soon}</div>
-      <div class="immo-step"><b>2</b><div><strong>Relier votre Page Facebook et votre compte Instagram</strong><small>Une fenêtre Facebook s'ouvre pour donner votre accord, puis vous revenez ici.</small></div></div>
+      <div class="immo-step"><b>1</b><div><strong>Activer Naomy</strong><small>Dans cet espace, avec votre connexion actuelle.</small></div>${step1}</div>
+      <div class="immo-step"><b>2</b><div><strong>Relier votre Page Facebook et votre compte Instagram</strong><small>Une fenêtre Facebook s'ouvre pour donner votre accord, puis vous revenez ici.</small></div>${step2}</div>
       <div class="immo-step"><b>3</b><div><strong>Valider vos premiers posts</strong><small>Naomy vous propose ses premiers posts dans « À valider ».</small></div></div></div>
     <div class="immo-never"><strong style="font-size: 18px;">Ce que Naomy ne fait jamais</strong><ul><li>Publier sans votre accord</li><li>Retoucher les photos de vos biens</li>
       <li>Donner l'adresse exacte d'un bien, sauf si vous le demandez</li><li>Inventer un chiffre, un avis ou un témoignage</li><li>Montrer une donnée de vos clients</li></ul></div></div>`;
+  box.onclick = naomyClick;
+}
+
+async function renderNaomyPane() {
+  const pane = document.getElementById("naomy-pane");
+  if (!pane) return;
+  pane.innerHTML = '<div class="card">Chargement…</div>';
+  try {
+    if (naomyTab === "SANS_POST") return renderNaomyWithoutPost(pane, await naomyApi("/biens-sans-post"));
+    if (naomyTab === "RESULTATS") return renderNaomyResults(pane);
+    if (naomyTab === "REGLAGES") return renderNaomySettings(pane, await naomyApi("/reglages"));
+    const list = await naomyApi(`/publications?statut=${encodeURIComponent(naomyTab)}&page=1`);
+    const posts = list.elements || list.publications || [];
+    if (!posts.length) {
+      pane.innerHTML = `<div class="card">${naomyTab === "A_VALIDER" ? "Aucun post à valider pour l'instant. Naomy vous prévient dès qu'elle en prépare un." : "Aucun post pour l'instant."}</div>`;
+      return;
+    }
+    if (!naomySel || !posts.some((p) => p.id === naomySel)) naomySel = posts[0].id;
+    pane.innerHTML = `<div class="naomy-grid"><div>${posts.map((p) => `<button class="naomy-item ${p.id === naomySel ? "on" : ""}" data-act="ouvrir" data-id="${esc(p.id)}">
+        <strong>${esc(p.titre || POST_TYPES[p.type] || "Post")}</strong><span>${esc(POST_TYPES[p.type] || "")}</span><small>${p.date_prevue ? "Prévu " + esc(dateFr(p.date_prevue)) : ""}</small></button>`).join("")}</div><div id="naomy-detail"></div></div>`;
+    renderNaomyDetail();
+  } catch (e) { pane.innerHTML = `<div class="card">${esc(e.message)}</div>`; }
+}
+
+async function renderNaomyDetail(editing = false) {
+  const box = document.getElementById("naomy-detail");
+  if (!box || !naomySel) return;
+  let p;
+  try { p = await naomyApi(`/publications/${encodeURIComponent(naomySel)}`); } catch (e) { box.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
+  const admin = naomyEsp && naomyEsp.peut_valider, edit = naomyEsp && naomyEsp.peut_modifier;
+  const images = (p.images || []).map((u) => safeHttps(u.url || u)).filter(Boolean);
+  const mentions = (p.mentions || []).map((m) => `<div class="naomy-mention ${m.ok ? "ok" : "ko"}"><b>${m.ok ? "✓" : "!"}</b>${esc(m.libelle)}</div>`).join("");
+  const alerts = (p.alertes || []).map((a) => `<div class="naomy-alert-line">${esc(typeof a === "string" ? a : a.message || "")}</div>`).join("");
+  const text = editing ? `<textarea id="naomy-text" class="input" rows="9">${esc(p.texte || "")}</textarea>` : `<div class="naomy-text">${esc(p.texte || "")}</div>`;
+  const preparing = p.etat === "EN_PREPARATION" ? '<div class="card naomy-alert">Naomy prépare une autre version…</div>' : "";
+  const pending = naomyTab === "A_VALIDER";
+  const buttons = !pending ? "" : editing
+    ? `<button class="action" data-act="enregistrer">Enregistrer le texte</button><button class="action secondary" data-act="annuler">Annuler</button>`
+    : `${admin ? '<button class="action" data-act="valider">Valider la publication</button>' : ""}
+       ${edit ? '<button class="action secondary" data-act="modifier">Modifier le texte</button><button class="action secondary" data-act="autre">Proposer une autre version</button>' : ""}
+       ${admin ? '<button class="action secondary" data-act="date">Changer la date</button><button class="action secondary" data-act="refuser">Refuser</button>' : ""}`;
+  box.innerHTML = `${preparing}<div class="naomy-detail-grid"><div class="card naomy-post">${images.length ? `<img src="${esc(images[0])}" alt="" class="naomy-img">` : ""}${text}</div>
+    <div class="naomy-side"><div class="card"><strong>Mentions obligatoires</strong>${mentions || '<div class="ad-note">Ce post ne présente pas de bien précis.</div>'}${alerts}</div>
+      <div class="card"><strong>Publication ${pending ? "prévue" : ""}</strong><div class="ad-note">${esc(p.date_prevue ? dateFr(p.date_prevue) : "")}${(p.reseaux || []).length ? " · " + esc(p.reseaux.join(" et ")) : ""}</div></div>
+      <div class="naomy-buttons">${buttons}</div>${pending && !admin ? '<div class="ad-note">Seuls le propriétaire et les administrateurs de l\'agence valident un post.</div>' : ""}</div></div>`;
+}
+
+function renderNaomyWithoutPost(pane, data) {
+  const items = data.elements || data.biens || [];
+  pane.innerHTML = items.length ? `<div class="card">${items.map((b) => `<div class="immo-todo-row"><span><strong>${esc(b.titre || b.nom || "Bien")}</strong><br><small style="color: var(--muted);">Il manque : ${esc((b.manquants || [b.mention_manquante || ""]).join(", "))}</small></span>
+      <button class="action secondary" data-act="fiche">Compléter la fiche du bien</button></div>`).join("")}</div>`
+    : '<div class="card">Tous vos biens disponibles ont les mentions nécessaires.</div>';
+}
+
+async function renderNaomyResults(pane) {
+  const au = new Date(), du = new Date(Date.now() - naomyPeriod * 86400000);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const r = await naomyApi(`/resultats?du=${iso(du)}&au=${iso(au)}&page=${naomyPage}`);
+  const t = r.totaux || {};
+  const kpi = (n, l, s) => `<div class="immo-kpi"><span>${esc(l)}</span><b>${numOrDash(n)}</b><small>${esc(s || "")}</small></div>`;
+  const rows = (r.publications || []).map((p) => {
+    const gone = p.statut === "SUPPRIME", fb = p.facebook, ig = p.instagram;
+    const thumb = safeHttps(p.image) ? `<img src="${esc(safeHttps(p.image))}" alt="" class="naomy-thumb">` : '<span class="naomy-thumb"></span>';
+    const links = gone ? '<span class="naomy-dash">plus en ligne</span>'
+      : `${fb && safeHttps(fb.url) ? `<a class="action secondary" target="_blank" rel="noopener" href="${esc(safeHttps(fb.url))}">Facebook</a>` : ""} ${ig && safeHttps(ig.url) ? `<a class="action secondary" target="_blank" rel="noopener" href="${esc(safeHttps(ig.url))}">Instagram</a>` : ""}`;
+    const igCells = ig ? `<td>${numOrDash(ig.j_aime)}</td><td>${numOrDash(ig.commentaires)}</td>` : '<td><span class="naomy-dash">non publié</span></td><td></td>';
+    return `<tr class="${gone ? "gone" : ""}"><td><div class="naomy-row-title">${thumb}<div><strong>${esc(p.titre || "")}</strong><br><span class="pill">${esc(POST_TYPES[p.type] || "")}</span> <small>publié ${esc(dateFr(p.publie_le))}</small>${gone ? ' <span class="pill tone-danger">Supprimé de Facebook et d\'Instagram</span>' : ""}</div></div></td>
+      <td>${gone ? "—" : numOrDash(fb && fb.reactions)}</td><td>${gone ? "—" : numOrDash(fb && fb.commentaires)}</td><td>${gone ? "—" : numOrDash(fb && fb.partages)}</td>${gone ? "<td>—</td><td>—</td>" : igCells}<td>${gone ? "—" : numOrDash(p.clics)}</td><td>${links}</td></tr>`;
+  }).join("");
+  const period = [7, 30, 92].map((d) => `<option value="${d}" ${d === naomyPeriod ? "selected" : ""}>${d} derniers jours</option>`).join("");
+  pane.innerHTML = `<div class="naomy-results-top"><label>Période <select id="naomy-period" class="input">${period}</select></label><span class="ad-note">${r.mis_a_jour_le ? "Chiffres mis à jour " + esc(dateFr(r.mis_a_jour_le)) : ""}</span></div>
+    <div class="immo-kpis">${kpi(t.publications, "Posts publiés")}${kpi(t.reactions, "Réactions et j'aime", "Facebook + Instagram")}${kpi(t.commentaires, "Commentaires", "Facebook + Instagram")}${kpi(t.partages, "Partages", "Facebook")}${kpi(t.clics, "Clics")}</div>
+    ${"personnes_touchees" in t ? "" : '<p class="ad-note">Personnes touchées : bientôt disponible, en attente de l\'accord de Facebook.</p>'}
+    ${rows ? `<div class="card naomy-table-wrap"><table class="naomy-table"><tr><th>Post publié</th><th>Réactions Facebook</th><th>Commentaires Facebook</th><th>Partages Facebook</th><th>J'aime Instagram</th><th>Commentaires Instagram</th><th>Clics</th><th>Voir le post</th></tr>${rows}</table>
+      <div class="ad-note" style="display: flex; justify-content: space-between; gap: 10px;"><span>— : chiffre que Facebook ou Instagram n'a pas donné (jamais remplacé par 0).</span><span>Page ${esc(String(r.page || 1))} sur ${esc(String(r.pages || 1))}${(r.pages || 1) > (r.page || 1) ? ' <button class="action secondary" data-act="page">Page suivante</button>' : ""}</span></div></div>`
+      : '<div class="card">Aucun post publié sur cette période.</div>'}`;
+  document.getElementById("naomy-period").onchange = (e) => { naomyPeriod = Number(e.target.value); naomyPage = 1; renderNaomyPane(); };
+}
+
+function renderNaomySettings(pane, data) {
+  const fields = data.champs || data.elements || [];
+  const admin = naomyEsp && naomyEsp.peut_valider;
+  const input = (f) => {
+    const id = `naomy-set-${f.code}`, kind = f.type || f.genre || "texte", v = f.valeur ?? "";
+    if (kind === "case") return `<label class="naomy-check"><input type="checkbox" id="${esc(id)}" ${v ? "checked" : ""} ${admin ? "" : "disabled"}> ${esc(f.libelle)}</label>`;
+    const field = kind === "choix" ? `<select id="${esc(id)}" class="input" ${admin ? "" : "disabled"}>${(f.choix || []).map((c) => { const val = typeof c === "object" ? c.valeur : c, lab = typeof c === "object" ? c.libelle : c; return `<option value="${esc(String(val))}" ${String(val) === String(v) ? "selected" : ""}>${esc(String(lab))}</option>`; }).join("")}</select>`
+      : `<input id="${esc(id)}" class="input" ${kind === "nombre" ? 'type="number"' : kind === "heure" ? 'type="time"' : ""} value="${esc(String(v))}" ${admin ? "" : "disabled"}>`;
+    return `<div><label for="${esc(id)}" style="font-size: 12px; color: var(--muted);">${esc(f.libelle)}</label>${field}${f.aide ? `<div class="ad-note">${esc(f.aide)}</div>` : ""}</div>`;
+  };
+  pane.dataset.codes = JSON.stringify(fields.map((f) => [f.code, f.type || f.genre || "texte"]));
+  pane.innerHTML = fields.length ? `<div class="card"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">${fields.map(input).join("")}</div>
+      ${admin ? '<div style="margin-top: 12px;"><button class="action" data-act="reglages">Enregistrer</button></div>' : '<div class="ad-note">Seuls le propriétaire et les administrateurs modifient les réglages.</div>'}
+      ${admin ? '<div style="margin-top: 12px;"><button class="action secondary" data-act="relier">Relier une autre Page Facebook</button></div>' : ""}</div>`
+    : '<div class="card">Aucun réglage pour l\'instant.</div>';
+}
+
+async function naomyClick(ev) {
+  const btn = ev.target.closest("[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  try {
+    if (act === "tab") { naomyTab = btn.dataset.id; naomySel = null; naomyPage = 1; return loadCommunication(); }
+    if (act === "ouvrir") { naomySel = btn.dataset.id; return renderNaomyPane(); }
+    if (act === "fiche") return showTab("products");
+    if (act === "page") { naomyPage += 1; return renderNaomyPane(); }
+    if (act === "activer") { btn.disabled = true; await naomyApi("/activer", "POST"); toast("Naomy est activée. Reliez maintenant votre Page Facebook."); return loadCommunication(); }
+    if (act === "relier") {
+      const win = window.open("", "_blank");  // ouverte au clic, sinon le navigateur la bloque
+      try { const r = await naomyApi("/relier-meta", "POST"); if (win) win.location = r.url; else window.location = r.url; }
+      catch (e) { if (win) win.close(); throw e; }
+      return;
+    }
+    if (act === "modifier") return renderNaomyDetail(true);
+    if (act === "annuler") return renderNaomyDetail(false);
+    if (act === "enregistrer") { await naomyApi(`/publications/${encodeURIComponent(naomySel)}`, "PUT", { texte: document.getElementById("naomy-text").value }); toast("Texte enregistré : le post reste à valider."); return renderNaomyDetail(false); }
+    if (act === "valider") { await naomyApi(`/publications/${encodeURIComponent(naomySel)}/valider`, "POST"); toast("Post validé : Naomy le publiera à la date prévue."); naomySel = null; return loadCommunication(); }
+    if (act === "autre") {
+      const consigne = await bobPrompt("Proposer une autre version", "", "textarea", "Que voulez-vous changer ? (facultatif)");
+      if (consigne === null) return;
+      await naomyApi(`/publications/${encodeURIComponent(naomySel)}/autre-version`, "POST", { consigne });
+      toast("Naomy prépare une autre version. Vous serez prévenu quand elle sera prête."); return renderNaomyDetail(false);
+    }
+    if (act === "refuser") {
+      const motif = await bobPrompt("Refuser ce post", "", "textarea", "Pourquoi ? (facultatif, aide Naomy à mieux faire)");
+      if (motif === null) return;
+      await naomyApi(`/publications/${encodeURIComponent(naomySel)}/refuser`, "POST", { motif });
+      toast("Post refusé."); naomySel = null; return loadCommunication();
+    }
+    if (act === "date") {
+      const value = await bobPrompt("Nouvelle date de publication", "", "datetime-local", "Date et heure (heure de Paris)");
+      if (!value) return;
+      const m = value.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/);
+      if (!m) { toast("Choisissez une date et une heure.", "error"); return; }
+      await naomyApi(`/publications/${encodeURIComponent(naomySel)}`, "PUT", { date_prevue: `${m[1]}T${m[2]}:00` });
+      toast("Date changée."); return renderNaomyDetail(false);
+    }
+    if (act === "reglages") {
+      const pane = document.getElementById("naomy-pane"), valeurs = {};
+      JSON.parse(pane.dataset.codes || "[]").forEach(([code, kind]) => {
+        const el = document.getElementById(`naomy-set-${code}`);
+        if (el) valeurs[code] = kind === "case" ? el.checked : kind === "nombre" ? (el.value === "" ? null : Number(el.value)) : el.value;
+      });
+      await naomyApi("/reglages", "PUT", { valeurs }); toast("Réglages enregistrés."); return;
+    }
+  } catch (e) { toast(e.message, "error"); btn.disabled = false; }
 }
 
 async function loadImmoHome() {

@@ -279,6 +279,29 @@ def pairing_refusal(tenant, scope: str = "complete") -> str | None:
     return None
 
 
+def naomy_included(tenant) -> bool:
+    """Lot 155 : agence de l'espace Immo100 pendant la bêta (contrat 1.10 : GET /abonnement → immo100.naomy_incluse)."""
+    from app.services.espace_agents import immo100_subscription
+
+    sub = immo100_subscription(tenant)
+    return bool(sub and sub["naomy_incluse"] and sub["statut"] != "pause")
+
+
+ESPACE_CODE_TTL = timedelta(minutes=10)
+
+
+async def create_espace_code(db, tenant, now: datetime | None = None) -> str:
+    """Lot 155 : code d'appairage « ESPACE », 10 minutes, usage unique, jamais montré au navigateur."""
+    from app.models.naomy import NaomyPairingCode
+
+    now = now or datetime.now(timezone.utc)
+    code = new_code()
+    db.add(NaomyPairingCode(tenant_id=tenant.id, code_hash=digest(code), expires_at=now + ESPACE_CODE_TTL,
+                            scope="complete", origin="ESPACE"))
+    await db.commit()
+    return code
+
+
 async def create_pairing(db, tenant, now: datetime | None = None, scope: str = "complete") -> str:
     from app.core.config import get_settings
     from app.models.naomy import NaomyPairingCode
@@ -309,9 +332,14 @@ async def pair(db, payload: dict, now: datetime | None = None) -> dict:
     number = payload.get("numero_confirmation")
     url = payload.get("url_evenements")
     if not (isinstance(code, str) and len(code) == CODE_LENGTH and isinstance(account, str) and 0 < len(account) <= 64
-            and isinstance(number, str) and re.fullmatch(r"\+[1-9][0-9]{7,14}", number) and isinstance(url, str)):
+            and (number is None or isinstance(number, str) and re.fullmatch(r"\+[1-9][0-9]{7,14}", number))
+            and isinstance(url, str)):
         raise NaomyError(400, "requete_invalide", "Champs attendus : code (32), compte_naomy, numero_confirmation (+…), url_evenements.")
     record = (await db.execute(select(NaomyPairingCode).where(NaomyPairingCode.code_hash == digest(code)))).scalar_one_or_none()
+    # Lot 155 : sans numéro WhatsApp, seulement un code créé par l'espace Immo100 (agence sans numéro de commerçant).
+    espace = record is not None and record.origin == "ESPACE"
+    if number is None and not espace:
+        raise NaomyError(400, "requete_invalide", "Champs attendus : code (32), compte_naomy, numero_confirmation (+…), url_evenements.")
     expires = record.expires_at.replace(tzinfo=timezone.utc) if record is not None and record.expires_at.tzinfo is None \
         else (record.expires_at if record is not None else None)
     if record is None or (record.used_at is None and expires < now):
@@ -322,7 +350,7 @@ async def pair(db, payload: dict, now: datetime | None = None) -> dict:
     if tenant is None or tenant.is_demo:
         raise NaomyError(404, "code_inconnu", "Code d'appairage inconnu ou expiré : relancez la connexion depuis Bob.")
     scope = record.scope if record.scope in SCOPES else "complete"  # lot 92 : décidée par Bob, jamais par Naomy
-    if scope == "complete" and plan_code(tenant) not in PLANS_WITH_NAOMY:
+    if scope == "complete" and plan_code(tenant) not in PLANS_WITH_NAOMY and not naomy_included(tenant):
         raise NaomyError(403, "formule_insuffisante", "Naomy est incluse à partir de la formule Indépendant.")
     if not events_url_ok(url, settings.naomy_allowed_host, settings.naomy_allowed_path):
         raise NaomyError(422, "url_evenements_refusee",
@@ -333,7 +361,7 @@ async def pair(db, payload: dict, now: datetime | None = None) -> dict:
         close(db, previous, "BOB", now)
     key, secret = KEY_PREFIX + secrets.token_urlsafe(32), SECRET_PREFIX + secrets.token_urlsafe(32)
     connection = NaomyConnection(id=uuid.uuid4(), tenant_id=tenant.id, status="ACTIVE", naomy_account=account,
-                                 confirmation_number=number, events_url=url, api_key_hash=digest(key),
+                                 confirmation_number=number or "", events_url=url, api_key_hash=digest(key),
                                  events_secret=secret, connected_at=now, scope=scope)
     # Lot 125 (contrat 1.7, décision de Thérèse du 14/11) — l'assistant de Bob est allumé d'office pour TOUTE liaison
     # avec Naomy, quel que soit le chemin (Rencontrer Naomy, page de Naomy, demande acceptée, compte créé par Naomy) :
