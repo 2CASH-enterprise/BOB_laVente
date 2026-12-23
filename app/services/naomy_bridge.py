@@ -171,7 +171,25 @@ async def shop_view(db, tenant) -> dict:
             "origine": "NAOMY" if getattr(tenant, "created_via", None) == "NAOMY" else "BOB",
             # Contrat 1.7 (lot 125) : Bob fait foi pour l'assistant ; l'état réel (interrupteur de la boutique ET
             # interrupteur général). Naomy n'a qu'un voyant.
-            "assistant_actif": assistant_on(connection)}
+            "assistant_actif": assistant_on(connection),
+            # Contrat 1.10 (lot 153) : où se trouve l'agence de l'espace Immo100 (posts JOURNAL de sa ville et de son
+            # quartier) ; null hors Immo100.
+            "immo100": await immo100_place(db, tenant)}
+
+
+async def immo100_place(db, tenant) -> dict | None:
+    from app.services import brand, immo100
+    from app.services.immo100_sirene import all_zones
+
+    if brand.of(tenant) != brand.IMMO100:
+        return None
+    agency = await immo100.of_tenant(db, tenant.id)
+    if agency is None:
+        return None
+    zone = all_zones().get(agency.zone or "")
+    return {"ville": agency.city, "ville_libelle": immo100.city_label(agency.city), "zone": agency.zone,
+            "zone_libelle": zone.get("label") if zone else None, "fiche": immo100.agency_url(agency),
+            "verifiee": immo100.verified(agency)}
 
 
 def photos_view(product) -> dict:
@@ -392,11 +410,32 @@ def collect_events(session) -> None:
             after = _number((sheet[1] or {}).get("compare_at_price")) if isinstance(sheet[1], dict) else None
             if before is None and after is not None:
                 emit("produit.prix_barre_ajoute", {"prix_barre": money(after, obj.currency)})
+        # Contrat 1.10 (lot 153) : statut d'un bien immobilier (Disponible, Sous compromis, Vendu, Loué).
+        from app.services.product_sheets import PROPERTY_CATEGORIES
+
+        if obj.bob_category in PROPERTY_CATEGORIES and (sheet or stock):
+            before, after = _estate_states(obj, sheet, stock)
+            if before != after:
+                emit("bien.statut_modifie", {"ancien": before, "nouveau": after})
         studio, worn = _change(state, "image_status"), _change(state, "worn_status")
         if studio and studio[1] == "DONE" and studio[0] != "DONE":
             emit("produit.photo_prete", {"type": "studio"})
         if worn and worn[1] == "ACCEPTED" and worn[0] != "ACCEPTED":
             emit("produit.photo_prete", {"type": "portee"})
+
+
+ESTATE_CODES = {"Disponible": "DISPONIBLE", "Sous compromis": "SOUS_COMPROMIS", "Vendu": "VENDU", "Loué": "LOUE"}
+
+
+def _estate_states(obj, sheet_change, stock_change) -> tuple[str, str]:
+    from types import SimpleNamespace
+
+    from app.services.product_sheets import estate_status
+
+    old_sheet = sheet_change[0] if sheet_change and isinstance(sheet_change[0], dict) else (obj.sheet or {})
+    old_stock = stock_change[0] if stock_change else obj.stock_quantity
+    before = estate_status(SimpleNamespace(sheet=old_sheet, stock_quantity=old_stock))
+    return ESTATE_CODES[before], ESTATE_CODES[estate_status(obj)]
 
 
 @event.listens_for(Session, "before_flush")

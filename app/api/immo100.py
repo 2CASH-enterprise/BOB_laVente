@@ -267,7 +267,8 @@ async def render_article(db, article, preview: bool = False) -> str:
 
 
 @router.get("/api/v1/immo100/journal/partages", include_in_schema=False)
-async def naomy_shares(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+async def naomy_shares(request: Request, ville: str | None = None, zone: str | None = None,
+                       db: AsyncSession = Depends(get_db)) -> dict:
     """Pour Naomy : les 2 publications de chaque article publié depuis 30 jours (requête signée avec le secret partagé)."""
     from datetime import timedelta
 
@@ -282,7 +283,9 @@ async def naomy_shares(request: Request, db: AsyncSession = Depends(get_db)) -> 
     since = immo100_journal.today_paris() - timedelta(days=30)
     rows = (await db.execute(select(JournalArticle).where(JournalArticle.status == "PUBLISHED", JournalArticle.publish_on >= since)
                              .order_by(JournalArticle.publish_on))).scalars().all()
-    return {"publications": immo100_journal.naomy_feed(list(rows))}
+    # Contrat 1.10 (lot 153) : pour une agence, seulement les articles de sa ville (et les guides, valables partout),
+    # ceux de son quartier d'abord.
+    return {"publications": immo100_journal.naomy_feed(immo100_journal.for_place(list(rows), ville, zone))}
 
 
 # --- Formulaires ---------------------------------------------------------------------------------------------------

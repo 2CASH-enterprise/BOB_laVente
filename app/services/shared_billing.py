@@ -73,7 +73,11 @@ async def view(db, tenant, now: datetime | None = None) -> dict:
     plan = plan_value(tenant)
     u = await plan_quota.usage(db, tenant)
     price = plan_quota.PRICES.get(plan)
+    from app.services.espace_agents import immo100_subscription
+
     return {
+        # Contrat 1.10 (lot 153) : agence de l'espace Immo100 (Bob encaisse les 3 formules) ; null ailleurs.
+        "immo100": immo100_subscription(tenant),
         "payeur": who,
         "formule": "EQUIPE" if who == "NAOMY" else plan,
         "paye_jusqu_au": tenant.paid_until.isoformat() if tenant.paid_until else None,

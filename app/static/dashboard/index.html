@@ -2697,6 +2697,17 @@ async function resendMfa() {
 let pendingConversationId = new URLSearchParams(window.location.search).get("conversation");
 // Lot 55 — lien direct vers une rubrique (…/dashboard/?tab=contracts, depuis le récapitulatif des échéances).
 let pendingTab = new URLSearchParams(window.location.search).get("tab");
+// Lot 153 — retour de la liaison Facebook de Naomy, adresse fixe : …/dashboard/?rubrique=communication&meta=ok|refus.
+var metaReturn = (() => {
+  const q = new URLSearchParams(window.location.search);
+  if (q.get("connexion") || q.get("rubrique") !== "communication") return null;
+  pendingTab = "communication";
+  const m = q.get("meta");
+  q.delete("rubrique"); q.delete("meta");
+  const qs = q.toString();
+  history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
+  return m === "ok" || m === "refus" ? m : null;
+})();
 
 async function enterApp() {
   AUTH_SCREENS.forEach((s) => document.getElementById(s).classList.add("hidden"));
@@ -4362,6 +4373,10 @@ function renderImmoAgents(esp) {
 
 async function loadCommunication() {
   const box = document.getElementById("immo-communication");
+  if (metaReturn) {
+    toast(metaReturn === "ok" ? "Votre Page Facebook et votre compte Instagram sont reliés à Naomy." : "La liaison avec Facebook n'a pas été faite. Vous pouvez réessayer quand vous voulez.", metaReturn === "ok" ? "success" : "error");
+    metaReturn = null;
+  }
   const esp = await loadEspace();
   const naomy = esp.agents.find((a) => a.code === "NAOMY");
   const etat = naomy ? naomy.etat : "BIENTOT";

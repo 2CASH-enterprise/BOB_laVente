@@ -555,6 +555,18 @@ def post_times(article: JournalArticle) -> list[datetime]:
     return [first, second]
 
 
+def for_place(articles: list[JournalArticle], city: str | None, zone: str | None) -> list[JournalArticle]:
+    """Lot 153 : articles de la ville (ou sans ville : guides), ceux du quartier d'abord ; sans filtre : tout, inchangé."""
+    city, zone = (city or "").strip().lower() or None, (zone or "").strip().lower() or None
+    if city is None and zone is None:
+        return articles
+    from app.services import immo100
+
+    city = city or immo100.city_of_zone(zone)
+    kept = [a for a in articles if a.city is None or a.city == city]
+    return sorted(kept, key=lambda a: 0 if zone and a.zone == zone else 1)
+
+
 def naomy_feed(articles: list[JournalArticle]) -> list[dict]:
     from app.services import immo100
 
@@ -564,5 +576,5 @@ def naomy_feed(articles: list[JournalArticle]) -> list[dict]:
             posts.append({"id": f"{article.id}-{n}", "numero": n, "publier_le": moment.isoformat(), "texte": text,
                           "image": immo100.url(f"journal/partage/{article.slug}-{n}.png"),
                           "article": {"titre": article.title, "lien": immo100.url(f"journal/{article.slug}/"),
-                                      "rubrique": KINDS[article.kind]}})
+                                      "rubrique": KINDS[article.kind], "ville": article.city, "zone": article.zone}})
     return posts

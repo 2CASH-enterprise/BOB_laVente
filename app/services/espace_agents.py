@@ -17,7 +17,9 @@ import hashlib
 import hmac
 import json
 import time
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 TAG = b"espace-v1"
 VERSION = "1"
@@ -25,6 +27,7 @@ TIMEOUT = 5.0
 MAX_SKEW = 300
 STATES = ("ACTIF", "A_ACTIVER", "A_RELIER", "PAUSE")
 MAX_TODO = 20
+PARIS = ZoneInfo("Europe/Paris")
 
 
 class Unavailable(Exception):
@@ -166,3 +169,120 @@ async def view(db, tenant, user_id, role: str, sender=None) -> dict:
             if not isinstance(items, Exception) and items[0] < 400:
                 todo = clean_todo(items[1])
     return {"agents": [card], "a_faire": todo}
+
+
+# --- Lot 153 (contrat 1.10) : événement « a_faire.change » envoyé par Naomy à Bob --------------------------------------
+
+EVENT_PATH = "/api/v1/naomy/espace/evenement"
+COUNT_KEY = "bob:espace:naomy:{tenant}"           # dernier nombre d'actions annoncé par Naomy (pastille, e-mail)
+MAIL_KEY = "bob:espace:naomy:mail:{tenant}:{day}"  # au plus un e-mail par jour et par agence
+MAX_COUNT = 1000
+
+
+class EventError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+    def body(self) -> dict:
+        return {"erreur": self.code, "message": self.message}
+
+
+def public_target(path: str, query: str = "") -> str:
+    """Le chemin tel que Naomy l'a signé : celui de l'adresse publique (agenc-ai.com/bob/…), nginx retirant « /bob »."""
+    from app.core.config import get_settings
+
+    prefix = urlsplit(get_settings().public_base_url).path.rstrip("/")
+    return prefix + path + (f"?{query}" if query else "")
+
+
+def _redis():
+    from app.services import brand
+
+    return brand._redis()
+
+
+def pending_count(tenant_id) -> int | None:
+    try:
+        raw = _redis().get(COUNT_KEY.format(tenant=tenant_id))
+        return int(raw) if raw is not None else None
+    except Exception:  # noqa: BLE001 — jamais bloquant
+        return None
+
+
+def mail_text(tenant, count: int) -> tuple[str, str]:
+    from app.services import brand
+
+    plural = count > 1
+    subject = f"{count} post{'s' if plural else ''} de Naomy attend{'ent' if plural else ''} votre validation"
+    url = f"{brand.espace_base()}/dashboard/?tab=communication"
+    body = (f"Bonjour,\n\nNaomy a préparé {count} post{'s' if plural else ''} pour la Page Facebook et le compte "
+            f"Instagram de {tenant.name}. Rien n'est publié sans votre accord : validez, modifiez ou refusez chaque "
+            f"post dans votre espace agence.\n\nVoir les posts à valider : {url}\n\n"
+            "Vous recevez au plus un e-mail par jour quand des posts attendent votre validation.\n\n"
+            "L'équipe Immo100 — AgenC'AI")
+    return subject, body
+
+
+async def receive_event(db, headers, target: str, body: bytes, now: datetime | None = None, mailer=None) -> dict:
+    """Contrôle la signature « espace-v1 », retient le nombre d'actions et prévient l'agence (au plus 1 e-mail par jour)."""
+    import uuid as uuidlib
+
+    from app.core.config import get_settings
+    from app.models.tenant import Tenant
+    from app.services import brand, naomy_bridge
+
+    if headers.get("x-espace-version", "1") != VERSION:
+        raise EventError(400, "version", "Version du contrat Espace non prise en charge.")
+    if not signature_ok(get_settings().naomy_platform_secret, headers, "POST", target, body):
+        raise EventError(401, "signature", "Signature invalide ou expirée.")
+    try:
+        data = json.loads(body or b"{}")
+        count = int(data.get("nombre"))
+    except (ValueError, TypeError, AttributeError):
+        raise EventError(400, "requete_invalide", "Corps attendu : {\"type\": \"a_faire.change\", \"nombre\": n}.") from None
+    if data.get("type") != "a_faire.change" or not 0 <= count <= MAX_COUNT:
+        raise EventError(400, "requete_invalide", "Type d'événement inconnu ou nombre invalide.")
+    try:
+        tenant = await db.get(Tenant, uuidlib.UUID(headers.get("x-bob-boutique") or ""))
+    except ValueError:
+        tenant = None
+    if tenant is None or brand.of(tenant) != brand.IMMO100:
+        raise EventError(404, "boutique_inconnue", "Boutique inconnue de l'espace Immo100.")
+    if await naomy_bridge.active_connection(db, tenant.id) is None:
+        raise EventError(409, "non_relie", "Cette boutique n'est pas reliée à Naomy.")
+    mailed = False
+    try:
+        r = _redis()
+        r.set(COUNT_KEY.format(tenant=tenant.id), count, ex=7 * 86400)
+        day = (now or datetime.now(timezone.utc)).astimezone(PARIS).date().isoformat()
+        first_today = count > 0 and r.set(MAIL_KEY.format(tenant=tenant.id, day=day), 1, nx=True, ex=2 * 86400)
+    except Exception:  # noqa: BLE001 — Redis absent : pas d'e-mail, mais l'événement est accepté
+        first_today = False
+    if first_today:
+        from app.services import monthly_report
+
+        subject, text = mail_text(tenant, count)
+        for address, _first in await monthly_report.recipients(db, tenant):
+            mailed = bool(await asyncio.to_thread(mailer or _send_mail, address, subject, text)) or mailed
+    return {"ok": True, "email": mailed}
+
+
+def _send_mail(to: str, subject: str, body: str) -> bool:
+    from app.services import email_service
+
+    return email_service.send_email(to, subject, body)
+
+
+# --- Lot 153 (contrat 1.10) : abonnement Immo100 vu par Naomy -----------------------------------------------------------
+
+def immo100_subscription(tenant) -> dict | None:
+    """Pour une agence de l'espace Immo100 : Naomy doit-elle travailler ? Bêta gratuite (décision de Thérèse du 23/12 :
+    jusqu'à ce que les prix soient fixés) : Naomy incluse, statut actif, sans échéance. Le paiement (3 formules en euros,
+    encaissées par Bob) viendra dans un lot à part ; abonnement.modifie préviendra Naomy de chaque changement."""
+    from app.services import bob_pause, brand
+
+    if brand.of(tenant) != brand.IMMO100:
+        return None
+    return {"offre": "BETA", "naomy_incluse": True, "statut": "actif", "paye_jusqu_au": None,
+            "grace_jours": bob_pause.GRACE_DAYS}
