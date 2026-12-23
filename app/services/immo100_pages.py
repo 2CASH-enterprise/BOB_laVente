@@ -503,7 +503,7 @@ def _request_panel(agency: DirectoryAgency, listing: dict | None = None, src: st
 <button class="btn leaf" type="submit">Envoyer ma demande</button>
 <div id="ask-msg" class="msg" role="status" hidden></div>
 </form>
-<p class="note" style="margin:12px 0 0">Vos coordonnées sont effacées après 6 mois. Une agence qui n'utilise pas encore Bob reçoit au plus une demande d'achat ou de location par mois via Immo100.</p>
+<p class="note" style="margin:12px 0 0">Vos coordonnées sont effacées après 6 mois. Une agence qui n'a pas encore revendiqué sa fiche reçoit au plus une demande d'achat ou de location par mois via Immo100.</p>
 </aside>"""
 
 
@@ -814,21 +814,164 @@ def search_page(query: str, results: list[DirectoryAgency]) -> str:
                   canonical=immo100.url("recherche/"), body=body, robots="noindex,follow")
 
 
-def agencies_page() -> str:
-    body = f"""<div class="dark hero"><div class="wrap">{header(dark=True)}<main id="contenu" style="padding-top:40px">
-<h1 class="d" style="max-width:16ch">Votre agence est déjà sur Immo100.</h1>
-<p class="lead">Immo100 recense toutes les agences immobilières de Lyon et de Rennes, à partir du registre Sirene de l'Insee. Retrouvez votre fiche, puis cliquez sur « C'est mon agence ».</p>
-{search_form()}</main></div></div>
-<div class="wrap"><section class="how"><h2 class="d">Revendiquer votre fiche</h2><ol>
-<li><b class="d">1</b><h3>Retrouvez votre fiche</h3><p>Par le nom de votre agence ou votre quartier.</p></li>
-<li><b class="d">2</b><h3>Cliquez sur « C'est mon agence »</h3><p>Recevez un code à l'adresse de l'agence ou envoyez votre carte professionnelle.</p></li>
-<li><b class="d">3</b><h3>Votre espace s'ouvre</h3><p>Ajoutez votre logo, vos horaires et vos annonces. Votre fiche affiche « Agence vérifiée ».</p></li></ol></section>
-<section class="pledges"><div><h2 class="d">Gratuit</h2><p>La fiche et les demandes de vos clients ne vous coûtent rien. Immo100 ne touche aucune commission sur vos ventes ou vos locations.</p></div>
-<div><h2 class="d">Vos annonces restent à vous</h2><p>Chaque annonce est publiée au nom de votre agence. Les clients vous écrivent directement.</p></div>
-<div><h2 class="d">Un classement équitable</h2><p>Aucune agence ne paie pour passer devant une autre. <a href="{e(immo100.url('classement/'))}">Nos critères sont publiés</a>.</p></div></section></div>"""
+PRO_CSS = """<style>
+.pro-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,470px);gap:clamp(32px,5vw,64px);align-items:center;padding-top:40px}
+@media(max-width:980px){.pro-hero{grid-template-columns:1fr}}
+.pro-kicker{display:inline-block;background:#14473A;color:#9FD9B8;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+.pro-hero h1{font-size:clamp(40px,5.4vw,64px);margin:18px 0 0;max-width:15ch}
+.pro-find{background:#fff;border-radius:16px;padding:6px;margin-top:26px;max-width:600px;position:relative}
+.pro-find .find{display:flex;gap:8px}.pro-find input{flex:1;font:inherit;border:0;padding:12px 14px;border-radius:10px;min-width:0;color:var(--ink)}
+.pro-find button{font:inherit;font-weight:700;border:0;border-radius:12px;background:var(--leaf);color:var(--leaf-ink);padding:0 20px;min-height:48px;cursor:pointer}
+.pro-find .suggest{color:var(--ink)}
+.pro-small{font-size:13.5px;color:#9FD9B8;margin:12px 0 0}
+.pro-card{background:#fff;color:var(--ink);border-radius:20px;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.pro-card .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.pro-card .kpis div{background:var(--paper);border-radius:10px;padding:10px}
+.pro-card .kpis b{font-size:22px;display:block}.pro-card .kpis span{font-size:12px;color:var(--stone)}
+.pro-card .ok{color:var(--pine);font-weight:700;font-size:13.5px}.pro-card .note{border-top:1px solid var(--line);padding-top:12px;margin:0}
+.pro-yours{background:var(--leaf);color:var(--leaf-ink);border-radius:18px;padding:20px 22px;margin-top:26px;max-width:640px}
+.pro-yours b{font-size:20px}.pro-yours p{margin:6px 0 14px}.pro-yours .btn{background:var(--pine);color:#fff;padding:0 22px}
+.pro-sec{padding-top:72px}.pro-sec>h2{font-size:clamp(30px,3.4vw,42px);margin:0 0 8px;font-weight:800;line-height:1.05}
+.pro-sec>p.sub{color:var(--stone);font-size:17px;margin:0 0 26px;max-width:70ch}
+.pro-benefits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}@media(max-width:820px){.pro-benefits{grid-template-columns:1fr}}
+.pro-benefits article{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px}
+.pro-benefits i{width:46px;height:46px;border-radius:12px;background:var(--mist);display:flex;align-items:center;justify-content:center}
+.pro-benefits h3{font-size:24px;margin:16px 0 6px}.pro-benefits p{margin:0 0 10px;color:var(--stone)}
+.pro-benefits ul{margin:0;padding-left:18px}.pro-benefits li{margin:6px 0}
+.pro-bob{margin-top:72px;background:var(--pine);color:#fff;border-radius:24px;padding:clamp(24px,4vw,44px);display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:40px}
+@media(max-width:900px){.pro-bob{grid-template-columns:1fr}}
+.pro-bob h2{font-size:clamp(28px,3vw,36px);line-height:1.08;margin:8px 0 12px;font-weight:800}.pro-bob p{color:var(--mint)}
+.pro-bob .kick{color:#9FD9B8;font-weight:600;font-size:14px}
+.pro-bob .tag{display:inline-block;background:var(--leaf);color:var(--leaf-ink);border-radius:12px;padding:12px 18px;font-weight:700}
+.pro-missions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:620px){.pro-missions{grid-template-columns:1fr}}
+.pro-missions div{background:#14473A;border-radius:14px;padding:20px}.pro-missions b{font-size:19px}
+.pro-missions p{margin:8px 0 12px;font-size:14.5px}.pro-missions span{display:inline-block;background:var(--leaf);color:var(--leaf-ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700}
+.pro-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:15.5px}
+.pro-table th,.pro-table td{text-align:left;padding:14px 18px;border-top:1px solid var(--line);vertical-align:top}.pro-table thead th{background:var(--mist);border-top:0}
+.pro-table td:nth-child(2){color:var(--stone)}.pro-table td:nth-child(3){font-weight:600}
+.pro-table .no{color:#A33}.pro-table .yes{color:var(--pine)}
+@media(max-width:700px){.pro-table{font-size:14px}.pro-table th,.pro-table td{padding:10px}}
+.pro-two{display:grid;grid-template-columns:1fr 1fr;gap:56px}@media(max-width:900px){.pro-two{grid-template-columns:1fr;gap:40px}}
+.pro-steps div{display:flex;gap:16px;margin:0 0 18px}.pro-steps b.n{flex:none;width:40px;height:40px;border-radius:12px;background:var(--pine);color:var(--leaf);display:flex;align-items:center;justify-content:center;font-size:20px}
+.pro-steps p{margin:4px 0 0;color:var(--stone)}
+.pro-faq div{border-top:1px solid var(--line);padding:18px 0}.pro-faq p{margin:6px 0 0;color:var(--stone)}
+.pro-end{margin:72px 0 0;background:var(--mist);border-radius:24px;padding:clamp(24px,4vw,40px);display:flex;align-items:center;gap:32px;flex-wrap:wrap}
+.pro-end h2{font-size:clamp(26px,3vw,34px);margin:0 0 6px;font-weight:800}.pro-end p{margin:0;color:var(--stone)}
+.pro-end .btn,.pro-steps .btn{background:var(--pine);color:#fff;padding:0 24px}
+</style>"""
+
+_PRO_ICONS = {
+    "eye": '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    "mail": '<path d="M4 5h16v14H4z"/><path d="M4 6l8 7 8-7"/>',
+    "chart": '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    "tool": '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/>',
+}
+PRO_BENEFITS = [
+    ("eye", "La visibilité", "Les particuliers cherchent une agence par quartier. Soyez celle qu'ils voient en premier.",
+     ["Fiche vérifiée en tête des listes de votre quartier et de votre ville",
+      "Badge « Agence vérifiée », logo, photo, présentation, horaires",
+      "Vos biens disponibles affichés sur votre fiche et dans la recherche",
+      "Des pages pensées pour Google : quartiers, prix, journal"]),
+    ("mail", "Des contacts qualifiés", "Chaque demande arrive avec le projet du client : acheter, louer, vendre, faire estimer.",
+     ["Toutes les demandes d'acheteurs et de locataires, sans limite",
+      "Les vendeurs qui demandent une estimation : réservés aux agences vérifiées",
+      "Le bouton « Demander une visite » sur chacun de vos biens",
+      "Le client vous écrit directement : pas d'intermédiaire, pas de commission"]),
+    ("chart", "L'information du marché", "Des chiffres officiels pour argumenter face à vos clients vendeurs.",
+     ["Prix au m² par quartier, à partir des ventes réelles (DVF)",
+      "Le journal Immo100 : guides et portraits de quartier",
+      "D'où viennent vos visiteurs, chaque mois, par e-mail",
+      "Vos chiffres mois par mois : vues de la fiche, demandes reçues"]),
+    ("tool", "Des outils prêts à l'emploi", "Tout ce qu'il faut pour transformer chaque passant en contact.",
+     ["Kit QR : affiche vitrine A4 et A3, autocollant, carte de visite",
+      "Affiche de chaque bien avec ses mentions obligatoires",
+      "Bouton WhatsApp pour votre site, badge, signature e-mail",
+      "Chaque scan et chaque clic comptés, sans donnée personnelle"]),
+]
+PRO_MISSIONS = [
+    ("Répond 24 h/24", "Le soir, le dimanche, pendant vos visites : chaque message reçoit une réponse en quelques secondes.", "Aucun contact perdu"),
+    ("Chasse aux mandats", "Repère les baisses de prix et les biens qui ne se vendent pas, et prépare vos appels.", "Plus de mandats"),
+    ("Qualification", "Pose les bonnes questions et classe chaque contact : chaud, tiède, froid.", "Vos appels au bon moment"),
+    ("Relances et avis de valeur", "Rappelle qui relancer et quand ; prépare l'avis de valeur avec les ventes réelles du quartier.", "Du temps gagné chaque semaine"),
+]
+PRO_COMPARE = [
+    ("Place dans les listes", "Après les agences vérifiées", "En tête de votre quartier"),
+    ("Demandes des particuliers", "1 par mois au plus, et seulement si votre e-mail est connu", "Toutes, sans limite"),
+    ("Vendeurs qui demandent une estimation", "Jamais transmis", "Transmis à votre agence"),
+    ("Logo, photo, présentation, horaires", "Données du registre seulement", "Votre fiche, à votre image"),
+    ("Vos biens sur Immo100", "", "Affichés sur votre fiche et dans la recherche"),
+    ("Kit QR, bouton WhatsApp, rapport mensuel", "", "Inclus"),
+    ("Bob, l'assistant commercial", "", "À essayer : 10 conversations offertes"),
+]
+PRO_FAQ = [
+    ("Combien ça coûte ?", "La fiche vérifiée, les demandes et les outils sont gratuits. Immo100 ne touche aucune commission sur vos ventes ou vos locations."),
+    ("Pourquoi mon agence est-elle déjà là ?", "Immo100 recense toutes les agences de Lyon et de Rennes à partir du registre public Sirene de l'Insee."),
+    ("Est-ce qu'une agence peut payer pour passer devant moi ?", "Non. Aucune agence ne paie pour être mieux classée. Nos critères sont publiés."),
+    ("Je peux corriger ou retirer ma fiche ?", "Oui, à tout moment, depuis votre fiche."),
+]
+
+
+def agencies_page(agency: DirectoryAgency | None = None) -> str:
+    """Lot 150 (23/12, validé par Thérèse) — « Vous êtes une agence » : ce que l'agence gagne à revendiquer sa fiche.
+    Ouverte aussi depuis les e-mails et les lettres (?fiche=<adresse de la fiche>) : la page s'adresse alors à l'agence."""
+    icon = lambda k: (f'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0A4F45" stroke-width="2" '  # noqa: E731
+                      f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_PRO_ICONS[k]}</svg>')
+    benefits = "".join(f'<article><i>{icon(k)}</i><h3 class="d">{e(t)}</h3><p>{e(lead)}</p><ul>'
+                       + "".join(f"<li>{e(x)}</li>" for x in items) + "</ul></article>" for k, t, lead, items in PRO_BENEFITS)
+    missions = "".join(f'<div><b class="d">{e(t)}</b><p>{e(txt)}</p><span>{e(g)}</span></div>' for t, txt, g in PRO_MISSIONS)
+    rows = "".join(f'<tr><td>{e(a)}</td><td><span class="no" aria-label="non">✕</span> {e(b)}</td>'
+                   f'<td><span class="yes" aria-label="oui">✓</span> {e(c)}</td></tr>' for a, b, c in PRO_COMPARE)
+    faq = "".join(f'<div><b>{e(a)}</b><p>{e(b)}</p></div>' for a, b in PRO_FAQ)
+    find = (f'<div class="pro-find"><form id="find-agency" class="find" action="{e(immo100.url("recherche/"))}" method="get" role="search">'
+            f'<label for="find-q" class="skip">Nom de votre agence</label><input id="find-q" name="q" maxlength="80" autocomplete="off" '
+            f'placeholder="Nom de votre agence ou quartier" aria-controls="find-list" aria-expanded="false">'
+            f'<button type="submit">Trouver ma fiche</button></form><ul class="suggest" id="find-list" hidden></ul></div>')
+    claim_href = immo100.url("agences/#trouver")
+    if agency is not None and immo100.verified(agency):
+        yours = (f'<div class="pro-yours"><b class="d">{e(agency.name)} : votre fiche est déjà vérifiée.</b>'
+                 f'<p>Retrouvez vos demandes, votre kit QR et vos outils dans votre espace agence.</p>'
+                 f'<a class="btn" href="{e(immo100.agency_url(agency))}">Voir ma fiche</a></div>')
+    elif agency is not None:
+        claim_href = immo100.claim_url(agency)
+        where = ", ".join(filter(None, [agency.address, " ".join(filter(None, [agency.postal_code, agency.commune]))]))
+        yours = (f'<div class="pro-yours"><b class="d">{e(agency.name)}, votre fiche vous attend.</b>'
+                 f'<p>{e(where)} · SIREN {e(agency.siren or "")}</p><a class="btn" href="{e(claim_href)}">C\'est mon agence</a></div>')
+    else:
+        yours = find + '<p class="pro-small">Gratuit · sans engagement · aucune commission sur vos ventes ou vos locations</p>'
+    example = ('<div class="pro-card" aria-label="Exemple d\'espace agence"><div style="display:flex;gap:12px;align-items:center">'
+               '<div style="width:52px;height:52px;border-radius:12px;background:var(--mist)"></div><div><b class="d" style="font-size:19px">'
+               'Lumière Immobilier</b><div class="ok">● Agence vérifiée sur Immo100</div></div></div><div class="kpis">'
+               '<div><b class="d">412</b><span>vues de la fiche</span></div><div><b class="d">9</b><span>demandes</span></div>'
+               '<div><b class="d">3</b><span>vendeurs</span></div></div><p class="note">Exemple d\'espace agence (données fictives). '
+               'Votre logo, vos annonces, vos horaires, et les demandes qui arrivent avec le projet du client.</p></div>')
+    body = f"""{PRO_CSS}<div class="dark hero"><div class="wrap">{header(dark=True)}<main id="contenu" class="pro-hero">
+<div><span class="pro-kicker">Pour les agences de Lyon et de Rennes</span>
+<h1 class="d">Votre agence est déjà sur Immo100. Prenez-en les commandes.</h1>
+<p class="lead">Revendiquez votre fiche gratuitement en 3 minutes : passez devant dans votre quartier, recevez les demandes des acheteurs, des locataires et des vendeurs, et gagnez un assistant qui ne laisse filer aucun contact.</p>
+{yours}</div>{example}</main></div></div>
+<div class="wrap">
+<section class="pro-sec" aria-labelledby="gains"><h2 class="d" id="gains">Ce que votre agence y gagne</h2>
+<p class="sub">Quatre raisons de prendre la main sur votre fiche aujourd'hui, avant vos concurrents du quartier.</p>
+<div class="pro-benefits">{benefits}</div></section>
+<section class="pro-bob" aria-labelledby="bob"><div><div class="kick">Quand vous voulez aller plus loin</div>
+<h2 class="d" id="bob">Bob, l'assistant commercial de votre agence</h2>
+<p>Bob répond à vos clients sur WhatsApp, jour et nuit, propose vos biens et note les visites dans votre agenda. Vous gardez la main sur chaque appel, chaque avis de valeur et chaque message.</p>
+<span class="tag">Vos 10 premières conversations offertes</span></div><div class="pro-missions">{missions}</div></section>
+<section class="pro-sec" aria-labelledby="compare"><h2 class="d" id="compare">Fiche non revendiquée ou fiche vérifiée ?</h2>
+<table class="pro-table"><thead><tr><th scope="col"><span class="skip">Ce qui change</span></th><th scope="col">Non revendiquée</th><th scope="col">Vérifiée (gratuit)</th></tr></thead><tbody>{rows}</tbody></table></section>
+<section class="pro-sec pro-two" id="trouver"><div class="pro-steps"><h2 class="d" style="font-size:clamp(28px,3vw,34px);margin:0 0 16px">Trois minutes, trois étapes</h2>
+<div><b class="n d">1</b><span><b>Retrouvez votre fiche</b><p>Par le nom de l'agence ou le quartier.</p></span></div>
+<div><b class="n d">2</b><span><b>Cliquez sur « C'est mon agence »</b><p>Un code à l'adresse de l'agence, ou votre carte professionnelle.</p></span></div>
+<div><b class="n d">3</b><span><b>Votre espace s'ouvre</b><p>Logo, horaires, annonces : votre fiche affiche « Agence vérifiée ».</p></span></div>
+{('<a class="btn" href="' + e(claim_href) + '">C&#39;est mon agence</a>') if agency is not None and not immo100.verified(agency) else ""}</div>
+<div class="pro-faq"><h2 class="d" style="font-size:clamp(28px,3vw,34px);margin:0 0 6px">Vos questions</h2>{faq}
+<p class="note" style="margin-top:10px"><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a></p></div></section>
+<section class="pro-end"><div style="flex:1 1 320px"><h2 class="d">Vos concurrents du quartier sont aussi sur Immo100.</h2>
+<p>Celle qui revendique sa fiche passe devant. C'est gratuit, et ça prend 3 minutes.</p></div>
+<a class="btn" href="{e(claim_href)}">Revendiquer ma fiche</a></section></div>""" + (AGENCY_SCRIPT % {"api": json.dumps(immo100.api_url())} if agency is None else "")
     return layout(title="Vous êtes une agence immobilière ? · Immo100",
-                  description="Votre agence est déjà dans l'annuaire Immo100 : retrouvez votre fiche et revendiquez-la gratuitement.",
-                  canonical=immo100.url("agences/"), body=body)
+                  description="Votre agence est déjà dans l'annuaire Immo100 : revendiquez votre fiche gratuitement, passez en tête "
+                              "de votre quartier et recevez toutes les demandes de vos clients.",
+                  canonical=immo100.url("agences/"), body=body, robots="noindex,follow" if agency is not None else "index,follow")
 
 
 def ranking_page() -> str:

@@ -378,7 +378,7 @@ async def test_one_free_request_a_month_then_no_data_notice(client, db_session, 
     to_agency, to_client = mails
     assert to_agency["to"] == "contact@lumiere-immo.fr" and to_agency["reply_to"] == "awa@exemple.fr"
     assert "Je cherche un T3" in to_agency["body"] and "+33612345678" in to_agency["body"] and "Awa" in to_agency["body"]
-    assert immo100.opt_out_url(a) in to_agency["body"] and "C'est mon agence" in to_agency["body"]
+    assert immo100.opt_out_url(a) in to_agency["body"] and immo100.pitch_url(a) in to_agency["body"]  # lot 150
     assert to_client["to"] == "awa@exemple.fr" and "transmise" in to_client["subject"]
     mails.clear()
     second = await client.post("/api/v1/immo100/demandes", json={**ASK, "agency": a.slug, "email": "bob@exemple.fr"})

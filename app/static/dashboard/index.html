@@ -6089,7 +6089,7 @@ function renderImmoFiche(f) {
   const missed = document.getElementById("immo-missed");
   missed.classList.toggle("hidden", !f.requests.missed);
   missed.textContent = f.requests.missed
-    ? `${f.requests.missed} demande${f.requests.missed > 1 ? "s" : ""} de clients ne vous ${f.requests.missed > 1 ? "ont" : "a"} pas été transmise${f.requests.missed > 1 ? "s" : ""} ce mois-ci (une demande gratuite par mois, et pas de demande de vendeur). Avec Bob, vous les recevez toutes.`
+    ? `${f.requests.missed} demande${f.requests.missed > 1 ? "s" : ""} de clients ne vous ${f.requests.missed > 1 ? "ont" : "a"} pas été transmise${f.requests.missed > 1 ? "s" : ""} ce mois-ci.`
     : "";
   document.getElementById("immo-phone").value = f.public_phone;
   document.getElementById("immo-site").value = f.public_website;

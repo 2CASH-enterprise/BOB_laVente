@@ -1189,7 +1189,9 @@ async function loadImmo100() {
   document.getElementById("immo-tasks").innerHTML = `
     <div class="toolbar" style="margin-top: 0;"><span style="flex: 1 1 320px; font-size: 14px;">${imp}<br><span class="muted">Recherches de sites ce mois-ci : ${fmtInt(d.searches_month)} sur ${fmtInt(d.search_cap)} (crédit Brave offert).${d.insee_ready ? "" : " Clé Sirene absente."}${d.brave_ready ? "" : " Clé Brave absente : les sites se saisissent à la main."}</span></span>
       <button class="btn" data-perm="prospects.edit" onclick="runImmoImport()" ${d.insee_ready ? "" : "disabled"}>Relancer l'import Sirene</button>
-      <button class="btn" data-perm="prospects.edit" onclick="runImmoContacts()">Chercher des contacts maintenant</button></div>`;
+      <button class="btn" data-perm="prospects.edit" onclick="runImmoContacts()">Chercher des contacts maintenant</button></div>
+    <div class="toolbar"><span style="flex: 1 1 320px; font-size: 14px;">Courrier : ${fmtInt(by.POSTAL || 0)} agence${(by.POSTAL || 0) > 1 ? "s" : ""} à qui écrire. QR des lettres scannés : ${fmtInt(d.letter_scans || 0)}.<br><span class="muted">Chaque lettre porte un QR qui ouvre la page « Vous êtes une agence » adressée à l'agence (fenêtre d'enveloppe DL à droite).</span></span>
+      <button class="btn" data-perm="prospects.edit" onclick="immoLetters()" ${by.POSTAL ? "" : "disabled"}>Imprimer les lettres</button></div>`;
   const badge = document.getElementById("nav-count-immo100");
   const todo = (by.PROPOSED || 0) + (d.open_reports || 0) + (d.open_claims || 0);  // lot 141 : justificatifs à vérifier
   badge.textContent = todo; badge.classList.toggle("hidden", !todo);
@@ -1224,7 +1226,7 @@ function immoRow(a) {
   else if (a.status === "VALIDATED") actions = `<span class="badge active">Validée${a.decided_by ? " · " + esc(a.decided_by) : ""}</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'refuse')">Retirer</button>`;
   else if (a.status === "REFUSED") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'validate')" ${a.email ? "" : "disabled"}>Valider quand même</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')">Courrier</button>`;
   else if (a.status === "NO_EMAIL" || a.status === "TODO") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')" ${a.status === "TODO" ? "disabled" : ""}>Courrier</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')" ${a.status === "TODO" ? "disabled" : ""}>Ignorer</button>`;
-  else if (a.status === "POSTAL") actions = `<span class="badge info">Courrier</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')">Ignorer</button>`;
+  else if (a.status === "POSTAL") actions = `<span class="badge info">Courrier</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoLetter(${jsArg(a.id)})">Lettre</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')">Ignorer</button>`;
   else if (a.status === "IGNORED") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')">Courrier</button>`;
   const manual = `<div style="margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;"><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetSite(${jsArg(a.id)})">Saisir le site</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetEmail(${jsArg(a.id)})">Saisir l'adresse</button></div>`;
   return `<tr>
@@ -1467,6 +1469,19 @@ async function loadImmoClaims() {
       </div></div>`;
   }).join("") : '<p class="muted">Aucune revendication pour l\'instant.</p>';
 }
+
+// Lot 150 : lettres d'invitation (agences « Courrier ») — page A4 à imprimer, ouverte avec la session
+async function openImmoLetters(path) {
+  try {
+    const r = await fetch(API_BASE + path, { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Lettres indisponibles.");
+    const url = URL.createObjectURL(new Blob([await r.text()], { type: "text/html" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { toast(e.message, "error"); }
+}
+function immoLetters() { openImmoLetters(`/api/v1/superadmin/immo100/letters?city=${encodeURIComponent(immoCity)}`); }
+function immoLetter(id) { openImmoLetters(`/api/v1/superadmin/immo100/agencies/${encodeURIComponent(id)}/letter`); }
 
 async function immoClaimDocument(id) {
   try {

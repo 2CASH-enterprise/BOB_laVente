@@ -33,6 +33,7 @@ SUPPORTS = {  # code: (libellé, description)
     "QR": ("QR code seul", "PNG haute définition et SVG"),
     "BIEN": ("Affiche d'un bien", "A4 ou A3"),
     "SITEWA": ("Bouton WhatsApp de votre site", "Bob répond aux visiteurs de votre site"),  # lot 149
+    "LETTRE": ("Lettre d'invitation", "Courrier aux agences sans e-mail"),  # lot 150 : mène à la page « Vous êtes une agence »
 }
 # Lot 149 (22/12, validé par Thérèse) : Bob reste sur WhatsApp (et sur le RCS quand il sera lancé), jamais dans une fenêtre
 # de discussion sur le site de l'agence. Le bouton mène au numéro WhatsApp de l'agence par /q/<code>, puis par le lien
@@ -120,6 +121,8 @@ async def scan(db, qr: AgencyQrCode, user_agent: str | None, now: datetime | Non
 async def target(db, qr: AgencyQrCode) -> str:
     """Où mène le QR : la fiche de l'agence (le bien choisi pour une affiche de bien) ; l'accueil si la fiche n'existe plus."""
     agency = await db.get(DirectoryAgency, qr.agency_id)
+    if qr.support == "LETTRE":  # lot 150 : la lettre d'invitation mène à la page qui s'adresse à l'agence
+        return immo100.url() if agency is None or agency.removed_at or agency.closed_at else immo100.pitch_url(agency)
     if agency is None or agency.removed_at or agency.closed_at or not immo100.verified(agency):
         return immo100.url()
     base = immo100.agency_url(agency)
@@ -554,3 +557,51 @@ def bien(agency: DirectoryAgency, product, qr: AgencyQrCode, profile: dict, size
 def _card(profile: dict) -> str:
     card = (profile.get("card") or "").strip()
     return card if not card or card.lower().startswith("carte") else f"Carte professionnelle {card}"
+
+
+# ---- Lot 150 : lettre d'invitation par la poste (agences sans e-mail), QR qui ouvre la page « Vous êtes une agence » ----
+LETTER_POINTS = (
+    "passez en tête des agences de votre quartier ;",
+    "recevez toutes les demandes des particuliers, y compris les vendeurs qui demandent une estimation ;",
+    "ajoutez votre logo, vos horaires, votre présentation et vos biens ;",
+    "accédez à votre espace agence : kit QR, affiches, chiffres de votre fiche.",
+)
+
+
+def letter_sheet(agency: DirectoryAgency, qr: AgencyQrCode, today: date) -> str:
+    """Une page A4 ; l'adresse tombe dans la fenêtre d'une enveloppe DL (fenêtre à droite)."""
+    from app.services.immo100_sirene import CITIES
+
+    city = CITIES.get(agency.city or "", {}).get("label", "votre ville")
+    recipient = "<br>".join(e(x) for x in filter(None, [agency.legal_name or agency.name, agency.name if agency.legal_name and
+                            agency.legal_name != agency.name else None, agency.address,
+                            " ".join(filter(None, [agency.postal_code, (agency.commune or "").upper()]))]))
+    points = "".join(f"<li>{e(p)}</li>" for p in LETTER_POINTS)
+    months = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+    return f'''<div class="sheet" style="background:#fff;padding:16mm 18mm 12mm;position:relative;page-break-after:always">
+<div style="display:flex;align-items:center;gap:3mm">{ICON.format(s="11mm")}<div><b class="d" style="font-size:17pt;color:{PINE}">Immo100</b>
+<div style="font-size:8.5pt;color:#586A64">L'annuaire des agences immobilières · immo100.fr</div></div></div>
+<div style="position:absolute;left:110mm;top:48mm;width:85mm;font-size:10.5pt;line-height:1.4">{recipient}</div>
+<div style="margin-top:62mm;font-size:10pt;color:#586A64">Le {today.day} {months[today.month - 1]} {today.year}</div>
+<p style="margin:7mm 0 0;font-size:11pt"><b>Objet : votre agence est sur Immo100 — revendiquez votre fiche, c'est gratuit</b></p>
+<div style="font-size:10.5pt;line-height:1.5;margin-top:5mm">
+<p style="margin:0 0 3mm">Madame, Monsieur,</p>
+<p style="margin:0 0 3mm">Votre agence <b>{e(agency.name)}</b> figure sur Immo100, l'annuaire des agences immobilières de {e(city)}, établi à partir du registre public Sirene de l'Insee. Les particuliers de votre quartier y cherchent une agence pour acheter, louer, vendre ou faire estimer leur bien.</p>
+<p style="margin:0 0 2mm">En revendiquant votre fiche, gratuitement et en 3 minutes, vous :</p>
+<ul style="margin:0 0 3mm;padding-left:6mm">{points}</ul>
+<p style="margin:0 0 3mm">Immo100 ne touche aucune commission sur vos ventes ou vos locations, et aucune agence ne paie pour passer devant une autre.</p></div>
+<div style="display:flex;align-items:center;gap:7mm;margin-top:5mm;background:#EEF5F1;border-radius:5mm;padding:6mm">
+<div class="qr" style="width:36mm;flex:none;background:#fff;padding:2mm;border-radius:2mm">{qr_svg(short_url(qr))}</div>
+<div><b class="d" style="font-size:15pt;color:{PINE}">Votre fiche vous attend</b>
+<p style="margin:2mm 0 0;font-size:10.5pt">Scannez ce code avec votre téléphone, ou tapez <b>{e(short_label(qr))}</b> : la page vous montre ce que votre agence y gagne, puis « C'est mon agence ».</p></div></div>
+<p style="margin:7mm 0 0;font-size:10.5pt">Bien cordialement,<br><b>L'équipe Immo100</b></p>
+<div style="position:absolute;left:18mm;right:18mm;bottom:10mm;font-size:7.5pt;color:#586A64;border-top:0.3mm solid #D5E0DA;padding-top:2.5mm">
+Immo100 est édité par AgenC'AI. Pour corriger ou retirer votre fiche, ou ne plus recevoir de courrier d'Immo100 : contact@agenc-ai.com,
+ou « Signaler une erreur ou demander le retrait » sur votre fiche.</div></div>'''
+
+
+def letters(items: list, today: date) -> str:
+    """Toutes les lettres à imprimer d'un coup (une par page)."""
+    body = "".join(letter_sheet(a, qr, today) for a, qr in items) or (
+        '<div class="sheet" style="background:#fff;padding:20mm"><p>Aucune lettre à imprimer.</p></div>')
+    return _page("Lettres d'invitation Immo100", "210mm 297mm", body, "#fff")

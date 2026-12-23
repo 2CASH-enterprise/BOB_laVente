@@ -431,10 +431,10 @@ async def test_agency_emails_point_to_claim_page_or_space(db_session):
     from app.models.immo100 import DirectoryRequest
 
     req = DirectoryRequest(agency_id=a.id, month="2026-12", project="ACHAT", message="Un T3", consent_at=NOW, outcome="SENT")
-    assert immo100.claim_url(a) in immo100.agency_request_email(a, req)[1]
+    assert immo100.pitch_url(a) in immo100.agency_request_email(a, req)[1]  # lot 150 : page « Vous êtes une agence »
     a.tenant_id, a.verified_at = uuid.uuid4(), NOW
     body = immo100.agency_notice_email(a, seller=False)[1]
-    assert "/dashboard/" in body and immo100.claim_url(a) not in body and "n'utilisent pas encore Bob" in body
+    assert "/dashboard/" in body and immo100.pitch_url(a) not in body and "vous les recevez toutes" in body
 
 
 # --- Écrans ---------------------------------------------------------------------------------------------------------

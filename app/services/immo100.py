@@ -133,6 +133,11 @@ def claim_url(agency: DirectoryAgency) -> str:
     return url(f"revendiquer/{agency.slug}/")
 
 
+def pitch_url(agency: DirectoryAgency) -> str:
+    """Lot 150 — la page « Vous êtes une agence » qui s'adresse à cette agence (liens des e-mails et des lettres)."""
+    return url(f"agences/?fiche={agency.slug}")
+
+
 def rotation_key(agency: DirectoryAgency, day: str) -> str:
     return hashlib.sha256(f"{day}:{agency.siret}".encode()).hexdigest()
 
@@ -306,8 +311,7 @@ def _manage_line(agency: DirectoryAgency) -> str:
         from app.services import brand
 
         return f"Votre espace agence : {(brand.espace_base() if own_site() else brand.bob_base())}/dashboard/"
-    return (f"Pour compléter votre fiche (logo, horaires, annonces), cliquez sur « C'est mon agence » : "
-            f"{claim_url(agency)}")
+    return (f"Ce que votre agence gagne à revendiquer sa fiche (gratuit, 3 minutes) : {pitch_url(agency)}")
 
 
 def agency_request_email(agency: DirectoryAgency, req: DirectoryRequest) -> tuple[str, str]:
@@ -330,8 +334,8 @@ def agency_notice_email(agency: DirectoryAgency, seller: bool) -> tuple[str, str
     what = ("un vendeur de votre quartier a voulu vous confier une demande d'estimation"
             if seller else "d'autres clients ont voulu contacter votre agence")
     rule = ("Les demandes d'estimation sont réservées aux agences qui ont revendiqué leur fiche (c'est gratuit)."
-            if seller else "Immo100 transmet gratuitement une demande par mois aux agences qui n'utilisent pas encore "
-                           "Bob, l'assistant d'AgenC'AI.")
+            if seller else "Immo100 transmet une demande par mois aux agences qui n'ont pas encore revendiqué leur "
+                           "fiche ; une fois votre fiche revendiquée (c'est gratuit), vous les recevez toutes.")
     body = (f"Bonjour,\n\nCe mois-ci, {what} via Immo100, l'annuaire des agences immobilières. Sa demande ne vous a pas "
             f"été transmise : {rule} Nous ne vous communiquons aucune information sur ce client.\n\n"
             f"Votre fiche Immo100 : {agency_url(agency)}\n{_manage_line(agency)}\n\n"
@@ -368,7 +372,8 @@ async def submit_request(db, agency: DirectoryAgency, *, project: str, message: 
         # Lot 144 (décision du 21/12) : en attendant l'abonnement Bob, les demandes d'estimation vont aux agences
         # VÉRIFIÉES (gratuit, hors quota) ; jamais à une fiche non revendiquée.
         outcome = "SENT" if verified(agency) else "SELLER"
-    elif await sent_this_month(db, agency, month) >= FREE_REQUESTS_PER_MONTH:
+    elif not verified(agency) and await sent_this_month(db, agency, month) >= FREE_REQUESTS_PER_MONTH:
+        # Lot 150 (décision du 23/12, « A ») : une agence vérifiée reçoit toutes les demandes, gratuitement.
         outcome = "QUOTA"
     else:
         outcome = "SENT"

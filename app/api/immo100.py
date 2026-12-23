@@ -62,8 +62,14 @@ async def home(request: Request, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/immo100/agences/", response_class=HTMLResponse, include_in_schema=False)
-async def for_agencies(request: Request):
-    return _moved(request) or _html(pages.agencies_page())
+async def for_agencies(request: Request, fiche: str = "", db: AsyncSession = Depends(get_db)):
+    """Lot 150 — page des agences ; ?fiche=<adresse de la fiche> (lien des e-mails et des lettres) : la page s'adresse à elle."""
+    if moved := _moved(request):
+        return moved
+    agency = await immo100.by_slug(db, fiche[:200]) if fiche else None
+    if agency is not None and (agency.removed_at or agency.closed_at):
+        agency = None
+    return _html(pages.agencies_page(agency))
 
 
 @router.get("/immo100/recherche/", response_class=HTMLResponse, include_in_schema=False)

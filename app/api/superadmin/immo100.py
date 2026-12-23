@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import CurrentSuperAdmin, need
-from app.models.immo100 import DirectoryAgency, DirectoryClaim, DirectoryImport, DirectoryReport
+from app.models.immo100 import AgencyQrCode, DirectoryAgency, DirectoryClaim, DirectoryImport, DirectoryReport
 from app.models.superadmin_user import SuperAdminUser
 from app.services import immo100, immo100_contacts
 from app.services.audit import log_audit_event
@@ -69,7 +69,10 @@ async def overview(city: str = "lyon", db: AsyncSession = Depends(get_db), _: Cu
     verified_count = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
         DirectoryAgency.city == city, DirectoryAgency.verified_at.is_not(None), *immo100.visible()))).scalar_one()
     now = immo100.now_utc()
-    return {"city": city, "cities": [{"code": c, "label": v["label"]} for c, v in CITIES.items()],
+    letter_scans = (await db.execute(select(func.coalesce(func.sum(AgencyQrCode.scans), 0)).join(
+        DirectoryAgency, DirectoryAgency.id == AgencyQrCode.agency_id).where(
+        DirectoryAgency.city == city, AgencyQrCode.support == "LETTRE"))).scalar_one()
+    return {"city": city, "letter_scans": int(letter_scans or 0), "cities": [{"code": c, "label": v["label"]} for c, v in CITIES.items()],
             "total": sum(by_status.values()), "by_status": by_status, "open_reports": open_reports,
             "open_claims": open_claims, "verified": verified_count,
             "searches_month": await immo100_contacts.searches_this_month(db, now),
@@ -326,3 +329,36 @@ async def claim_refuse(claim_id: UUID, payload: ClaimRefuseIn, db: AsyncSession 
         raise HTTPException(exc.status, detail=exc.message) from None
     await _audit(db, admin, "IMMO100_CLAIM_REFUSED", agency, who, {"reason": payload.reason})
     return {"ok": True}
+
+
+# ---- Lot 150 : lettres d'invitation (agences « Courrier »), QR vers la page « Vous êtes une agence » ----
+LETTER_LIMIT = 300
+
+
+async def _letters_html(db, agencies: list) -> HTMLResponse:
+    from app.services import immo100_kit as kit
+
+    if not kit.available():
+        raise HTTPException(409, detail="Les lettres ont besoin d'immo100.fr en service (IMMO100_SITE_URL).")
+    items = [(a, await kit.qr_for(db, a, "LETTRE")) for a in agencies]
+    today = immo100.now_utc().astimezone(immo100.PARIS).date()
+    return HTMLResponse(kit.letters(items, today), headers={"Cache-Control": "no-store"})
+
+
+@router.get("/letters", response_class=HTMLResponse)
+async def letters(city: str = "lyon", db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(EDIT)):
+    """Toutes les lettres des agences marquées « Courrier » de la ville (jamais une fiche vérifiée, retirée ou fermée)."""
+    if city not in CITIES:
+        raise HTTPException(404, detail="Ville inconnue")
+    agencies = (await db.execute(select(DirectoryAgency).where(
+        DirectoryAgency.city == city, DirectoryAgency.contact_status == "POSTAL", DirectoryAgency.verified_at.is_(None),
+        *immo100.visible()).order_by(DirectoryAgency.postal_code, DirectoryAgency.name).limit(LETTER_LIMIT))).scalars().all()
+    return await _letters_html(db, list(agencies))
+
+
+@router.get("/agencies/{agency_id}/letter", response_class=HTMLResponse)
+async def letter(agency_id: UUID, db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(EDIT)):
+    agency = await _agency(db, agency_id)
+    if immo100.verified(agency) or agency.removed_at or agency.closed_at:
+        raise HTTPException(409, detail="Pas de lettre pour une fiche vérifiée, retirée ou fermée.")
+    return await _letters_html(db, [agency])
