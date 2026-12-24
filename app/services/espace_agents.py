@@ -307,7 +307,32 @@ def immo100_subscription(tenant) -> dict | None:
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 STATUTS = ("A_VALIDER", "PROGRAMMEE", "PUBLIEE")
-POST_ACTIONS = {"valider": True, "refuser": True, "autre-version": False}  # True = OWNER ou ADMIN seulement
+POST_ACTIONS = {"valider": True, "refuser": True, "autre-version": False,  # True = OWNER ou ADMIN seulement
+                "deprogrammer": True}  # lot 155 b : un post programmé repasse « À valider »
+TEXT_MAX = 2200            # lot 155 b : Instagram coupe à 2 200 caractères (Naomy envoie texte_max par post)
+DATE_MIN_MINUTES = 5       # lot 155 b : limites de Naomy pour date_prevue
+DATE_MAX_DAYS = 30
+_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$")
+
+
+def paris_date(value, now=None) -> str:
+    """Date choisie par l'agence (heure de Paris, sans fuseau) → ISO avec le fuseau de Paris, dans les limites de Naomy."""
+    from datetime import datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+
+    m = _DATE_RE.fullmatch(str(value or "").strip())
+    if not m:
+        raise ProxyError(422, "date_invalide", "Choisissez une date et une heure.")
+    y, mo, d, h, mi, _ = (int(x or 0) for x in m.groups())
+    try:
+        local = datetime(y, mo, d, h, mi, tzinfo=ZoneInfo("Europe/Paris"))
+    except ValueError:
+        raise ProxyError(422, "date_invalide", "Cette date n'existe pas.") from None
+    now = now or datetime.now(timezone.utc)
+    if local < now + timedelta(minutes=DATE_MIN_MINUTES) or local > now + timedelta(days=DATE_MAX_DAYS):
+        raise ProxyError(422, "date_invalide",
+                         f"Choisissez une date entre dans {DATE_MIN_MINUTES} minutes et dans {DATE_MAX_DAYS} jours.")
+    return local.isoformat(timespec="seconds")
 
 
 class ProxyError(Exception):

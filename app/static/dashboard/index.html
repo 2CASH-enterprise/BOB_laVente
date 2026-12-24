@@ -923,6 +923,8 @@
   .naomy-post { padding: 0; overflow: hidden; }
   .naomy-img { width: 100%; max-height: 320px; object-fit: cover; display: block; }
   .naomy-text { padding: 14px 16px; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+  .naomy-count { margin-top: 6px; padding: 0 16px 12px; font-size: 12px; color: var(--muted); text-align: right; }
+  .naomy-count.over { color: var(--danger); font-weight: 600; }
   .naomy-post textarea { margin: 12px; width: calc(100% - 24px); }
   .naomy-side { display: flex; flex-direction: column; gap: 10px; }
   .naomy-mention { display: flex; gap: 8px; font-size: 13px; padding: 3px 0; }
@@ -2209,6 +2211,8 @@ function bobDialog({ title, message = "", confirmLabel = "Confirmer", cancelLabe
         input.value = f.value == null ? "" : f.value;
         if (f.placeholder) input.placeholder = f.placeholder;
         if (f.maxlength) input.maxLength = f.maxlength;
+        if (f.min) input.min = f.min;  // lot 155 b : bornes d'une date
+        if (f.max) input.max = f.max;
         if (f.readonly) input.readOnly = true;
         wrap.append(label, input);
         if (f.hint) {  // lot 55 : précision sous le champ
@@ -4546,6 +4550,14 @@ function dateFr(iso) {
   const d = new Date(iso);
   return isNaN(d) ? "" : d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
+// Lot 155 b : heure de Paris au format d'un champ datetime-local (AAAA-MM-JJTHH:MM)
+function parisLocal(d) {
+  const parts = {};
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(d).forEach((x) => { parts[x.type] = x.value; });
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+var naomyTextMax = 2200;
 function numOrDash(v) { return v === null || v === undefined ? '<span class="naomy-dash">—</span>' : esc(String(v)); }
 
 async function loadCommunication() {
@@ -4611,10 +4623,13 @@ async function renderNaomyDetail(editing = false) {
   const images = (p.images || []).map((u) => safeHttps(u.url || u)).filter(Boolean);
   const mentions = (p.mentions || []).map((m) => `<div class="naomy-mention ${m.ok ? "ok" : "ko"}"><b>${m.ok ? "✓" : "!"}</b>${esc(m.libelle)}</div>`).join("");
   const alerts = (p.alertes || []).map((a) => `<div class="naomy-alert-line">${esc(typeof a === "string" ? a : a.message || "")}</div>`).join("");
-  const text = editing ? `<textarea id="naomy-text" class="input" rows="9">${esc(p.texte || "")}</textarea>` : `<div class="naomy-text">${esc(p.texte || "")}</div>`;
+  const max = Number(p.texte_max) > 0 ? Math.min(Math.floor(Number(p.texte_max)), 2200) : 2200;  // lot 155 b : limite de Naomy (Instagram)
+  naomyTextMax = max;
+  const text = editing ? `<textarea id="naomy-text" class="input" rows="9">${esc(p.texte || "")}</textarea><div id="naomy-count" class="naomy-count"></div>` : `<div class="naomy-text">${esc(p.texte || "")}</div>`;
   const preparing = p.etat === "EN_PREPARATION" ? '<div class="card naomy-alert">Naomy prépare une autre version…</div>' : "";
-  const pending = naomyTab === "A_VALIDER";
-  const buttons = !pending ? "" : editing
+  const pending = naomyTab === "A_VALIDER", scheduled = naomyTab === "PROGRAMMEE";
+  const buttons = scheduled ? (admin ? '<button class="action secondary" data-act="date">Changer la date</button><button class="action secondary" data-act="deprogrammer">Annuler la publication</button>' : "")
+    : !pending ? "" : editing
     ? `<button class="action" data-act="enregistrer">Enregistrer le texte</button><button class="action secondary" data-act="annuler">Annuler</button>`
     : `${admin ? '<button class="action" data-act="valider">Valider la publication</button>' : ""}
        ${edit ? '<button class="action secondary" data-act="modifier">Modifier le texte</button><button class="action secondary" data-act="autre">Proposer une autre version</button>' : ""}
@@ -4622,7 +4637,23 @@ async function renderNaomyDetail(editing = false) {
   box.innerHTML = `${preparing}<div class="naomy-detail-grid"><div class="card naomy-post">${images.length ? `<img src="${esc(images[0])}" alt="" class="naomy-img">` : ""}${text}</div>
     <div class="naomy-side"><div class="card"><strong>Mentions obligatoires</strong>${mentions || '<div class="ad-note">Ce post ne présente pas de bien précis.</div>'}${alerts}</div>
       <div class="card"><strong>Publication ${pending ? "prévue" : ""}</strong><div class="ad-note">${esc(p.date_prevue ? dateFr(p.date_prevue) : "")}${(p.reseaux || []).length ? " · " + esc(p.reseaux.join(" et ")) : ""}</div></div>
-      <div class="naomy-buttons">${buttons}</div>${pending && !admin ? '<div class="ad-note">Seuls le propriétaire et les administrateurs de l\'agence valident un post.</div>' : ""}</div></div>`;
+      <div class="naomy-buttons">${buttons}</div>${(pending || scheduled) && !admin ? '<div class="ad-note">Seuls le propriétaire et les administrateurs de l\'agence valident ou déplacent un post.</div>' : ""}</div></div>`;
+  if (editing) naomyCount();
+}
+
+// Lot 155 b : compteur de caractères ; « Enregistrer » bloqué au-delà de la limite
+function naomyCount() {
+  const area = document.getElementById("naomy-text"), out = document.getElementById("naomy-count");
+  if (!area || !out) return;
+  const update = () => {
+    const n = area.value.length, over = n > naomyTextMax;
+    out.textContent = `${n.toLocaleString("fr-FR")} / ${naomyTextMax.toLocaleString("fr-FR")} caractères${over ? " : raccourcissez le texte" : ""}`;
+    out.classList.toggle("over", over);
+    const save = document.querySelector('#naomy-detail [data-act="enregistrer"]');
+    if (save) save.disabled = over;
+  };
+  area.addEventListener("input", update);
+  update();
 }
 
 function renderNaomyWithoutPost(pane, data) {
@@ -4692,7 +4723,18 @@ async function naomyClick(ev) {
     }
     if (act === "modifier") return renderNaomyDetail(true);
     if (act === "annuler") return renderNaomyDetail(false);
-    if (act === "enregistrer") { await naomyApi(`/publications/${encodeURIComponent(naomySel)}`, "PUT", { texte: document.getElementById("naomy-text").value }); toast("Texte enregistré : le post reste à valider."); return renderNaomyDetail(false); }
+    if (act === "enregistrer") {
+      if (document.getElementById("naomy-text").value.length > naomyTextMax) { toast(`Le texte dépasse ${naomyTextMax} caractères.`, "error"); return; }
+      await naomyApi(`/publications/${encodeURIComponent(naomySel)}`, "PUT", { texte: document.getElementById("naomy-text").value }); toast("Texte enregistré : le post reste à valider."); return renderNaomyDetail(false);
+    }
+    if (act === "deprogrammer") {
+      if (!(await bobConfirm("Annuler la publication ?", "Le post repassera dans « À valider ». Il ne sera pas publié tant que vous ne l'aurez pas validé de nouveau.", { confirmLabel: "Annuler la publication", danger: true }))) return;
+      const id = naomySel;
+      try { await naomyApi(`/publications/${encodeURIComponent(id)}/deprogrammer`, "POST"); }
+      catch (e) { toast(e.message, "error"); naomySel = null; return renderNaomyPane(); }  // déjà publié : la liste est rechargée
+      toast("Publication annulée : le post est de nouveau à valider.");
+      naomyTab = "A_VALIDER"; naomySel = id; return loadCommunication();
+    }
     if (act === "valider") { await naomyApi(`/publications/${encodeURIComponent(naomySel)}/valider`, "POST"); toast("Post validé : Naomy le publiera à la date prévue."); naomySel = null; return loadCommunication(); }
     if (act === "autre") {
       const consigne = await bobPrompt("Proposer une autre version", "", "textarea", "Que voulez-vous changer ? (facultatif)");
@@ -4707,10 +4749,15 @@ async function naomyClick(ev) {
       toast("Post refusé."); naomySel = null; return loadCommunication();
     }
     if (act === "date") {
-      const value = await bobPrompt("Nouvelle date de publication", "", "datetime-local", "Date et heure (heure de Paris)");
-      if (!value) return;
+      const min = parisLocal(new Date(Date.now() + 6 * 60000)), max = parisLocal(new Date(Date.now() + 30 * 86400000));
+      const r = await bobDialog({ title: "Nouvelle date de publication", fields: [{ name: "v", label: "Date et heure (heure de Paris)", type: "datetime-local", min, max,
+        hint: "Entre dans 5 minutes et dans 30 jours." }] });
+      if (r === null || !r.v) return;
+      const value = String(r.v);
       const m = value.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/);
       if (!m) { toast("Choisissez une date et une heure.", "error"); return; }
+      const chosen = `${m[1]}T${m[2]}`;
+      if (chosen < min || chosen > max) { toast("Choisissez une date entre dans 5 minutes et dans 30 jours.", "error"); return; }
       await naomyApi(`/publications/${encodeURIComponent(naomySel)}`, "PUT", { date_prevue: `${m[1]}T${m[2]}:00` });
       toast("Date changée."); return renderNaomyDetail(false);
     }

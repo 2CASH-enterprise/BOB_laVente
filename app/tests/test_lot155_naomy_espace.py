@@ -5,7 +5,7 @@ activation par code d'appairage « ESPACE » (serveur à serveur, sans numéro W
 """
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -154,8 +154,9 @@ async def test_relayed_routes_and_roles(client, db_session, site, monkeypatch):
     assert (await client.put(f"{base}/publications/P1", json={"texte": "Nouveau texte"}, headers=agent)).status_code == 200
     assert calls[-1] == ("PUT", "/publications/P1", {"texte": "Nouveau texte"})
     assert (await client.put(f"{base}/publications/P1", json={"texte": "x"}, headers=viewer)).status_code == 403
-    assert (await client.put(f"{base}/publications/P1", json={"date_prevue": "2027-01-07T18:00:00"}, headers=agent)).status_code == 403
-    assert (await client.put(f"{base}/publications/P1", json={"date_prevue": "2027-01-07T18:00:00"}, headers=owner)).status_code == 200
+    later = (datetime.now(timezone.utc) + timedelta(days=3)).strftime("%Y-%m-%dT18:00:00")  # lot 155 b : 5 min à 30 jours
+    assert (await client.put(f"{base}/publications/P1", json={"date_prevue": later}, headers=agent)).status_code == 403
+    assert (await client.put(f"{base}/publications/P1", json={"date_prevue": later}, headers=owner)).status_code == 200
     assert (await client.put(f"{base}/publications/P1", json={}, headers=owner)).status_code == 400
     # Valider, refuser : propriétaire ou administrateur ; autre version : agent aussi.
     assert (await client.post(f"{base}/publications/P1/valider", headers=agent)).status_code == 403

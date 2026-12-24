@@ -90,10 +90,13 @@ async def naomy_post_edit(post_id: str, payload: dict = Body(...), user: Current
         espace_agents.need(espace_agents.can_edit(user.role), "Votre rôle permet seulement de consulter.")
         body = {}
         if isinstance(payload.get("texte"), str):
-            body["texte"] = payload["texte"][:3000]
+            if len(payload["texte"]) > espace_agents.TEXT_MAX:  # jamais coupé en silence
+                raise espace_agents.ProxyError(422, "texte_trop_long",
+                                               f"Le texte dépasse {espace_agents.TEXT_MAX} caractères.")
+            body["texte"] = payload["texte"]
         if payload.get("date_prevue") is not None:  # changer la date : propriétaire ou administrateur
             espace_agents.need(espace_agents.can_validate(user.role))
-            body["date_prevue"] = str(payload["date_prevue"])[:40]
+            body["date_prevue"] = espace_agents.paris_date(payload["date_prevue"])
         if not body:
             raise espace_agents.ProxyError(400, "requete_invalide", "Rien à modifier.")
         return await espace_agents.relay(db, tenant, user.user_id, user.role, "PUT",
