@@ -568,6 +568,15 @@ LETTER_POINTS = (
 )
 
 
+def social_line() -> str:
+    """Lot 158 : « Suivez Immo100 sur Facebook » sous la signature de la lettre (adresse courte, lisible à la main)."""
+    links = immo100.social_links()
+    if not links:
+        return ""
+    text = " · ".join(f"{e(label)} : {e(immo100.short_link(link))}" for label, link in links)
+    return f'<p style="margin:3mm 0 0;font-size:9pt;color:#586A64">Suivez Immo100 — {text}</p>'
+
+
 def letter_sheet(agency: DirectoryAgency, qr: AgencyQrCode, today: date) -> str:
     """Une page A4 ; l'adresse tombe dans la fenêtre d'une enveloppe DL (fenêtre à droite)."""
     from app.services.immo100_sirene import CITIES
@@ -594,7 +603,7 @@ def letter_sheet(agency: DirectoryAgency, qr: AgencyQrCode, today: date) -> str:
 <div class="qr" style="width:36mm;flex:none;background:#fff;padding:2mm;border-radius:2mm">{qr_svg(short_url(qr))}</div>
 <div><b class="d" style="font-size:15pt;color:{PINE}">Votre fiche vous attend</b>
 <p style="margin:2mm 0 0;font-size:10.5pt">Scannez ce code avec votre téléphone, ou tapez <b>{e(short_label(qr))}</b> : la page vous montre ce que votre agence y gagne, puis « C'est mon agence ».</p></div></div>
-<p style="margin:7mm 0 0;font-size:10.5pt">Bien cordialement,<br><b>L'équipe Immo100</b></p>
+<p style="margin:7mm 0 0;font-size:10.5pt">Bien cordialement,<br><b>L'équipe Immo100</b></p>{social_line()}
 <div style="position:absolute;left:18mm;right:18mm;bottom:10mm;font-size:7.5pt;color:#586A64;border-top:0.3mm solid #D5E0DA;padding-top:2.5mm">
 Immo100 est édité par AgenC'AI. Pour corriger ou retirer votre fiche, ou ne plus recevoir de courrier d'Immo100 : contact@agenc-ai.com,
 ou « Signaler une erreur ou demander le retrait » sur votre fiche.</div></div>'''

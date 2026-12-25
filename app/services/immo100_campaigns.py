@@ -244,7 +244,9 @@ def _place(agency: DirectoryAgency) -> str:
 def _footer(agency: DirectoryAgency) -> str:
     return (f"Vous recevez ce message car votre agence figure dans l'annuaire Immo100 (données publiques Sirene) et que "
             f"l'adresse {agency.contact_email} est publiée sur son site. Pour ne plus recevoir de message d'Immo100 : "
-            f"{immo100.opt_out_url(agency)}\nConfidentialité : {privacy_url()}\nImmo100 est édité par AgenC'AI.")
+            f"{immo100.opt_out_url(agency)}\nConfidentialité : {privacy_url()}\n"
+            + "".join(f"Suivre Immo100 sur {label} : {link}\n" for label, link in immo100.social_links())  # lot 158
+            + "Immo100 est édité par AgenC'AI.")
 
 
 async def _quarter_facts(db, agency: DirectoryAgency, now: datetime) -> list[str]:

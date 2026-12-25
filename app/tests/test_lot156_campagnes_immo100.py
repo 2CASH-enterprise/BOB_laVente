@@ -304,3 +304,23 @@ def test_privacy_explains_the_invitations():
     from app.services.immo100_legal import CGU, PRIVACY  # lot 157 : textes propres à Immo100
     assert "au plus 3 e-mails, une lettre, un appel par une personne" in PRIVACY
     assert "Les e-mails d'Immo100 ne contiennent aucun pixel de suivi." in PRIVACY and "jamais par un appel automatique" in CGU
+
+
+@pytest.mark.asyncio
+async def test_follow_immo100_everywhere(client, db_session, monkeypatch):
+    """Lot 158 : « Suivre Immo100 sur Facebook » dans le pied du site, les e-mails de campagne et les lettres."""
+    from app.core.config import get_settings
+    from app.services import immo100_kit as kit, immo100_pages as pages
+
+    fb = "https://www.facebook.com/share/1CHpQM4Roh/"
+    assert immo100.social_links() == [("Facebook", fb)]
+    home = (await client.get("/immo100/")).text
+    assert f'<a href="{fb}" rel="noopener" target="_blank">Suivre Immo100 sur Facebook</a>' in home
+    x = await agency(db_session, "Agence Suivre", zone="lyon-4e", status="VALIDATED", email="s@x.fr")
+    _, body = await camp.email_for(db_session, x, 1, TUE)
+    footer = body.split("\n—\n", 1)[1]
+    assert f"Suivre Immo100 sur Facebook : {fb}" in footer and "Suivre Immo100" not in body.split("\n—\n", 1)[0]
+    assert "Suivez Immo100 — Facebook : facebook.com/share/1CHpQM4Roh" in kit.social_line()
+    monkeypatch.setattr(get_settings(), "immo100_facebook_url", "")
+    monkeypatch.setattr(get_settings(), "immo100_instagram_url", "javascript:alert(1)")
+    assert immo100.social_links() == [] and pages.social_footer() == "" and kit.social_line() == ""

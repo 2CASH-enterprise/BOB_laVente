@@ -292,6 +292,12 @@ document.addEventListener('click',function(ev){if(!n.contains(ev.target))set(fal
 document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){set(false);b.focus();}});})();</script>"""
 
 
+def social_footer() -> str:
+    """Lot 158 : « Suivre Immo100 » sur Facebook (et Instagram quand il existera)."""
+    return "".join(f'<a href="{e(link)}" rel="noopener" target="_blank">Suivre Immo100 sur {e(label)}</a>'
+                   for label, link in immo100.social_links())
+
+
 def layout(*, title: str, description: str, canonical: str, body: str, jsonld: list | None = None,
            robots: str = "index,follow", prev_url: str | None = None, next_url: str | None = None) -> str:
     ld = "".join(f'<script type="application/ld+json">{json.dumps(item, ensure_ascii=False)}</script>' for item in (jsonld or []))
@@ -320,7 +326,7 @@ def layout(*, title: str, description: str, canonical: str, body: str, jsonld: l
 <a class="skip" href="#contenu">Aller au contenu</a>
 {body}
 <footer class="end"><div class="wrap"><span>Immo100 est édité par AgenC'AI. Il ne vend pas de biens et ne touche aucune commission.</span>
-<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a></span></div></footer>
+<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a>{social_footer()}</span></div></footer>
 </body>
 </html>"""
 

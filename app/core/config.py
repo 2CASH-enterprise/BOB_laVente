@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     immo100_search_monthly_cap: int = 1300  # lot 156 : relevé (décision du 25/12, 1 à 2 $ par mois)
     immo100_contacts_batch: int = 150
     immo100_notify_email: str = "contact@agenc-ai.com"
+    # Lot 158 — réseaux sociaux d'Immo100 (liens « Suivre Immo100 ») ; vide = lien caché.
+    immo100_facebook_url: str = "https://www.facebook.com/share/1CHpQM4Roh/"
+    immo100_instagram_url: str = ""
     # Lot 140 b — domaine propre d'Immo100 (ex. https://immo100.fr). Vide : pages sous agenc-ai.com/immo100/. Rempli :
     # pages à la racine du domaine, formulaires sous /api/, et toute page demandée par une autre adresse est
     # redirigée (301) vers la même page du domaine.

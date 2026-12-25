@@ -95,6 +95,18 @@ def canonical_redirect(host: str | None, path_after_prefix: str, query: str = ""
     return f"{target}?{query}" if query else target
 
 
+def social_links() -> list[tuple[str, str]]:
+    """Lot 158 — les pages d'Immo100 sur les réseaux sociaux (Facebook, puis Instagram quand il existera)."""
+    settings = get_settings()
+    return [(label, link.strip()) for label, link in (("Facebook", settings.immo100_facebook_url),
+                                                      ("Instagram", settings.immo100_instagram_url))
+            if link.strip().startswith("https://")]
+
+
+def short_link(link: str) -> str:
+    return link.replace("https://", "").replace("www.", "").rstrip("/")
+
+
 def agency_url(agency: DirectoryAgency) -> str:
     return url(f"agence/{agency.slug}/")
 
