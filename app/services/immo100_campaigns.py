@@ -36,7 +36,6 @@ GAPS = {1: timedelta(days=7), 2: timedelta(days=14)}  # e-mail 2 à J+7, e-mail 
 LETTER_AFTER = timedelta(days=9)      # lettre à J+30 (9 jours après l'e-mail 3)
 CAPS = (10, 20, 30, 60, 100)
 ORIGINS = {"e1": "visits_1", "e2": "visits_2", "e3": "visits_3", "l": "visits_letter"}
-PRIVACY_URL = "https://agenc-ai.com/legal/privacy.html"
 STOP_LABELS = {"CLAIMED": "Revendication commencée", "VERIFIED": "Fiche vérifiée", "OPTOUT": "Désinscrite",
                "CLOSED": "Fiche fermée ou retirée", "REPLIED": "A répondu", "REMOVED": "Retirée de la vague"}
 
@@ -233,6 +232,11 @@ def link(agency: DirectoryAgency, origin: str) -> str:
     return f"{immo100.pitch_url(agency)}&o={origin}"
 
 
+def privacy_url() -> str:
+    """Lot 157 : la politique de confidentialité propre à Immo100."""
+    return immo100.url("confidentialite/")
+
+
 def _place(agency: DirectoryAgency) -> str:
     return all_zones().get(agency.zone or "", {}).get("label") or immo100.city_label(agency.city)
 
@@ -240,7 +244,7 @@ def _place(agency: DirectoryAgency) -> str:
 def _footer(agency: DirectoryAgency) -> str:
     return (f"Vous recevez ce message car votre agence figure dans l'annuaire Immo100 (données publiques Sirene) et que "
             f"l'adresse {agency.contact_email} est publiée sur son site. Pour ne plus recevoir de message d'Immo100 : "
-            f"{immo100.opt_out_url(agency)}\nConfidentialité : {PRIVACY_URL}\nImmo100 est édité par AgenC'AI.")
+            f"{immo100.opt_out_url(agency)}\nConfidentialité : {privacy_url()}\nImmo100 est édité par AgenC'AI.")
 
 
 async def _quarter_facts(db, agency: DirectoryAgency, now: datetime) -> list[str]:

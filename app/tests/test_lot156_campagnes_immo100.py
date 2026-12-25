@@ -143,7 +143,7 @@ async def test_sequence_three_emails_then_letter(db_session, site):
     assert to == "contact@mail-exemple.fr" and subject == "Votre fiche Agence Mail est en ligne sur Immo100"
     assert f"Voir ma fiche : {immo100.pitch_url(a['mail'])}&o=e1" in body and immo100.opt_out_url(a["mail"]) in body
     assert unsub == immo100.opt_out_url(a["mail"]) and "prix" not in body.lower() and "agent commercial" not in body
-    assert "SIREN" in body and camp.PRIVACY_URL in body
+    assert "SIREN" in body and camp.privacy_url() in body and "/confidentialite/" in body
     m = await _m(db_session, a["mail"])
     assert m.step == 1 and camp.aware(m.next_at) == TUE + timedelta(days=7)
     assert (await camp.run(db_session, now=TUE + timedelta(minutes=5), sender=_sender(log)))["sent"] == 0  # pas avant J+7
@@ -301,6 +301,6 @@ def test_superadmin_screen():
 
 
 def test_privacy_explains_the_invitations():
-    page = open("app/static/legal/privacy.html", encoding="utf-8").read()
-    assert "au plus trois e-mails (sur trois semaines), puis éventuellement une lettre par la poste" in page
-    assert "Nos e-mails ne contiennent aucun pixel de suivi" in page and "Our emails contain no tracking pixel" in page
+    from app.services.immo100_legal import CGU, PRIVACY  # lot 157 : textes propres à Immo100
+    assert "au plus 3 e-mails, une lettre, un appel par une personne" in PRIVACY
+    assert "Les e-mails d'Immo100 ne contiennent aucun pixel de suivi." in PRIVACY and "jamais par un appel automatique" in CGU

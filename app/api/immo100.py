@@ -110,6 +110,27 @@ async def ranking(request: Request):
     return _moved(request) or _html(pages.ranking_page())
 
 
+@router.get("/immo100/mentions-legales/", response_class=HTMLResponse, include_in_schema=False)
+async def legal_notice(request: Request):  # lot 157 : pages légales propres à Immo100
+    from app.services import immo100_legal
+
+    return _moved(request) or _html(immo100_legal.page("mentions-legales"))
+
+
+@router.get("/immo100/cgu/", response_class=HTMLResponse, include_in_schema=False)
+async def legal_terms(request: Request):
+    from app.services import immo100_legal
+
+    return _moved(request) or _html(immo100_legal.page("cgu"))
+
+
+@router.get("/immo100/confidentialite/", response_class=HTMLResponse, include_in_schema=False)
+async def legal_privacy(request: Request):
+    from app.services import immo100_legal
+
+    return _moved(request) or _html(immo100_legal.page("confidentialite"))
+
+
 @router.get("/immo100/agences-immobilieres/{slug}/", response_class=HTMLResponse, include_in_schema=False)
 async def place(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
     if moved := _moved(request):

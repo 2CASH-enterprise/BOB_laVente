@@ -537,9 +537,11 @@ def test_superadmin_screen_and_privacy():
     html = Path("app/static/superadmin/index.html").read_text(encoding="utf-8")
     assert 'id="immo100-section"' in html and "showSection('immo100')" in html and "prompt(" not in html
     assert 'immo100: "prospects.view"' in html and "Rien n'est utilisé avant votre validation" in html
-    privacy = Path("app/static/legal/privacy.html").read_text(encoding="utf-8")
-    assert "Immo100, l'annuaire des agences immobilières" in privacy and "Brave Software" in privacy
-    assert "Immo100, the real estate agency directory" in privacy and "6 mois, puis effacé" in privacy
+    privacy = Path("app/static/legal/privacy.html").read_text(encoding="utf-8")  # lot 157 : renvoi vers la page d'Immo100
+    assert "Immo100, l'annuaire des agences immobilières" in privacy and "immo100.fr/confidentialite" in privacy
+    assert "Immo100, the real estate agency directory" in privacy
+    from app.services.immo100_legal import PRIVACY
+    assert "Brave Software" in PRIVACY and "6 mois, puis effacée" in PRIVACY
 
 
 def test_schedule_and_monitoring_labels():

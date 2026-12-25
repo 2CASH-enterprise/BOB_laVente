@@ -287,8 +287,7 @@ async def test_agency_band_suggestions(client, db_session):
 
 
 def test_privacy_and_tasks():
-    privacy = (ROOT / "static" / "legal" / "privacy.html").read_text()
-    assert "Alerte « nouveaux biens par e-mail »" in privacy and "Recherche « Que cherchez-vous ? »" in privacy
-    assert '"New properties by email" alert' in privacy
+    from app.services.immo100_legal import PRIVACY  # lot 157 : politique propre à Immo100
+    assert "Alerte « nouveaux biens »" in PRIVACY and "Recherche « Que cherchez-vous ? »" in PRIVACY
     worker = (ROOT / "workers" / "celery_app.py").read_text()
     assert '"app.workers.immo100.alerts_task"' in worker

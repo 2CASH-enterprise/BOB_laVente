@@ -142,6 +142,9 @@ h1{margin:0;font-weight:800;line-height:.98}
 .forms form{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--pine);text-decoration:underline;cursor:pointer;min-height:44px}
 .prose{max-width:68ch}.prose p,.prose li{color:var(--text)}
+.prose.legal{max-width:78ch}.prose.legal h2{margin:34px 0 10px;font-size:24px}.legal-table{overflow-x:auto;margin:14px 0}
+.legal-table table{border-collapse:collapse;width:100%;font-size:14px;min-width:640px}.legal-table th,.legal-table td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.legal-table th{background:var(--mist)}
 footer.end{margin-top:72px;border-top:1px solid var(--line);padding:26px 0 36px;font-size:14px;color:var(--stone)}
 footer.end .wrap{display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}footer.end a{color:var(--stone);margin-right:18px}
 .badge{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--pine);background:#DDF6E6;border-radius:999px;padding:5px 12px 5px 8px;margin:0 0 14px}
@@ -317,7 +320,7 @@ def layout(*, title: str, description: str, canonical: str, body: str, jsonld: l
 <a class="skip" href="#contenu">Aller au contenu</a>
 {body}
 <footer class="end"><div class="wrap"><span>Immo100 est édité par AgenC'AI. Il ne vend pas de biens et ne touche aucune commission.</span>
-<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="https://agenc-ai.com/legal/mentions-legales.html">Mentions légales</a><a href="https://agenc-ai.com/legal/privacy.html">Confidentialité</a></span></div></footer>
+<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a></span></div></footer>
 </body>
 </html>"""
 
@@ -770,7 +773,7 @@ def claim_page(agency: DirectoryAgency) -> str:
 <label class="field">Votre fonction<select name="role">{ROLE_OPTIONS}</select></label>
 <label class="field">E-mail professionnel<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
 <label class="field">Téléphone (facultatif)<input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="06 00 00 00 00"></label>
-<label class="check"><input type="checkbox" name="consent" required><span>Je certifie représenter cette agence et j'accepte les <a href="https://agenc-ai.com/legal/cgu.html" target="_blank" rel="noopener">conditions générales</a> d'Immo100 et de Bob.</span></label>
+<label class="check"><input type="checkbox" name="consent" required><span>Je certifie représenter cette agence et j'accepte les <a href="{e(immo100.url('cgu/'))}" target="_blank" rel="noopener">conditions d'utilisation d'Immo100</a> (partie « Agences ») et, pour l'espace agence, les <a href="https://agenc-ai.com/legal/cgu.html" target="_blank" rel="noopener">conditions générales d'AgenC'AI</a>.</span></label>
 <div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <button class="btn pine" type="submit">Continuer</button><div class="msg" role="status" hidden></div>
 </form>
@@ -1022,7 +1025,8 @@ def message_page(title: str, text: str, status_label: str = "") -> str:
 
 
 def sitemap(agencies: list[DirectoryAgency], zone_slugs: list[str], articles: list | None = None) -> str:
-    urls = [immo100.url(), immo100.url("agences/"), immo100.url("classement/"), immo100.url("journal/")] + \
+    urls = [immo100.url(), immo100.url("agences/"), immo100.url("classement/"), immo100.url("journal/"),
+            immo100.url("mentions-legales/"), immo100.url("cgu/"), immo100.url("confidentialite/")] + \
         [immo100.place_url(c) for c in CITIES] + [immo100.place_url(z) for z in zone_slugs] + \
         [immo100.url(f"journal/{a.slug}/") for a in articles or []] + [immo100.agency_url(a) for a in agencies]
     body = "".join(f"<url><loc>{e(u)}</loc></url>" for u in urls)

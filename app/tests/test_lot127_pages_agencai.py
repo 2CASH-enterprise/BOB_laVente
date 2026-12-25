@@ -64,7 +64,7 @@ def test_home_presents_the_three_agents_and_links_to_bob():
 
 
 def test_legal_notice_names_the_publisher_only_there():
-    assert "Noé BAKOUBA KALJOP, entrepreneur individuel (EI)" in MENTIONS and "132 945 858" in MENTIONS
+    assert "EI-N.BAKOUBA KALJOP" in MENTIONS and "132 945 858" in MENTIONS  # lot 157 : écriture demandée le 25/12
     assert "+33 7 44 17 74 30" in MENTIONS and "Hetzner Online GmbH" in MENTIONS
     assert "TVA" not in MENTIONS  # statut à confirmer avec l'expert-comptable
     for page in (BOB, HOME, PRIVACY, CGU):

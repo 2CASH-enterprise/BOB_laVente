@@ -456,9 +456,8 @@ def test_superadmin_has_the_claims_panel():
 
 
 def test_privacy_mentions_claims_and_documents():
-    html = (ROOT / "static" / "legal" / "privacy.html").read_text()
-    assert "C'est mon agence » (revendication d'une fiche)" in html and "30 jours après la décision" in html
-    assert '"This is my agency" (claiming a listing)' in html
+    from app.services.immo100_legal import PRIVACY  # lot 157 : politique propre à Immo100
+    assert "**Revendication d'une fiche**" in PRIVACY and "30 jours après la décision" in PRIVACY
 
 
 def test_documents_never_go_to_the_public_folder_or_git():

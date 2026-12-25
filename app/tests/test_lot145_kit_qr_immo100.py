@@ -232,8 +232,8 @@ def test_screens_and_privacy():
     dash = (ROOT / "static" / "dashboard" / "index.html").read_text()
     assert 'id="immo-kit"' in dash and "loadImmoKit();" in dash and "openImmoKitBien(${jsArg(l.id)}, 'A3')" in dash
     assert "dès l'ouverture d'immo100.fr" in dash
-    privacy = (ROOT / "static" / "legal" / "privacy.html").read_text()
-    assert "QR codes des agences" in privacy and "Agency QR codes" in privacy
+    from app.services.immo100_legal import PRIVACY  # lot 157 : politique propre à Immo100
+    assert "**QR codes et consultations**" in PRIVACY
     sheets = (ROOT / "services" / "product_sheets.py").read_text()
     assert '"condo_lots"' in sheets and '"condo_procedure"' in sheets and '"rent_reference"' in sheets
     assert '"app.workers.immo100.kit_report_task"' in (ROOT / "workers" / "celery_app.py").read_text()
