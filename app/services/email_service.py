@@ -61,6 +61,7 @@ def build_message(
     extra_headers: dict[str, str] | None = None,
     html: str | None = None,
     invite: dict | None = None,
+    house: str | None = None,
 ) -> MIMEMultipart:
     """
     Lot 40 — deux versions dans le même email : le texte (lu par les messageries simples, et
@@ -74,7 +75,8 @@ def build_message(
     # Lot 148 : e-mail À une agence immobilière française habillée Immo100 → nom, couleurs et liens d'Immo100.
     from app.services import brand
 
-    house = brand.IMMO100 if not for_customer and brand.branded_email(to) else None
+    # Lot 156 : house imposé par l'appelant (invitation Immo100 à une agence qui n'a pas encore d'espace).
+    house = house or (brand.IMMO100 if not for_customer and brand.branded_email(to) else None)
     if house:
         body = brand.rebrand_links(body)
         html = brand.rebrand_links(html) if html is not None else None

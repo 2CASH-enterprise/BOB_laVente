@@ -157,6 +157,14 @@
   .badge.demo { background: var(--warning-soft); color: var(--warning); }
   .badge.info { background: var(--info-soft); color: var(--info); }
   .badge.muted { background: var(--track); color: var(--muted); }
+  /* Lot 156 — Immo100 · Campagnes */
+  .waves-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+  .waves-note { font-size: 12.5px; line-height: 1.6; margin: 14px 0 0; background: var(--track); border-radius: 10px; padding: 10px 12px; }
+  .wave-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wave-box { border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; background: var(--success-soft); margin-top: 12px; }
+  .wave-side { display: flex; flex-direction: column; gap: 14px; }
+  .wave-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 980px) { .waves-layout { grid-template-columns: 1fr; } }
   .muted { color: var(--muted); font-size: 12.5px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .pill { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text); }
@@ -377,6 +385,7 @@
         <button type="button" data-section="shops" data-perm="shops.basic" onclick="showSection('shops')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M3 9h18v11H3zM9 20v-6h6v6"/></svg>Boutiques<span class="count plain hidden" id="nav-count-shops"></span></button>
         <button type="button" data-section="prospects" data-perm="prospects.work" onclick="showSection('prospects')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Prospection<span class="count danger hidden" id="nav-count-prospects"></span></button>
         <button type="button" data-section="immo100" data-perm="prospects.view" onclick="showSection('immo100')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Immo100 · Annuaire<span class="count warning hidden" id="nav-count-immo100"></span></button>
+        <button type="button" data-section="waves" data-perm="prospects.view" onclick="showSection('waves')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg>Immo100 · Campagnes</button>
         <button type="button" data-section="journal" data-perm="prospects.view" onclick="showSection('journal')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h12v15H6a2 2 0 0 1-2-2zM16 8h4v10a2 2 0 0 1-2 2M8 9h4M8 13h4"/></svg>Immo100 · Journal<span class="count warning hidden" id="nav-count-journal"></span></button>
         <button type="button" data-section="prereg" data-perm="prereg.view" onclick="showSection('prereg')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Pré-inscriptions<span class="count warning hidden" id="nav-count-prereg"></span></button>
         <button type="button" data-section="aicosts" data-perm="aicosts.view" onclick="showSection('aicosts')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Coûts IA</button>
@@ -467,6 +476,22 @@
         <h2 style="font-size: 16px; margin: 0 0 10px;">Signalements et retraits</h2>
         <div id="immo-reports"><p class="muted">Chargement…</p></div>
       </section>
+     </div>
+
+     <!-- Lot 156 — Immo100 · Campagnes : vagues d'invitations à revendiquer sa fiche -->
+     <div id="waves-section" class="hidden">
+      <div id="waves-list">
+        <div class="page-head">
+          <div><h1>Immo100 · Campagnes</h1><p>Invitations à revendiquer leur fiche, quartier par quartier. Une seule chose demandée : revendiquer la fiche (gratuit). Aucun prix.</p></div>
+          <div class="pills" id="waves-cities"></div>
+        </div>
+        <div class="waves-layout">
+          <section class="card"><h2 style="font-size: 16px; margin: 0 0 10px;">Vagues</h2><div id="waves-rows"><p class="muted">Chargement…</p></div>
+            <p class="muted waves-note"><strong>Séquence de chaque agence</strong> : jour 0 e-mail 1 « Votre fiche est en ligne » · jour 7 e-mail 2 « Votre quartier » · jour 21 e-mail 3 « Dernier message » · jour 30 lettre (agences sans visite) · liste « à appeler » (agences qui ont visité leur page sans revendiquer). Arrêt : fiche revendiquée, désinscription, fiche fermée, réponse reçue. Après la séquence, plus aucun e-mail à froid. Envoi du mardi au jeudi, de 9 h à 11 h, jamais un jour férié. Aucun pixel de suivi.</p></section>
+          <section class="card" id="waves-new" data-perm="prospects.edit"></section>
+        </div>
+      </div>
+      <div id="wave-detail" class="hidden"></div>
      </div>
 
      <div id="journal-section" class="hidden">
@@ -689,7 +714,7 @@ function syncThemeButtons() {
 function openMenu() { document.getElementById("sidebar").classList.add("open"); document.getElementById("backdrop").classList.add("open"); }
 function closeMenu() { document.getElementById("sidebar").classList.remove("open"); document.getElementById("backdrop").classList.remove("open"); }
 
-const SECTION_TITLES = { overview: "Vue d'ensemble", shops: "Boutiques", prospects: "Prospection", prereg: "Pré-inscriptions", immo100: "Immo100 · Annuaire", journal: "Immo100 · Journal", aicosts: "Coûts IA", monitoring: "Monitoring", team: "Équipe AgenC'AI" };
+const SECTION_TITLES = { overview: "Vue d'ensemble", shops: "Boutiques", prospects: "Prospection", prereg: "Pré-inscriptions", immo100: "Immo100 · Annuaire", waves: "Immo100 · Campagnes", journal: "Immo100 · Journal", aicosts: "Coûts IA", monitoring: "Monitoring", team: "Équipe AgenC'AI" };
 
 function showSection(name, opts) {
   opts = opts || {};
@@ -708,6 +733,7 @@ function showSection(name, opts) {
   if (name === "prereg") loadPrereg();
   if (name === "immo100") loadImmo100();
   if (name === "journal") loadJournal();  // lot 142
+  if (name === "waves") loadWaves();  // lot 156
   if (name === "aicosts") loadAiCosts();
   if (name === "monitoring") loadMonitoring(true);
   if (name === "team") loadTeam();
@@ -720,7 +746,7 @@ var ME = null;
 const ALL_PERMS = ["self", "prospects.own", "prospects.work", "prospects.act", "overview", "shops.basic", "shops.view", "shops.figures", "shops.billing", "shops.suspend", "shops.sector",
   "prospects.view", "prospects.edit", "campaigns.view", "campaigns.edit", "prereg.view", "prereg.edit", "aicosts.view",
   "tech.view", "tech.edit", "plans.view", "plans.edit", "team.manage", "sectors.manage"];
-const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", immo100: "prospects.view", journal: "prospects.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
+const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", immo100: "prospects.view", waves: "prospects.view", journal: "prospects.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
 function can(perm) { return !!(ME && ME.perms.includes(perm)); }
 
 function applyPerms() {
@@ -1228,7 +1254,7 @@ function immoRow(a) {
   else if (a.status === "NO_EMAIL" || a.status === "TODO") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')" ${a.status === "TODO" ? "disabled" : ""}>Courrier</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')" ${a.status === "TODO" ? "disabled" : ""}>Ignorer</button>`;
   else if (a.status === "POSTAL") actions = `<span class="badge info">Courrier</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoLetter(${jsArg(a.id)})">Lettre</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')">Ignorer</button>`;
   else if (a.status === "IGNORED") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')">Courrier</button>`;
-  const manual = `<div style="margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;"><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetSite(${jsArg(a.id)})">Saisir le site</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetEmail(${jsArg(a.id)})">Saisir l'adresse</button></div>`;
+  const manual = `<div style="margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;"><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetSite(${jsArg(a.id)})">Saisir le site</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetEmail(${jsArg(a.id)})">Saisir l'adresse</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetNetwork(${jsArg(a.id)})" title="Type d'agence pour les campagnes">${esc(a.segment_label || "Type")}${a.network ? " · " + esc(a.network) : ""}${a.network_source === "MANUAL" ? " (corrigé)" : ""}</button></div>`;
   return `<tr>
     <td><strong>${esc(a.name)}</strong><div class="muted" style="font-size: 12px;">${esc(a.place)}${a.address ? " · " + esc(a.address) : ""}</div><div style="font-size: 12px;"><a href="${esc(a.url)}" target="_blank" rel="noopener">Voir la fiche</a>${a.views_month ? ` · <span class="muted">${a.views_month} vue${a.views_month > 1 ? "s" : ""} ce mois-ci</span>` : ""}${a.opted_out ? ' · <span class="tone-danger">désinscrite</span>' : ""}</div></td>
     <td>${site}</td><td>${mail}</td>
@@ -1263,6 +1289,17 @@ function immoForm(title, text, fields) {
     document.body.appendChild(back);
     form.querySelector("input").focus();
   });
+}
+
+// Lot 156 — réseau corrigé à la main (vide = indépendante ; « auto » = reconnaissance par le nom, à chaque import)
+async function immoSetNetwork(id) {
+  const v = await immoForm(`Réseau de « ${immoName(id)} »`, "Laissez vide si l'agence est indépendante. Écrivez « auto » pour revenir à la reconnaissance par le nom. Votre choix n'est plus modifié par l'import Sirene.",
+    [{ name: "network", label: "Réseau ou enseigne", placeholder: "ex. Orpi" }]);
+  if (v === null) return;
+  const raw = String(v.network || "").trim();
+  try { await api(`/api/v1/superadmin/immo100/agencies/${id}/network`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ network: raw.toLowerCase() === "auto" ? null : raw }) });
+    toast(raw.toLowerCase() === "auto" ? "Réseau reconnu par le nom." : raw ? `Agence notée « ${raw} ».` : "Agence notée indépendante."); loadImmoRows(); }
+  catch (e) { toast(e.message, "error"); }
 }
 
 async function immoSetSite(id) {
@@ -1479,6 +1516,185 @@ async function openImmoLetters(path) {
     window.open(url, "_blank", "noopener");
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (e) { toast(e.message, "error"); }
+}
+
+// ---- Lot 156 : Immo100 · Campagnes (vagues d'invitations) ----
+var wavesCity = "lyon", wavesData = null, waveForm = { zones: [], segments: ["SMALL"], start_on: "", daily_cap: 30 }, wavePreviewTimer = null;
+var waveCurrent = null, waveFilter = "all";
+const WAVE_STATUS = { DRAFT: ["Brouillon", "muted"], RUNNING: ["En cours", "active"], PAUSED: ["En pause", "demo"] };
+
+function waveStatusBadge(w) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (w.status === "RUNNING" && w.start_on > today) return `<span class="badge info">Départ le ${esc(new Date(w.start_on + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" }))}</span>`;
+  const s = WAVE_STATUS[w.status] || [w.status, "muted"];
+  return `<span class="badge ${s[1]}">${s[0]}</span>`;
+}
+
+async function loadWaves() {
+  document.getElementById("waves-list").classList.remove("hidden");
+  document.getElementById("wave-detail").classList.add("hidden");
+  try { wavesData = await api(`/api/v1/superadmin/immo100/waves?city=${encodeURIComponent(wavesCity)}`); }
+  catch (e) { document.getElementById("waves-rows").innerHTML = `<p style="color: var(--danger);">${esc(e.message)}</p>`; return; }
+  const d = wavesData;
+  document.getElementById("waves-cities").innerHTML = d.cities.map((c) =>
+    `<button class="pill" aria-pressed="${c.code === wavesCity}" onclick="setWavesCity(${jsArg(c.code)})">${esc(c.label)}</button>`).join("");
+  document.getElementById("waves-rows").innerHTML = d.waves.length ? `<div class="table-wrap"><table>
+    <thead><tr><th>Vague</th><th>État</th><th>Agences</th><th>Prochain envoi</th><th>Page visitée</th><th>Résultat</th></tr></thead><tbody>${d.waves.map((w) => `
+    <tr style="cursor: pointer;" onclick="openWave(${jsArg(w.id)})"><td><strong>${esc(w.name)}</strong><div class="muted" style="font-size: 12px;">${esc(w.segments.join(" · "))}</div></td>
+    <td>${waveStatusBadge(w)}</td><td>${fmtInt(w.counts.agencies)}<div class="muted" style="font-size: 12px;">${fmtInt(w.counts.email)} e-mail · ${fmtInt(w.counts.postal)} courrier</div></td>
+    <td class="muted">${w.next_send && w.status === "RUNNING" ? esc(new Date(w.next_send).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) : "—"}</td>
+    <td>${w.status === "DRAFT" ? "—" : fmtInt(w.counts.visited) + " agence" + (w.counts.visited > 1 ? "s" : "")}</td>
+    <td>${w.status === "DRAFT" ? "—" : fmtInt(w.counts.verified) + " vérifiée" + (w.counts.verified > 1 ? "s" : "")}</td></tr>`).join("")}</tbody></table></div>`
+    : '<p class="muted">Aucune vague pour l\'instant. Créez la première à droite.</p>';
+  if (!waveForm.start_on) waveForm.start_on = nextTuesday();
+  renderWaveForm();
+}
+
+function nextTuesday() {
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  while (d.getDay() !== 2) d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function setWavesCity(c) { wavesCity = c; waveForm.zones = []; loadWaves(); }
+
+function renderWaveForm() {
+  const d = wavesData;
+  if (!d) return;
+  const zones = d.zones.map((z) => `<button type="button" class="pill" aria-pressed="${waveForm.zones.includes(z.slug)}" onclick="toggleWaveZone(${jsArg(z.slug)})">${esc(z.label.replace(/^(Lyon|Rennes) /, ""))}</button>`).join("");
+  const notes = { SMALL: "0 à 9 salariés ou effectif non publié, hors réseaux", NETWORK: "Orpi, Century 21, Laforêt… : à traiter avec le siège", LARGE: "établissement ou entreprise" };
+  const segs = d.segments.map((s) => `<label style="display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 4px 0;"><input type="checkbox" ${waveForm.segments.includes(s.code) ? "checked" : ""} onchange="toggleWaveSegment(${jsArg(s.code)})"><span>${esc(s.label)} <span class="muted" style="font-size: 12px;">(${esc(notes[s.code] || "")})</span></span></label>`).join("");
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById("waves-new").innerHTML = `<h2 style="font-size: 16px; margin: 0 0 10px;">Nouvelle vague</h2>
+    <div class="muted" style="font-size: 13px; font-weight: 600; margin-bottom: 6px;">Quartiers</div><div class="wave-chips">${zones}</div>
+    <div class="muted" style="font-size: 13px; font-weight: 600; margin: 14px 0 4px;">Agences</div>${segs}
+    <div id="wave-preview" class="wave-box">Choisissez au moins un quartier.</div>
+    <div class="form-grid" style="margin-top: 12px;"><label class="muted" style="font-size: 13px;">Départ<input type="date" class="input" id="wave-start" min="${today}" value="${esc(waveForm.start_on)}" onchange="waveForm.start_on = this.value" style="margin: 4px 0 0;"></label>
+    <label class="muted" style="font-size: 13px;">E-mails par jour au plus<select class="input" id="wave-cap" onchange="waveForm.daily_cap = Number(this.value)" style="margin: 4px 0 0;">${d.caps.map((c) => `<option value="${c}" ${c === waveForm.daily_cap ? "selected" : ""}>${c}</option>`).join("")}</select></label></div>
+    <p class="muted" style="font-size: 12.5px; margin: 8px 0 0;">Envoi du mardi au jeudi, de 9 h à 11 h. Jamais le week-end ni un jour férié. La vague est créée en brouillon : vous voyez la liste et vous envoyez un essai avant de la démarrer.</p>
+    <div class="row" style="margin-top: 12px; gap: 8px;"><button class="btn primary" id="wave-create" onclick="createWave()" disabled>Créer la vague</button></div>`;
+  previewWave();
+}
+
+function toggleWaveZone(z) { waveForm.zones = waveForm.zones.includes(z) ? waveForm.zones.filter((x) => x !== z) : waveForm.zones.concat([z]); renderWaveForm(); }
+function toggleWaveSegment(s) { waveForm.segments = waveForm.segments.includes(s) ? waveForm.segments.filter((x) => x !== s) : waveForm.segments.concat([s]); renderWaveForm(); }
+
+function previewWave() {
+  clearTimeout(wavePreviewTimer);
+  const box = document.getElementById("wave-preview"), btn = document.getElementById("wave-create");
+  if (!waveForm.zones.length || !waveForm.segments.length) { box.textContent = waveForm.zones.length ? "Choisissez au moins un type d'agences." : "Choisissez au moins un quartier."; return; }
+  wavePreviewTimer = setTimeout(async () => {
+    let r;
+    try { r = await api("/api/v1/superadmin/immo100/waves/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ city: wavesCity, zones: waveForm.zones, segments: waveForm.segments }) }); }
+    catch (e) { box.textContent = e.message; return; }
+    const k = r.skipped, parts = [];
+    if (k.verified) parts.push(`${fmtInt(k.verified)} fiche${k.verified > 1 ? "s" : ""} déjà vérifiée${k.verified > 1 ? "s" : ""}`);
+    if (k.claimed) parts.push(`${fmtInt(k.claimed)} revendication${k.claimed > 1 ? "s" : ""} en cours`);
+    if (k.opted_out) parts.push(`${fmtInt(k.opted_out)} désinscrite${k.opted_out > 1 ? "s" : ""}`);
+    if (k.pending) parts.push(`${fmtInt(k.pending)} adresse${k.pending > 1 ? "s" : ""} encore à trouver ou à valider`);
+    if (k.ignored) parts.push(`${fmtInt(k.ignored)} ignorée${k.ignored > 1 ? "s" : ""}`);
+    if (k.in_wave) parts.push(`${fmtInt(k.in_wave)} déjà dans une vague`);
+    if (k.segment) parts.push(`${fmtInt(k.segment)} d'un autre type`);
+    box.innerHTML = `<strong>${fmtInt(r.agencies)} agence${r.agencies > 1 ? "s" : ""}</strong> dans cette vague : <strong>${fmtInt(r.email)}</strong> avec une adresse validée (e-mails), <strong>${fmtInt(r.postal)}</strong> sans adresse (lettre dès le départ).${parts.length ? `<br><span class="muted">Écartées : ${esc(parts.join(", "))}.</span>` : ""}`;
+    if (btn) btn.disabled = !r.agencies;
+  }, 250);
+}
+
+async function createWave() {
+  waveForm.start_on = document.getElementById("wave-start").value;
+  try {
+    const w = await api("/api/v1/superadmin/immo100/waves", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ city: wavesCity }, waveForm)) });
+    toast("Vague créée en brouillon : vérifiez la liste et envoyez-vous un essai.");
+    waveForm.zones = []; renderWaveDetail(w);
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function openWave(id) {
+  try { renderWaveDetail(await api(`/api/v1/superadmin/immo100/waves/${encodeURIComponent(id)}`)); } catch (e) { toast(e.message, "error"); }
+}
+
+const WAVE_FILTERS = [["all", "Toutes"], ["seq", "En séquence"], ["done", "Revendiquées ou vérifiées"], ["stopped", "Arrêtées"], ["letters", "Lettres"], ["call", "À appeler"]];
+function waveMatch(m, f) {
+  if (f === "seq") return !m.stop_reason && m.channel === "EMAIL";
+  if (f === "done") return m.claimed || m.verified || m.stop_reason === "CLAIMED" || m.stop_reason === "VERIFIED";
+  if (f === "stopped") return !!m.stop_reason && m.stop_reason !== "CLAIMED" && m.stop_reason !== "VERIFIED";
+  if (f === "letters") return !m.stop_reason && (m.channel === "POSTAL" || !!m.letter_at || m.state === "Lettre à imprimer");
+  if (f === "call") return m.to_call;
+  return true;
+}
+
+function renderWaveDetail(w) {
+  waveCurrent = w;
+  document.getElementById("waves-list").classList.add("hidden");
+  const box = document.getElementById("wave-detail");
+  box.classList.remove("hidden");
+  const c = w.counts, v = c.visits;
+  const kpi = (label, value, sub) => `<div class="card kpi"><span class="label">${label}</span><span class="value">${value}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
+  let actions = "";
+  if (w.status === "DRAFT") actions = `<button class="btn" data-perm="prospects.edit" onclick="waveAction('test')">M'envoyer un essai</button><button class="btn" data-perm="prospects.edit" onclick="waveAction('delete')">Supprimer le brouillon</button><button class="btn primary" data-perm="prospects.edit" onclick="waveAction('start')">Démarrer la vague</button>`;
+  else if (w.status === "RUNNING") actions = `<button class="btn" data-perm="prospects.edit" onclick="waveAction('test')">M'envoyer un essai</button><button class="btn" data-perm="prospects.edit" onclick="waveAction('pause')">Mettre en pause</button>`;
+  else if (w.status === "PAUSED") actions = `<button class="btn primary" data-perm="prospects.edit" onclick="waveAction('resume')">Reprendre</button>`;
+  const members = (w.members || []).filter((m) => waveMatch(m, waveFilter));
+  const count = (f) => (w.members || []).filter((m) => waveMatch(m, f)).length;
+  const rows = members.length ? members.map((m) => {
+    const acts = [];
+    if (!m.stop_reason && w.status !== "DRAFT") acts.push(`<button class="btn small-btn" data-perm="prospects.edit" onclick="waveMember(${jsArg(m.id)}, 'replied')">A répondu</button>`);
+    if (!m.stop_reason && m.channel === "EMAIL" && w.status !== "DRAFT") acts.push(`<button class="btn small-btn" data-perm="prospects.edit" onclick="waveMember(${jsArg(m.id)}, 'bounced')">Adresse en erreur</button>`);
+    if (!m.stop_reason) acts.push(`<button class="btn small-btn" data-perm="prospects.edit" onclick="waveMember(${jsArg(m.id)}, 'remove')">Retirer</button>`);
+    const tag = m.verified ? '<span class="badge active">Vérifiée</span>' : m.claimed ? '<span class="badge active">Revendication commencée</span>'
+      : m.stop_reason ? '<span class="badge inactive">Arrêtée</span>' : m.visited ? '<span class="badge info">Page visitée</span>' : "";
+    return `<tr><td><strong>${esc(m.name)}</strong><div style="font-size: 12px;"><a href="${esc(m.url)}" target="_blank" rel="noopener">Voir la fiche</a></div></td><td class="muted">${esc(m.place)}</td>
+      <td>${esc(m.state)}</td><td>${tag}</td><td><div class="wave-row-actions">${acts.join("")}</div></td></tr>`;
+  }).join("") : '<tr><td colspan="5" class="muted">Aucune agence ici.</td></tr>';
+  const calls = (w.members || []).filter((m) => m.to_call);
+  const callList = calls.length ? calls.map((m) => `<div style="display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px;">
+      <span><strong>${esc(m.name)}</strong><br><span class="muted" style="font-size: 12px;">${m.website ? `<a href="${esc(m.website)}" target="_blank" rel="noopener noreferrer">numéro sur son site</a>` : "numéro publié par l'agence (site, vitrine)"}</span></span>
+      <button class="btn small-btn" data-perm="prospects.edit" onclick="waveMember(${jsArg(m.id)}, 'called')">Appel fait</button></div>`).join("")
+    : '<p class="muted" style="font-size: 13px; margin: 0;">Personne à appeler pour l\'instant.</p>';
+  box.innerHTML = `<div class="page-head"><div><button class="btn small-btn" onclick="loadWaves()">← Toutes les vagues</button>
+      <h1 style="margin-top: 8px;">${esc(w.name)} ${waveStatusBadge(w)}</h1><p>${esc(w.segments.join(" · "))} · départ le ${esc(new Date(w.start_on + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))} · ${fmtInt(w.daily_cap)} e-mails par jour au plus</p></div>
+      <div class="row" style="flex: 0 1 auto; gap: 8px;">${actions}</div></div>
+    <div class="grid">${kpi("Agences", fmtInt(c.agencies), `${fmtInt(c.email)} e-mail · ${fmtInt(c.postal)} courrier`)}${kpi("E-mails envoyés", fmtInt(c.sent), c.bounced ? `${fmtInt(c.bounced)} adresse${c.bounced > 1 ? "s" : ""} en erreur` : "")}${kpi("Désinscriptions", fmtInt(c.opted_out))}
+      ${kpi("Page personnalisée visitée", `${fmtInt(c.visited)} agence${c.visited > 1 ? "s" : ""}`, `e-mail 1 : ${fmtInt(v.e1)} · e-mail 2 : ${fmtInt(v.e2)} · e-mail 3 : ${fmtInt(v.e3)} · lettre : ${fmtInt(v.l)}`)}
+      ${kpi("Revendications commencées", fmtInt(c.claimed))}${kpi("Fiches vérifiées", fmtInt(c.verified), `avec un espace agence : ${fmtInt(c.with_space)}`)}</div>
+    <div class="waves-layout"><section class="card"><div class="pills" style="margin-bottom: 10px;">${WAVE_FILTERS.map(([k, l]) => `<button class="pill" aria-pressed="${k === waveFilter}" onclick="setWaveFilter(${jsArg(k)})">${l} (${count(k)})</button>`).join("")}</div>
+      <div class="table-wrap"><table><thead><tr><th>Agence</th><th>Quartier</th><th>Étape</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>
+    <div class="wave-side">
+      <section class="card"><h2 style="font-size: 16px; margin: 0 0 6px;">Lettres à imprimer</h2><p style="font-size: 13.5px; margin: 0 0 10px;">${w.status === "DRAFT" ? "Disponibles une fois la vague démarrée." : `<strong>${fmtInt(c.letters)}</strong> lettre${c.letters > 1 ? "s" : ""} : agences sans adresse e-mail, adresse en erreur, ou sans visite 9 jours après le 3e e-mail.`}</p>
+        <button class="btn primary" data-perm="prospects.edit" onclick="waveLetters()" ${c.letters && w.status !== "DRAFT" ? "" : "disabled"}>Imprimer ${c.letters > 1 ? "les " + fmtInt(c.letters) + " lettres" : "la lettre"}</button></section>
+      <section class="card"><h2 style="font-size: 16px; margin: 0 0 6px;">À appeler</h2><p class="muted" style="font-size: 13px; margin: 0 0 8px;">Agences qui ont visité leur page sans revendiquer. Appel par une personne de l'équipe, au numéro publié par l'agence. Jamais d'appel automatique.</p>${callList}</section>
+      <section class="card muted" style="font-size: 13px;">Mesure sans pixel de suivi : seules comptent les visites de la page personnalisée et les revendications. Une réponse par e-mail arrive dans contact@agenc-ai.com : cliquez « A répondu » pour arrêter la séquence de l'agence.</section>
+    </div></div>`;
+  applyPerms();
+}
+
+function setWaveFilter(f) { waveFilter = f; renderWaveDetail(waveCurrent); }
+
+async function waveAction(action) {
+  const w = waveCurrent;
+  if (action === "start" && !(await saConfirm(`Démarrer « ${w.name} » ?`, `${w.counts.email} agence${w.counts.email > 1 ? "s" : ""} recevront l'e-mail 1 à partir du ${new Date(w.start_on + "T12:00").toLocaleDateString("fr-FR")} (mardi au jeudi, 9 h - 11 h, ${w.daily_cap} par jour au plus). Les lettres sont à imprimer tout de suite.`, { confirmLabel: "Démarrer" }))) return;
+  if (action === "delete" && !(await saConfirm(`Supprimer le brouillon « ${w.name} » ?`, "Les agences pourront entrer dans une autre vague.", { confirmLabel: "Supprimer", danger: true }))) return;
+  try {
+    const r = await api(`/api/v1/superadmin/immo100/waves/${encodeURIComponent(w.id)}/${action}`, { method: "POST" });
+    if (action === "delete") { toast("Brouillon supprimé."); loadWaves(); return; }
+    if (action === "test") { toast(`${r.sent} e-mail${r.sent > 1 ? "s" : ""} d'essai envoyé${r.sent > 1 ? "s" : ""} à ${r.to} (exemple : ${r.agency}).`); return; }
+    toast({ start: "Vague démarrée.", pause: "Vague en pause : plus aucun e-mail ne part.", resume: "Vague reprise." }[action]);
+    renderWaveDetail(r);
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function waveMember(id, action) {
+  const m = (waveCurrent.members || []).find((x) => x.id === id) || { name: "cette agence" };
+  const texts = { replied: ["A répondu", "La séquence de l'agence s'arrête : plus aucun e-mail ni lettre."], bounced: ["Adresse en erreur", "Plus d'e-mail : l'agence passe au courrier."], remove: ["Retirer de la vague", "Plus aucun e-mail ni lettre pour cette agence."], called: ["Appel fait", "L'appel est noté à votre nom."] };
+  if (!(await saConfirm(`${texts[action][0]} : ${m.name} ?`, texts[action][1], { confirmLabel: texts[action][0] }))) return;
+  try { renderWaveDetail(await api(`/api/v1/superadmin/immo100/waves/${encodeURIComponent(waveCurrent.id)}/members/${encodeURIComponent(id)}/${action}`, { method: "POST" })); toast("C'est noté."); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function waveLetters() {
+  if (!(await saConfirm("Imprimer les lettres ?", "Elles seront notées comme envoyées : imprimez-les et postez-les.", { confirmLabel: "Ouvrir les lettres" }))) return;
+  await openImmoLetters(`/api/v1/superadmin/immo100/waves/${encodeURIComponent(waveCurrent.id)}/letters`);
+  openWave(waveCurrent.id);
 }
 function immoLetters() { openImmoLetters(`/api/v1/superadmin/immo100/letters?city=${encodeURIComponent(immoCity)}`); }
 function immoLetter(id) { openImmoLetters(`/api/v1/superadmin/immo100/agencies/${encodeURIComponent(id)}/letter`); }

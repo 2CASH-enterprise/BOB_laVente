@@ -80,6 +80,7 @@ TASK_LABELS = {
     "app.workers.trainings.purge_trainings_task": "Formations : inscriptions et contacts de la plaquette effacés après 3 ans",  # lot 139
     "app.workers.immo100.import_task": "Immo100 : import des agences depuis Sirene (chaque mois)",  # lot 140
     "app.workers.immo100.contacts_task": "Immo100 : recherche des contacts des agences",  # lot 140
+    "app.workers.immo100.campaigns_task": "Immo100 : e-mails des campagnes (mardi au jeudi, 9 h - 11 h)",  # lot 156
     "app.workers.immo100.purge_task": "Immo100 : demandes effacées après 6 mois",  # lot 140
     "app.workers.immo100.journal_task": "Immo100 : journal (brouillons, rappels, publication du mardi à 8 h)",  # lot 142
     "app.workers.immo100.journal_draft_task": "Immo100 : nouvelle version d'un article du journal",  # lot 142

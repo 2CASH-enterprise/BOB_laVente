@@ -122,7 +122,7 @@ async def target(db, qr: AgencyQrCode) -> str:
     """Où mène le QR : la fiche de l'agence (le bien choisi pour une affiche de bien) ; l'accueil si la fiche n'existe plus."""
     agency = await db.get(DirectoryAgency, qr.agency_id)
     if qr.support == "LETTRE":  # lot 150 : la lettre d'invitation mène à la page qui s'adresse à l'agence
-        return immo100.url() if agency is None or agency.removed_at or agency.closed_at else immo100.pitch_url(agency)
+        return immo100.url() if agency is None or agency.removed_at or agency.closed_at else f"{immo100.pitch_url(agency)}&o=l"
     if agency is None or agency.removed_at or agency.closed_at or not immo100.verified(agency):
         return immo100.url()
     base = immo100.agency_url(agency)

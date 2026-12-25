@@ -158,6 +158,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.immo100.contacts_task",
         "schedule": crontab(hour=10, minute=35),
     },
+    "immo100-campaigns": {  # lot 156
+        "task": "app.workers.immo100.campaigns_task",
+        "schedule": crontab(minute="*/5"),
+    },
     "immo100-purge": {
         "task": "app.workers.immo100.purge_task",
         "schedule": crontab(hour=4, minute=55),

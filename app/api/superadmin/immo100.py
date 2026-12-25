@@ -42,7 +42,11 @@ async def _audit(db, admin: CurrentSuperAdmin, action: str, agency: DirectoryAge
 
 
 def _row(a: DirectoryAgency) -> dict:
-    return {"id": str(a.id), "name": a.name, "siret": a.siret, "city": a.city, "zone": a.zone,
+    from app.services.immo100_campaigns import SEGMENTS, segment_of
+
+    return {"segment": segment_of(a), "segment_label": SEGMENTS[segment_of(a)], "network": a.network,
+            "network_source": a.network_source, "staff_band": a.staff_band,
+            "id": str(a.id), "name": a.name, "siret": a.siret, "city": a.city, "zone": a.zone,
             "place": all_zones().get(a.zone or "", {}).get("label") or immo100.city_label(a.city),
             "address": a.address, "website": a.website, "website_source": a.website_source,
             "status": a.contact_status, "kind": a.contact_kind, "email": a.contact_email,
@@ -362,3 +366,187 @@ async def letter(agency_id: UUID, db: AsyncSession = Depends(get_db), _: Current
     if immo100.verified(agency) or agency.removed_at or agency.closed_at:
         raise HTTPException(409, detail="Pas de lettre pour une fiche vérifiée, retirée ou fermée.")
     return await _letters_html(db, [agency])
+
+
+# ---- Lot 156 : réseau corrigé à la main ; campagnes (vagues d'invitations à revendiquer sa fiche) ----
+
+class NetworkIn(BaseModel):
+    network: str | None = Field(default=None, max_length=40)   # "" = indépendante ; None = laisser l'import décider
+
+
+@router.put("/agencies/{agency_id}/network")
+async def set_network(agency_id: UUID, payload: NetworkIn, db: AsyncSession = Depends(get_db),
+                      admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    from app.services.immo100_sirene import network_of
+
+    agency = await _agency(db, agency_id)
+    who = await _name(db, admin)
+    if payload.network is None:
+        agency.network, agency.network_source = network_of(agency.name, agency.legal_name), "AUTO"
+    else:
+        agency.network, agency.network_source = (" ".join(payload.network.split())[:40] or None), "MANUAL"
+    await _audit(db, admin, "IMMO100_NETWORK_SET", agency, who, {"network": agency.network or ""})
+    return _row(agency)
+
+
+class WaveIn(BaseModel):
+    city: str = Field(max_length=40)
+    zones: list[str] = Field(default_factory=list, max_length=20)
+    segments: list[str] = Field(default_factory=list, max_length=3)
+    start_on: str = Field(default="", max_length=10)
+    daily_cap: int = 30
+
+
+async def _wave(db, wave_id: UUID):
+    from app.models.immo100 import ProspectWave
+
+    wave = await db.get(ProspectWave, wave_id)
+    if wave is None:
+        raise HTTPException(404, detail="Vague introuvable")
+    return wave
+
+
+@router.get("/waves")
+async def waves(city: str = "lyon", db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
+    from app.models.immo100 import ProspectWave
+    from app.services import immo100_campaigns as camp
+
+    if city not in CITIES:
+        raise HTTPException(404, detail="Ville inconnue")
+    rows = (await db.execute(select(ProspectWave).where(ProspectWave.city == city)
+                             .order_by(ProspectWave.created_at.desc()))).scalars().all()
+    zones = [{"slug": slug, "label": z["label"]} for slug, z in all_zones().items() if z["city"] == city]
+    return {"cities": [{"code": c, "label": conf["label"]} for c, conf in CITIES.items()], "zones": zones,
+            "segments": [{"code": k, "label": v} for k, v in camp.SEGMENTS.items()], "caps": list(camp.CAPS),
+            "sending_now": camp.can_send(immo100.now_utc()),
+            "waves": [await camp.wave_view(db, w) for w in rows]}
+
+
+@router.post("/waves/preview")
+async def wave_preview(payload: WaveIn, db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
+    from app.services import immo100_campaigns as camp
+
+    if payload.city not in CITIES:
+        raise HTTPException(404, detail="Ville inconnue")
+    found = await camp.candidates(db, payload.city, payload.zones, payload.segments)
+    return {"agencies": len(found["agencies"]), "email": found["email"], "postal": found["postal"], "skipped": found["skipped"]}
+
+
+@router.post("/waves")
+async def wave_create(payload: WaveIn, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    from app.services import immo100_campaigns as camp
+
+    who = await _name(db, admin)
+    try:
+        wave = await camp.create_wave(db, city=payload.city, zones=payload.zones, segments=payload.segments,
+                                      start_on=payload.start_on, daily_cap=payload.daily_cap, created_by=who)
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from None
+    await log_audit_event(db, actor=f"superadmin:{admin.superadmin_user_id}", action="IMMO100_WAVE_CREATED",
+                          details={"wave": str(wave.id), "by": who, "zones": wave.zones, "segments": wave.segments})
+    await db.commit()
+    return await camp.wave_view(db, wave, with_members=True)
+
+
+@router.get("/waves/{wave_id}")
+async def wave_detail(wave_id: UUID, db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
+    from app.services import immo100_campaigns as camp
+
+    return await camp.wave_view(db, await _wave(db, wave_id), with_members=True)
+
+
+@router.post("/waves/{wave_id}/{action}")
+async def wave_action(wave_id: UUID, action: str, db: AsyncSession = Depends(get_db),
+                      admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    from app.services import immo100_campaigns as camp
+
+    wave = await _wave(db, wave_id)
+    who = await _name(db, admin)
+    if action == "start" and wave.status == "DRAFT":
+        await camp.start_wave(db, wave)
+    elif action == "pause" and wave.status == "RUNNING":
+        wave.status = "PAUSED"
+    elif action == "resume" and wave.status == "PAUSED":
+        wave.status = "RUNNING"
+    elif action == "delete" and wave.status == "DRAFT":
+        await db.delete(wave)
+        await log_audit_event(db, actor=f"superadmin:{admin.superadmin_user_id}", action="IMMO100_WAVE_DELETED",
+                              details={"wave": str(wave_id), "by": who})
+        await db.commit()
+        return {"ok": True}
+    elif action == "test":
+        return await _wave_test(db, wave, admin)
+    else:
+        raise HTTPException(409, detail="Action impossible dans l'état actuel de la vague.")
+    await log_audit_event(db, actor=f"superadmin:{admin.superadmin_user_id}", action=f"IMMO100_WAVE_{action.upper()}",
+                          details={"wave": str(wave.id), "by": who})
+    await db.commit()
+    return await camp.wave_view(db, wave, with_members=True)
+
+
+async def _wave_test(db, wave, admin) -> dict:
+    """Les 3 e-mails, envoyés au membre de l'équipe seul (rien n'est noté) ; liens de visite et de désinscription neutralisés."""
+    from app.models.immo100 import ProspectWaveMember
+    from app.services import immo100_campaigns as camp
+
+    me = await db.get(SuperAdminUser, admin.superadmin_user_id)
+    first = (await db.execute(select(DirectoryAgency).join(ProspectWaveMember, ProspectWaveMember.agency_id == DirectoryAgency.id)
+                              .where(ProspectWaveMember.wave_id == wave.id).order_by(ProspectWaveMember.channel, DirectoryAgency.name)
+                              .limit(1))).scalar_one_or_none()
+    if me is None or first is None:
+        raise HTTPException(409, detail="Aucune agence dans cette vague.")
+    now = immo100.now_utc()
+    sent = 0
+    for step in (1, 2, 3):
+        subject, body = await camp.email_for(db, first, step, now)
+        body = body.replace(immo100.opt_out_url(first), "(lien de désinscription de l'agence, retiré de l'essai)")
+        body = body.replace("&o=e", "&o=t")
+        try:
+            sent += bool(await camp.send(me.email, f"[Essai] {subject}", body, immo100.url()))
+        except camp.SendError:
+            raise HTTPException(503, detail="Envoi impossible pour le moment (serveur d'e-mail).") from None
+    return {"ok": True, "sent": sent, "to": me.email, "agency": first.name}
+
+
+@router.get("/waves/{wave_id}/letters", response_class=HTMLResponse)
+async def wave_letters(wave_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)):
+    """Les lettres de la vague à imprimer (sans adresse, adresse en erreur, sans réaction après les 3 e-mails) ; notées envoyées."""
+    from app.services import immo100_campaigns as camp
+
+    wave = await _wave(db, wave_id)
+    agencies = (await camp.letters_due(db, wave))[:LETTER_LIMIT]
+    if not agencies:
+        raise HTTPException(409, detail="Aucune lettre à imprimer pour cette vague.")
+    page = await _letters_html(db, agencies)
+    await camp.mark_letters(db, agencies)
+    who = await _name(db, admin)
+    await log_audit_event(db, actor=f"superadmin:{admin.superadmin_user_id}", action="IMMO100_WAVE_LETTERS",
+                          details={"wave": str(wave.id), "by": who, "count": len(agencies)})
+    await db.commit()
+    return page
+
+
+@router.post("/waves/{wave_id}/members/{member_id}/{action}")
+async def member_action(wave_id: UUID, member_id: UUID, action: str, db: AsyncSession = Depends(get_db),
+                        admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    """replied (a répondu : séquence arrêtée), bounced (adresse en erreur : lettre), called (appel fait), remove."""
+    from app.models.immo100 import ProspectWaveMember
+    from app.services import immo100_campaigns as camp
+
+    member = await db.get(ProspectWaveMember, member_id)
+    if member is None or member.wave_id != wave_id:
+        raise HTTPException(404, detail="Agence introuvable dans cette vague")
+    now, who = immo100.now_utc(), await _name(db, admin)
+    if action == "replied" and not member.stop_reason:
+        camp._stop(member, "REPLIED", now)
+    elif action == "remove" and not member.stop_reason:
+        camp._stop(member, "REMOVED", now)
+    elif action == "bounced" and member.channel == "EMAIL":
+        member.channel, member.bounced, member.next_at = "POSTAL", True, None
+    elif action == "called" and not member.call_done_at:
+        member.call_done_at, member.call_done_by = now, who
+    else:
+        raise HTTPException(409, detail="Action impossible pour cette agence.")
+    agency = await db.get(DirectoryAgency, member.agency_id)
+    await _audit(db, admin, f"IMMO100_WAVE_MEMBER_{action.upper()}", agency, who, {"wave": str(wave_id)})
+    return await camp.wave_view(db, await _wave(db, wave_id), with_members=True)

@@ -164,7 +164,38 @@ def parse(etab: dict, city: str) -> tuple[str, dict | None]:
         "commune_code": commune_code, "city": city, "zone": zone_of(city, commune_code, postal),
         "lambert_x": _coordinate(address.get("coordonneeLambertAbscisseEtablissement")),
         "lambert_y": _coordinate(address.get("coordonneeLambertOrdonneeEtablissement")),
+        "staff_band": (_value(etab.get("trancheEffectifsEtablissement")) or None),
+        "company_staff_band": (_value(unit.get("trancheEffectifsUniteLegale")) or None),
     }
+
+
+# --- Lot 156 : taille et réseau -----------------------------------------------------------------------------------
+
+# Tranches d'effectif Sirene : NN = pas de salarié (ou non publiée), 00 = 0, 01 = 1-2, 02 = 3-5, 03 = 6-9, 11 = 10-19…
+SMALL_BANDS = {None, "NN", "00", "01", "02", "03"}
+
+# Réseaux et grandes enseignes reconnus au nom (enseigne ou raison sociale). Liste corrigeable agence par agence dans le
+# Super Admin (réglage manuel, jamais écrasé par l'import).
+NETWORKS = {
+    "orpi": "Orpi", "century 21": "Century 21", "century21": "Century 21", "laforet": "Laforêt", "guy hoquet": "Guy Hoquet",
+    "era": "ERA", "stephane plaza": "Stéphane Plaza", "nestenn": "Nestenn", "foncia": "Foncia", "citya": "Citya",
+    "nexity": "Nexity", "square habitat": "Square Habitat", "arthurimmo": "Arthurimmo", "arthur immo": "Arthurimmo",
+    "l adresse": "L'Adresse", "coldwell banker": "Coldwell Banker", "keller williams": "Keller Williams",
+    "engel volkers": "Engel & Völkers", "barnes": "Barnes", "sotheby": "Sotheby's", "iad": "iad", "safti": "Safti",
+    "capifrance": "Capifrance", "efficity": "Efficity", "optimhome": "Optimhome", "proprietes privees": "Propriétés Privées",
+    "sergic": "Sergic", "oralia": "Oralia", "immobiliere des particuliers": "L'Immobilière des Particuliers",
+    "vaneau": "Vaneau", "junot": "Junot", "daniel feau": "Daniel Féau", "cimm": "Cimm Immobilier",
+    "tagerim": "Tagerim", "lamy": "Lamy", "gestrim": "Gestrim",
+}
+
+
+def network_of(*names: str | None) -> str | None:
+    """Le réseau reconnu dans le nom (mots entiers, sans accents ni ponctuation) ; None = indépendante."""
+    text = " " + re.sub(r"[^a-z0-9]+", " ", plain(" ".join(n for n in names if n))) + " "
+    for key, label in sorted(NETWORKS.items(), key=lambda kv: -len(kv[0])):
+        if f" {key} " in text:
+            return label
+    return None
 
 
 def query_for(city: str) -> str:
@@ -242,6 +273,8 @@ async def import_city(db, city: str, now: datetime | None = None, fetch=None, pa
             run.created += 1
         for key, value in data.items():
             setattr(agency, key, value)
+        if agency.network_source != "MANUAL":  # lot 156 : réseau reconnu au nom, sauf correction à la main
+            agency.network, agency.network_source = network_of(data["name"], data["legal_name"]), "AUTO"
         agency.seen_at, agency.closed_at = now, None
         run.kept += 1
     gone = [s for s, a in existing.items() if s not in seen and a.closed_at is None and a.removed_by != "DEMO"]  # lot 148 b

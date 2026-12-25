@@ -70,8 +70,8 @@ class Settings(BaseSettings):
     immo100_insee_base_url: str = "https://api.insee.fr/api-sirene/3.11"
     immo100_brave_api_key: str = ""
     immo100_brave_base_url: str = "https://api.search.brave.com/res/v1/web/search"
-    immo100_search_monthly_cap: int = 900
-    immo100_contacts_batch: int = 60
+    immo100_search_monthly_cap: int = 1300  # lot 156 : relevé (décision du 25/12, 1 à 2 $ par mois)
+    immo100_contacts_batch: int = 150
     immo100_notify_email: str = "contact@agenc-ai.com"
     # Lot 140 b — domaine propre d'Immo100 (ex. https://immo100.fr). Vide : pages sous agenc-ai.com/immo100/. Rempli :
     # pages à la racine du domaine, formulaires sous /api/, et toute page demandée par une autre adresse est

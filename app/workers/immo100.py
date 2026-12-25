@@ -24,6 +24,14 @@ def contacts_task() -> dict:
     return asyncio.run(_with_db(run_batch))
 
 
+@celery_app.task(name="app.workers.immo100.campaigns_task")
+def campaigns_task() -> dict:
+    """Lot 156 : e-mails des vagues Immo100 (du mardi au jeudi, 9 h - 11 h, heure de Paris ; rien en dehors)."""
+    from app.services.immo100_campaigns import run
+
+    return asyncio.run(_with_db(run))
+
+
 @celery_app.task(name="app.workers.immo100.purge_task")
 def purge_task() -> dict:
     from app.services.immo100 import purge

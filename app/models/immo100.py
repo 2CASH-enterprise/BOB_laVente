@@ -5,7 +5,7 @@ trouvés sur le site de chaque agence et validés dans le Super Admin, demandes 
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -66,6 +66,12 @@ class DirectoryAgency(Base):
     logo_url: Mapped[str | None] = mapped_column(String(500))
     photo_url: Mapped[str | None] = mapped_column(String(500))
     qr_report_month: Mapped[str | None] = mapped_column(String(7))  # lot 145 : dernier rapport mensuel des QR codes
+    # Lot 156 — taille (tranches d'effectif Sirene de l'établissement et de l'entreprise) et réseau (nom de l'enseigne ;
+    # corrigé à la main dans le Super Admin : source MANUAL, alors l'import n'y touche plus). network vide = indépendante.
+    staff_band: Mapped[str | None] = mapped_column(String(2))
+    company_staff_band: Mapped[str | None] = mapped_column(String(2))
+    network: Mapped[str | None] = mapped_column(String(40))
+    network_source: Mapped[str | None] = mapped_column(String(6))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -237,3 +243,53 @@ class AgencyQrScan(Base):
                                              primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class ProspectWave(Base):
+    """Lot 156 — une vague d'invitations à revendiquer sa fiche : une ville, des quartiers, des types d'agences."""
+
+    __tablename__ = "immo100_waves"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    city: Mapped[str] = mapped_column(String(40), nullable=False)
+    zones: Mapped[list] = mapped_column(JSON, nullable=False)
+    segments: Mapped[list] = mapped_column(JSON, nullable=False)          # SMALL, NETWORK, LARGE
+    start_on: Mapped[date] = mapped_column(Date, nullable=False)
+    daily_cap: Mapped[int] = mapped_column(Integer, nullable=False, default=30, server_default="30")
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="DRAFT", server_default="DRAFT")  # DRAFT, RUNNING, PAUSED
+    created_by: Mapped[str | None] = mapped_column(String(120))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ProspectWaveMember(Base):
+    """Lot 156 — une agence dans une vague (une seule vague par agence, jamais deux séquences) : étape, arrêts, visites
+    de sa page personnalisée par origine (aucun pixel de suivi), lettre, appel."""
+
+    __tablename__ = "immo100_wave_members"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    wave_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_waves.id", ondelete="CASCADE"),
+                                               nullable=False, index=True)
+    agency_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_agencies.id", ondelete="CASCADE"),
+                                                 nullable=False, unique=True)
+    channel: Mapped[str] = mapped_column(String(6), nullable=False)      # EMAIL, POSTAL
+    bounced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    step: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")  # e-mails envoyés (0 à 3)
+    next_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_1_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_2_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_3_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    letter_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_reason: Mapped[str | None] = mapped_column(String(10))           # CLAIMED, VERIFIED, OPTOUT, CLOSED, REPLIED, REMOVED
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    visits_1: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    visits_2: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    visits_3: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    visits_letter: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    first_visit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    call_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    call_done_by: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -75,7 +75,7 @@ async def test_postal_letters_with_qr_to_the_page(client, db_session, site):
     qr = (await db_session.execute(select(AgencyQrCode).where(AgencyQrCode.agency_id == a.id))).scalar_one()
     assert qr.support == "LETTRE" and kit.short_label(qr) in r.text
     scan = await client.get(f"/immo100/q/{qr.code}", headers={"user-agent": PHONE_UA}, follow_redirects=False)
-    assert scan.status_code == 302 and scan.headers["location"] == immo100.pitch_url(a)
+    assert scan.status_code == 302 and scan.headers["location"] == immo100.pitch_url(a) + "&o=l"  # lot 156 : origine « lettre »
     overview = (await client.get("/api/v1/superadmin/immo100/overview?city=lyon", headers=sales)).json()
     assert overview["letter_scans"] == 1
     one = await client.get(f"/api/v1/superadmin/immo100/agencies/{a.id}/letter", headers=sales)

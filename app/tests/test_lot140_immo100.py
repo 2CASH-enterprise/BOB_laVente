@@ -470,7 +470,7 @@ async def test_superadmin_validates_contacts_with_the_right_role(client, db_sess
     await agency(db_session, "Sans Adresse", status="NO_EMAIL")
     reader, sales = await member(db_session, "READONLY"), await member(db_session, "SALES")
     o = (await client.get("/api/v1/superadmin/immo100/overview?city=lyon", headers=reader)).json()
-    assert o["total"] == 2 and o["by_status"] == {"PROPOSED": 1, "NO_EMAIL": 1} and o["search_cap"] == 900
+    assert o["total"] == 2 and o["by_status"] == {"PROPOSED": 1, "NO_EMAIL": 1} and o["search_cap"] == 1300  # lot 156 : relevé
     rows = (await client.get("/api/v1/superadmin/immo100/contacts?city=lyon&status=PROPOSED", headers=reader)).json()
     assert rows["total"] == 1 and rows["rows"][0]["email"] == "contact@lumiere-immo.fr" and rows["rows"][0]["place"] == "Lyon 3e"
     assert (await client.post(f"/api/v1/superadmin/immo100/agencies/{a.id}/validate", headers=reader)).status_code == 403
