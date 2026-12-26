@@ -291,6 +291,22 @@ async def render_article(db, article, preview: bool = False) -> str:
     return jpages.article_page(article, related=related, agencies=agencies, zone_counts=counts, preview=preview)
 
 
+@router.get("/api/v1/immo100/quartiers/prix", include_in_schema=False)
+async def naomy_quarter_prices(request: Request, ville: str = "lyon", db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 159 (contrat 1.12) — pour Naomy : prix médians DVF par quartier, signés comme le flux du journal."""
+    from app.core.config import get_settings
+    from app.services import naomy_bridge
+    from app.services.immo100_sirene import CITIES
+
+    secret = get_settings().naomy_platform_secret
+    if not naomy_bridge.platform_signature_ok(secret, request.headers.get("x-platform-timestamp"),
+                                              request.headers.get("x-platform-signature"), b""):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Signature invalide")
+    if ville not in CITIES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Ville inconnue")
+    return await immo100.quarter_prices(db, ville)
+
+
 @router.get("/api/v1/immo100/journal/partages", include_in_schema=False)
 async def naomy_shares(request: Request, ville: str | None = None, zone: str | None = None,
                        db: AsyncSession = Depends(get_db)) -> dict:

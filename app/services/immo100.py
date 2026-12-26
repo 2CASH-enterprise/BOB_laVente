@@ -268,6 +268,38 @@ async def zone_prices(db, postal_code: str | None, now: datetime | None = None) 
     return result
 
 
+DVF_MENTION = "Prix médian des ventes passées (DVF). Ce n'est pas une estimation."
+_KINDS = (("APPARTEMENT", "appartement"), ("MAISON", "maison"))
+
+
+async def quarter_prices(db, city: str) -> dict:
+    """Lot 159 — pour Naomy (cartes « Prix du quartier » de la Page Immo100) : les mêmes chiffres que les pages de
+    quartier d'immo100.fr, une entrée par quartier et par type de bien ; prix null sous MIN_SALES ventes."""
+    from app.services.immo100_sirene import CITIES
+
+    conf = CITIES[city]
+    zones = list(conf["zones"].values())
+    departments = {z["postal_code"][:2] for z in zones}
+    loaded = [d.loaded_at for d in [await db.get(DvfDepartment, code) for code in departments] if d and d.loaded_at]
+    out = []
+    for zone in zones:
+        prices = await zone_prices(db, zone["postal_code"]) or {}
+        for kind, label in _KINDS:
+            figures = prices.get(kind)
+            out.append({
+                "id": f"{zone['slug']}-{label}", "quartier_id": zone["slug"], "quartier": zone["label"],
+                "ville": conf["label"], "code_postal": zone["postal_code"], "type_bien": label,
+                "prix_median_m2": figures["median_m2"] if figures else None,
+                "ventes": figures["count"] if figures else None,
+                "periode": {"du": figures["first"].isoformat(), "au": figures["last"].isoformat()} if figures else None,
+                "source": "DVF", "url": place_url(zone["slug"]),
+            })
+    return {"ville": city, "maj_le": min(loaded).date().isoformat() if loaded else None, "source": "DVF",
+            "seuil_ventes": MIN_SALES, "periode_mois": PRICE_MONTHS, "mention": DVF_MENTION,
+            "mise_a_jour": "Les ventes DVF sont publiées deux fois par an par l'État (avril et octobre) ; Bob les recharge "
+                           "tous les 6 mois.", "quartiers": out}
+
+
 def euros(amount: int) -> str:
     return f"{amount:,}".replace(",", " ") + " €"
 
