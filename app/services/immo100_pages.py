@@ -177,7 +177,8 @@ footer.end .wrap{display:flex;justify-content:space-between;gap:12px 24px;flex-w
 .filters{display:flex;gap:8px;flex-wrap:wrap}.filters a{padding:9px 14px;border-radius:10px;font-weight:600;border:1px solid var(--line);background:#fff;text-decoration:none;color:var(--ink)}
 .filters a[aria-current]{background:var(--pine);border-color:var(--pine);color:#fff}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:4px 10px;border-radius:8px;background:#DDF6E6;color:var(--pine)}
-.tag.GUIDE{background:var(--mist);color:var(--text)}.tag.QUARTIER{background:#FFF1D6;color:#7A4B00}
+.tag.GUIDE{background:var(--mist);color:var(--text)}.tag.QUARTIER{background:#FFF1D6;color:#7A4B00}.tag.AGENCES{background:#E4ECFF;color:#1F3B8A}
+.jvis.AGENCES{background:linear-gradient(135deg,var(--pine),#12665A)}.jvis.AGENCES b{color:#fff}.box.agences-box{border:2px solid var(--leaf)}
 .feature{margin-top:36px;background:var(--pine);color:#fff;border-radius:28px;padding:clamp(24px,4vw,44px);display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,520px);gap:clamp(24px,4vw,48px);align-items:center;text-decoration:none}
 .feature h2{margin:16px 0 12px;font-size:clamp(30px,3.6vw,46px);line-height:1.02;font-weight:800}.feature p{margin:0;color:var(--mint)}.feature:hover{color:#fff}
 @media(max-width:900px){.feature{grid-template-columns:1fr}}

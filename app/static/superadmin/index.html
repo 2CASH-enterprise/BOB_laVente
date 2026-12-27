@@ -496,7 +496,7 @@
 
      <div id="journal-section" class="hidden">
       <div class="page-head">
-        <div><h1>Immo100 · Journal</h1><p>4 articles par mois, publiés le mardi à 8 h, plus ceux que vous ajoutez. Un brouillon est prêt 10 jours avant ; rien n'est publié sans votre validation.</p></div>
+        <div><h1>Immo100 · Journal</h1><p>4 articles par mois le mardi et 2 « Côté agences » le jeudi, à 8 h, plus ceux que vous ajoutez. Un brouillon est prêt 10 jours avant ; rien n'est publié sans votre validation.</p></div>
         <div class="row" style="flex: 0 1 auto; gap: 8px;"><button class="btn primary" data-perm="prospects.edit" onclick="openJournalAdd()">Ajouter un article</button><div class="row" id="journal-months" style="flex: 0 1 auto;"></div></div>
       </div>
       <section class="card"><div class="table-wrap"><table>
@@ -1345,7 +1345,7 @@ async function loadJournal(month) {
     <td><strong>${esc(a.publish_label)}</strong></td><td>${esc(a.kind_label)}</td>
     <td>${esc(a.title)}${a.draft_error ? `<div class="muted" style="font-size: 12.5px; color: var(--danger);">${esc(a.draft_error)}</div>` : ""}</td>
     <td><span class="badge ${JOURNAL_TONE[a.status]}">${esc(a.status_label)}${a.status === "DRAFT" && a.warnings ? " · " + a.warnings + " point" + (a.warnings > 1 ? "s" : "") + " à regarder" : ""}</span></td>
-    <td>${a.status === "PLANNED" ? `<button class="btn small-btn" data-perm="prospects.edit" onclick="journalRegenerate(${jsArg(a.id)}, false)">Préparer maintenant</button>` : `<button class="btn small-btn" onclick="openJournal(${jsArg(a.id)})">Ouvrir</button>`}</td></tr>`).join("");
+    <td>${a.status === "PLANNED" && a.needs_list ? `<button class="btn small-btn primary" data-perm="prospects.edit" onclick="journalReformList(${jsArg(a.id)})">Donner la liste des réformes</button>` : a.status === "PLANNED" ? `<button class="btn small-btn" data-perm="prospects.edit" onclick="journalRegenerate(${jsArg(a.id)}, false)">Préparer maintenant</button>` : `<button class="btn small-btn" onclick="openJournal(${jsArg(a.id)})">Ouvrir</button>`}</td></tr>`).join("");
   const todo = r.rows.filter((a) => a.status === "DRAFT").length;
   const badge = document.getElementById("nav-count-journal");
   badge.textContent = todo; badge.classList.toggle("hidden", !todo);
@@ -1359,7 +1359,7 @@ async function openJournalAdd() {
   const radio = (v, t, on) => `<label style="display: inline-flex; gap: 6px; align-items: center; margin: 0 16px 0 0; color: var(--text); font-weight: 600; font-size: 14px;"><input type="radio" name="ja-kind" value="${v}" ${on ? "checked" : ""} onchange="journalAddSubjects()"> ${t}</label>`;
   openModal(`<h3>Ajouter un article</h3>
     <p class="muted" style="font-size: 13.5px; margin: 0 0 6px;">L'article est préparé tout de suite. Vous le relisez et le validez ; il paraît le jour choisi à 8 h, et Naomy le partage le jour même à 9 h puis 3 jours après à midi.</p>
-    <label>Type</label><div>${radio("GUIDE", "Guide", true)}${radio("QUARTIER", "Portrait de quartier", false)}</div>
+    <label>Type</label><div>${radio("GUIDE", "Guide", true)}${radio("QUARTIER", "Portrait de quartier", false)}${radio("AGENCES", "Côté agences", false)}</div>
     <label for="ja-topic">Sujet</label><select id="ja-topic" class="input"></select>
     <label for="ja-date">Parution (à 8 h)</label><input id="ja-date" class="input" type="date" min="${esc(journalSubjects.min)}" max="${esc(journalSubjects.max)}" value="${esc(journalSubjects.min)}">
     <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 16px;"><button class="btn" onclick="closeProspectModal()">Annuler</button><button class="btn primary" onclick="journalAdd()">Ajouter et préparer</button></div>`);
@@ -1459,6 +1459,23 @@ async function journalRegenerate(id, ask) {
     toast("Brouillon en préparation : il apparaît ici dans une ou deux minutes.");
     document.getElementById("journal-editor").classList.add("hidden");
     loadJournal();
+  } catch (e) { toast(e.message, "error"); }
+}
+
+// Lot 160 — l'article « Réformes 2027 » n'est écrit qu'à partir de la liste donnée par la rédaction.
+function journalReformList(id) {
+  openModal(`<h3>Liste des réformes</h3>
+    <p class="muted" style="font-size: 13.5px; margin: 0 0 6px;">L'IA n'écrit cet article qu'à partir de cette liste : une réforme par ligne, avec sa date et sa source officielle (Légifrance, service-public.fr…). Rien d'autre n'est ajouté.</p>
+    <textarea id="j-reforms" class="input" rows="7" maxlength="500" placeholder="Ex. : [réforme] — en vigueur le [date] — source : legifrance.gouv.fr"></textarea>
+    <div class="row" style="justify-content: flex-end; gap: 8px; margin-top: 16px;"><button class="btn" onclick="closeProspectModal()">Annuler</button><button class="btn primary" onclick="journalReformSend(${jsArg(id)})">Préparer le brouillon</button></div>`);
+}
+
+async function journalReformSend(id) {
+  const instruction = document.getElementById("j-reforms").value.trim();
+  if (instruction.length < 20) { toast("Indiquez au moins une réforme, avec sa date et sa source.", "error"); return; }
+  try {
+    await api(`/api/v1/superadmin/immo100/journal/${id}/regenerate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instruction }) });
+    closeProspectModal(); toast("Brouillon en préparation à partir de votre liste."); loadJournal();
   } catch (e) { toast(e.message, "error"); }
 }
 

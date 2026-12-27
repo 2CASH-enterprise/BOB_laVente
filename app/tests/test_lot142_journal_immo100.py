@@ -94,18 +94,20 @@ def test_tuesdays_and_months():
 @pytest.mark.asyncio
 async def test_calendar_four_subjects_a_month_from_january_2027(db_session):
     assert await journal.ensure_month(db_session, date(2026, 12, 1)) == 0  # rien avant le lancement
-    assert await journal.ensure_month(db_session, date(2027, 1, 1)) == 4
+    assert await journal.ensure_month(db_session, date(2027, 1, 1)) == 6  # lot 160 : + 2 « Côté agences »
     assert await journal.ensure_month(db_session, date(2027, 1, 1)) == 0  # une seule fois
-    rows = (await db_session.execute(select(JournalArticle).order_by(JournalArticle.publish_on))).scalars().all()
+    rows = (await db_session.execute(select(JournalArticle).where(JournalArticle.kind != "AGENCES")
+                                     .order_by(JournalArticle.publish_on))).scalars().all()
     assert [(a.publish_on.day, a.kind, a.topic) for a in rows] == [(5, "PRIX", "lyon"), (12, "GUIDE", "frais-de-notaire"),
                                                                    (19, "PRIX", "rennes"), (26, "QUARTIER", "lyon-4e")]
     assert rows[3].title.startswith("Vivre à la Croix-Rousse") and rows[3].city == "lyon"
     assert all(a.status == "PLANNED" for a in rows) and rows[0].slug == "prix-immobilier-lyon-janvier-2027"
     await journal.ensure_month(db_session, date(2027, 2, 1))
-    feb = (await db_session.execute(select(JournalArticle).where(JournalArticle.publish_on >= date(2027, 2, 1))
+    feb = (await db_session.execute(select(JournalArticle).where(JournalArticle.publish_on >= date(2027, 2, 1),
+                                                                 JournalArticle.kind != "AGENCES")
                                     .order_by(JournalArticle.publish_on))).scalars().all()
-    assert feb[1].topic == "diagnostics-vente" and feb[3].topic == "rennes-35000"
-    for m in range(3, 14):  # un an plus tard, le guide revient avec une adresse différente
+    assert feb[1].topic == "choisir-agence" and feb[3].topic == "rennes-35000"  # lot 160 : nouveau guide en 2e
+    for m in range(3, 15):  # un an plus tard, le guide revient avec une adresse différente
         await journal.ensure_month(db_session, date(2027 + (m > 12), (m - 1) % 12 + 1, 1))
     slugs = (await db_session.execute(select(JournalArticle.slug).where(JournalArticle.topic == "frais-de-notaire"))).scalars().all()
     assert sorted(slugs) == ["guide-frais-de-notaire", "guide-frais-de-notaire-2"]
@@ -171,7 +173,7 @@ async def test_draft_is_prepared_ten_days_before_with_dvf_figures(db_session, ma
     write = writer_returning(draft_from())
     now = datetime(2026, 12, 26, 9, 0, tzinfo=UTC)  # 10 jours avant le mardi 5 janvier
     report = await journal.run(db_session, now, writer=write)
-    assert report["created"] == 4 and report["drafted"] == 1 and report["published"] == 0
+    assert report["created"] == 6 and report["drafted"] == 1 and report["published"] == 0  # lot 160 : + 2 jeudis
     a = (await db_session.execute(select(JournalArticle).where(JournalArticle.publish_on == date(2027, 1, 5)))).scalar_one()
     assert a.status == "DRAFT" and a.version == 1 and a.ai_tokens == 1200 and a.facts["city"] == "lyon"
     assert "5 100 €/m² (12 ventes)" in write.calls[0] and "Recopie chaque chiffre" in journal.SYSTEM
@@ -179,7 +181,7 @@ async def test_draft_is_prepared_ten_days_before_with_dvf_figures(db_session, ma
     assert len(a.social) == 2 and len(a.key_points) == 3
     assert mails[-1]["to"] == get_settings().immo100_notify_email and "Brouillon à relire" in mails[-1]["subject"]
     others = (await db_session.execute(select(JournalArticle).where(JournalArticle.status == "PLANNED"))).scalars().all()
-    assert len(others) == 3  # les autres sujets attendent leur tour
+    assert len(others) == 5  # les autres sujets attendent leur tour (dont les 2 « Côté agences »)
 
 
 @pytest.mark.asyncio
@@ -309,7 +311,7 @@ async def test_superadmin_reviews_edits_validates_and_unpublishes(client, db_ses
     monkeypatch.setattr(journal, "today_paris", lambda now=None: date(2026, 12, 26))
     reader, sales = await member(db_session, "READONLY"), await member(db_session, "SALES")
     month = (await client.get("/api/v1/superadmin/immo100/journal", headers=reader)).json()
-    assert month["month"] == "2027-01" and month["label"] == "Janvier 2027" and len(month["rows"]) == 4 and month["prev"] is None
+    assert month["month"] == "2027-01" and month["label"] == "Janvier 2027" and len(month["rows"]) == 6 and month["prev"] is None
     first = month["rows"][0]
     assert first["status"] == "PLANNED" and first["kind_label"] == "Prix des quartiers"
     assert (await client.put(f"/api/v1/superadmin/immo100/journal/{first['id']}", headers=sales,

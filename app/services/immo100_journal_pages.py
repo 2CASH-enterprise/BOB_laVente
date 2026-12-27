@@ -12,8 +12,9 @@ from app.services.immo100_journal import KINDS, date_label, fmt_int, fmt_m2, fmt
 from app.services.immo100_pages import agency_row, crumbs, e, header, layout, pager, plan
 from app.services.immo100_sirene import CITIES, all_zones
 
-FILTERS = {"": "Tout", "prix": "Prix des quartiers", "guides": "Guides", "quartiers": "Portraits de quartier"}
-FILTER_KIND = {"prix": "PRIX", "guides": "GUIDE", "quartiers": "QUARTIER"}
+FILTERS = {"": "Tout", "prix": "Prix des quartiers", "guides": "Guides", "quartiers": "Portraits de quartier",
+           "agences": "Côté agences"}
+FILTER_KIND = {"prix": "PRIX", "guides": "GUIDE", "quartiers": "QUARTIER", "agences": "AGENCES"}
 
 
 def article_url(article: JournalArticle) -> str:
@@ -72,6 +73,8 @@ def visual(article: JournalArticle) -> str:
     if article.kind == "QUARTIER" and article.zone:
         name = re.sub(r"^Vivre à |\s*:.*$", "", article.title) or all_zones()[article.zone]["label"]
         return f'<div class="jvis QUARTIER" aria-hidden="true"><b class="d">{e(name)}</b></div>'
+    if article.kind == "AGENCES":  # lot 160
+        return '<div class="jvis AGENCES" aria-hidden="true"><b class="d">Côté agences</b></div>'
     return '<div class="jvis GUIDE" aria-hidden="true"><b class="d">Guide</b></div>'
 
 
@@ -98,7 +101,7 @@ def index_page(articles: list[JournalArticle], current: str, page: int, pages: i
     base = immo100.url("journal/")
     body = f"""<div class="wrap">{header()}<main id="contenu" class="page">
 <div class="jhead"><div><h1 class="d">Le journal Immo100</h1>
-<p class="lead" style="color:var(--text)">Les prix réels des quartiers de Lyon et de Rennes, des guides pour acheter, vendre ou louer, et le portrait d'un quartier chaque mois.</p></div>
+<p class="lead" style="color:var(--text)">Les prix réels des quartiers de Lyon et de Rennes, des guides pour acheter, vendre ou louer, le portrait d'un quartier chaque mois, et une rubrique pour les agences.</p></div>
 <nav class="filters" aria-label="Rubriques">{filters}</nav></div>
 {feature_html}{f'<div class="jcards">{cards}</div>' if cards else ''}{empty}
 {pager(base, page, pages) if not current else ""}
@@ -155,6 +158,14 @@ def article_page(article: JournalArticle, *, related: list[JournalArticle], agen
     elif article.kind == "PRIX" and article.city in CITIES:
         side.append(f'<div class="box"><h2 class="d">Trouver une agence</h2><p class="muted" style="margin:0 0 14px">Choisissez un '
                     f'quartier de {e(CITIES[article.city]["label"])}.</p>{plan(article.city, zone_counts or {}, light=True, counts=False)}</div>')
+    elif article.kind == "AGENCES":  # lot 160 : encadré pour les agences
+        facebook = dict(immo100.social_links()).get("Facebook")
+        react = (f'<a class="btn line" style="margin-top:10px;width:100%" href="{e(facebook)}" rel="noopener" target="_blank">'
+                 f'Réagir sur Facebook</a>' if facebook else "")
+        side.append(f'<div class="box agences-box"><h2 class="d">Vous êtes une agence ?</h2><p class="muted" style="margin:0 0 14px">'
+                    f'Votre agence a déjà sa fiche sur Immo100. Revendiquez-la gratuitement pour recevoir les demandes de '
+                    f'votre quartier.</p><a class="btn pine" style="width:100%" href="{e(immo100.url("agences/"))}">Trouver ma '
+                    f'fiche</a>{react}</div>')
     else:
         links = "".join(f'<a class="btn line" style="margin-top:10px;width:100%" href="{e(immo100.place_url(c))}">Les agences de '
                         f'{e(conf["label"])}</a>' for c, conf in CITIES.items())

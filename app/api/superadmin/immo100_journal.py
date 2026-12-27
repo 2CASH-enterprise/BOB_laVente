@@ -32,7 +32,7 @@ class ArticleIn(BaseModel):
 
 
 class NewArticleIn(BaseModel):  # lot 147
-    kind: str = Field(pattern=r"^(GUIDE|QUARTIER)$")
+    kind: str = Field(pattern=r"^(GUIDE|QUARTIER|AGENCES)$")
     topic: str = Field(min_length=1, max_length=60)
     publish_on: date
 
@@ -66,6 +66,7 @@ def _row(a: JournalArticle) -> dict:
             "publish_on": a.publish_on.isoformat(), "publish_label": journal.date_label(a.publish_on),
             "status": a.status, "status_label": journal.STATUSES[a.status], "draft_error": a.draft_error,
             "warnings": sum(1 for c in a.checks or [] if c["level"] == "warn"),
+            "needs_list": a.kind == "AGENCES" and a.topic in journal.NEEDS_LIST,  # lot 160 : réformes
             "url": immo100.url(f"journal/{a.slug}/") if a.status == "PUBLISHED" else None}
 
 
@@ -116,7 +117,8 @@ async def subjects(db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = De
 
     from datetime import timedelta
 
-    return {"GUIDE": await listing("GUIDE"), "QUARTIER": await listing("QUARTIER"), "min": today.isoformat(),
+    return {"GUIDE": await listing("GUIDE"), "QUARTIER": await listing("QUARTIER"), "AGENCES": await listing("AGENCES"),
+            "min": today.isoformat(),
             "max": (last - timedelta(days=1)).isoformat()}
 
 

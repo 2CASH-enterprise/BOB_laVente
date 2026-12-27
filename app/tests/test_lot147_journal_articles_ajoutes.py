@@ -57,9 +57,10 @@ async def test_launch_week_then_the_rotation_skips_what_was_done(db_session):
         ("Vivre à Rennes centre et ouest : le quartier et ses prix", "vivre-rennes-centre-et-ouest")]
     assert (rows[1].city, rows[1].zone) == ("lyon", "lyon-6e")
     await journal.ensure_month(db_session, date(2027, 2, 1))
-    feb = (await db_session.execute(select(JournalArticle).where(JournalArticle.publish_on >= date(2027, 2, 1))
+    feb = (await db_session.execute(select(JournalArticle).where(JournalArticle.publish_on >= date(2027, 2, 1),
+                                                                 JournalArticle.kind != "AGENCES")
                                     .order_by(JournalArticle.publish_on))).scalars().all()
-    assert feb[1].topic == "honoraires-agence" and feb[3].topic == "rennes-35700"  # aucun sujet traité deux fois
+    assert feb[1].topic == "choisir-agence" and feb[3].topic == "rennes-35700"  # aucun sujet traité deux fois (lot 160 : nouveau guide)
 
 
 @pytest.mark.asyncio
@@ -67,13 +68,14 @@ async def test_rotation_unchanged_without_added_articles(db_session):
     """Sans article ajouté, la rotation reste celle du lot 142 (janvier : frais de notaire, Croix-Rousse ; février : diagnostics)."""
     for first in (date(2027, 1, 1), date(2027, 2, 1)):
         await journal.ensure_month(db_session, first)
-    topics = [a.topic for a in (await db_session.execute(select(JournalArticle).order_by(JournalArticle.publish_on))).scalars()]
-    assert topics == ["lyon", "frais-de-notaire", "rennes", "lyon-4e", "lyon", "diagnostics-vente", "rennes", "rennes-35000"]
+    topics = [a.topic for a in (await db_session.execute(select(JournalArticle).where(JournalArticle.kind != "AGENCES")
+                                                         .order_by(JournalArticle.publish_on))).scalars()]
+    assert topics == ["lyon", "frais-de-notaire", "rennes", "lyon-4e", "lyon", "choisir-agence", "rennes", "rennes-35000"]
 
 
 @pytest.mark.asyncio
 async def test_added_article_rules(db_session):
-    with pytest.raises(journal.JournalError, match="guide ou un portrait"):
+    with pytest.raises(journal.JournalError, match="guide, un portrait de quartier ou un article"):
         await journal.add_article(db_session, "PRIX", "lyon", TODAY, today=TODAY)
     with pytest.raises(journal.JournalError, match="Sujet inconnu"):
         await journal.add_article(db_session, "GUIDE", "lyon-6e", TODAY, today=TODAY)
@@ -84,7 +86,7 @@ async def test_added_article_rules(db_session):
     # Un article ajouté dans un mois pas encore planifié crée d'abord le calendrier de ce mois.
     a = await journal.add_article(db_session, "GUIDE", "taxe-fonciere", date(2027, 1, 14), today=TODAY)
     january = (await db_session.execute(select(JournalArticle).where(JournalArticle.publish_on >= date(2027, 1, 1)))).scalars().all()
-    assert len(january) == 5 and a in january
+    assert len(january) == 7 and a in january  # 4 du mardi + 2 « Côté agences » (lot 160) + l'article ajouté
     again = await journal.add_article(db_session, "GUIDE", "taxe-fonciere", date(2027, 1, 15), today=TODAY)
     assert again.slug == "guide-taxe-fonciere-2"
 

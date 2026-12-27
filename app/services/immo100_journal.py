@@ -34,13 +34,14 @@ SECOND_POST_DAYS = 3               # 2e publication Naomy : 3 jours après, à m
 RETRY_AFTER = timedelta(hours=6)
 MIN_SALES = 5
 MIN_TREND_SALES = 10
-KINDS = {"PRIX": "Prix des quartiers", "GUIDE": "Guide", "QUARTIER": "Portrait de quartier"}
+KINDS = {"PRIX": "Prix des quartiers", "GUIDE": "Guide", "QUARTIER": "Portrait de quartier", "AGENCES": "Côté agences"}
 STATUSES = {"PLANNED": "Sujet prévu", "DRAFT": "Brouillon à relire", "VALIDATED": "Validé", "PUBLISHED": "Publié"}
 MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
           "décembre")
 
 GUIDES = [
     ("frais-de-notaire", "Frais de notaire : combien prévoir pour un achat"),
+    ("choisir-agence", "Comment choisir une bonne agence immobilière"),  # lot 160
     ("diagnostics-vente", "Vendre un logement : les diagnostics obligatoires"),
     ("dossier-location", "Louer un logement : les pièces qu'un propriétaire peut demander"),
     ("honoraires-agence", "Honoraires d'agence : qui paie quoi, à l'achat et à la location"),
@@ -58,6 +59,24 @@ PORTRAITS = [  # (zone, nom affiché)
     ("rennes-35700", "Rennes nord-est"), ("lyon-3e", "Lyon 3e"), ("rennes-35200", "Rennes sud"), ("lyon-7e", "Lyon 7e"),
     ("lyon-2e", "Lyon 2e"), ("lyon-5e", "Lyon 5e"), ("lyon-9e", "Lyon 9e"), ("lyon-8e", "Lyon 8e"), ("lyon-1er", "Lyon 1er"),
 ]
+# Lot 160 — rubrique « Côté agences » (décisions de Thérèse du 27/12) : 2 articles par mois, le jeudi des semaines 1 et
+# 3, en plus des 4 du mardi ; la question du titre est gardée et l'article invite les agences à réagir sur Facebook.
+AGENCY_TOPICS = [
+    ("defi-2027", "Agences immobilières : quel est votre principal défi en 2027 ?"),
+    ("independantes-reseaux", "Les agences indépendantes peuvent-elles rivaliser avec les grands réseaux ?"),
+    ("vitrines", "Les particuliers consultent-ils encore les vitrines des agences immobilières ?"),
+    ("erreurs-visibilite", "Les 5 erreurs qui nuisent à la visibilité digitale d'une agence"),
+    ("intelligence-artificielle", "Intelligence artificielle : menace ou opportunité pour les agents immobiliers ?"),
+    ("mandat-agences", "Mandat simple ou exclusif : lequel privilégiez-vous ?"),
+    ("agences-physiques", "Quel avenir pour les agences immobilières physiques ?"),
+    ("invisibles-internet", "Pourquoi certaines agences sont-elles invisibles sur Internet ?"),
+    ("confiance-vendeurs", "Quels critères inspirent confiance aux vendeurs ?"),
+    ("reformes-2027", "Quelles réformes en 2027 pour les agences immobilières ?"),
+]
+NEEDS_LIST = {"reformes-2027"}   # écrit seulement à partir de la liste donnée par la rédaction (consigne)
+AGENCY_WEEKS = (0, 2)            # 1er et 3e jeudis du mois
+SUBJECTS = {"GUIDE": GUIDES, "QUARTIER": PORTRAITS, "AGENCES": AGENCY_TOPICS}
+
 SOURCES = {  # seules sources que l'IA peut citer : des sites officiels, liés à leur page d'accueil
     "service-public.fr": "https://www.service-public.fr",
     "anil.org": "https://www.anil.org",
@@ -111,6 +130,17 @@ def fmt_pct(p: float) -> str:
 
 # --- Calendrier ------------------------------------------------------------------------------------------------------
 
+def weekdays(year: int, month: int, weekday: int) -> list[date]:
+    """Lot 160 : les jours d'un mois qui tombent un jour donné (0 = lundi, 3 = jeudi)."""
+    d = date(year, month, 1)
+    d += timedelta(days=(weekday - d.weekday()) % 7)
+    out = []
+    while d.month == month:
+        out.append(d)
+        d += timedelta(days=7)
+    return out
+
+
 def tuesdays(year: int, month: int) -> list[date]:
     first = date(year, month, 1)
     offset = (1 - first.weekday()) % 7
@@ -131,7 +161,7 @@ async def _unique_slug(db, base: str) -> str:
 async def next_subjects(db, kind: str) -> list[tuple[str, str]]:
     """Lot 147 : sujets (guides ou portraits) dans l'ordre où les traiter : les moins traités d'abord, puis l'ordre de la
     liste. Un article ajouté à la main fait donc avancer la rotation : aucun sujet n'est traité deux fois avant les autres."""
-    subjects = GUIDES if kind == "GUIDE" else PORTRAITS
+    subjects = SUBJECTS[kind]
     used: dict = {}
     for (topic,) in (await db.execute(select(JournalArticle.topic).where(JournalArticle.kind == kind))).all():
         used[topic] = used.get(topic, 0) + 1
@@ -144,8 +174,13 @@ def plan_for(kind: str, code: str) -> tuple[str, str | None, str | None, str, st
     if kind == "GUIDE":
         title = dict(GUIDES)[code]
         return code, None, None, title, f"guide-{code}"
+    if kind == "AGENCES":
+        return code, None, None, dict(AGENCY_TOPICS)[code], f"agences-{code}"
     name = dict(PORTRAITS)[code]
     return code, all_zones()[code]["city"], code, f"Vivre à {name} : le quartier et ses prix", f"vivre-{slugify(name)}"
+
+
+LIST_WAITING = "En attente de votre liste des réformes (une par ligne, avec sa date et sa source)."
 
 
 class JournalError(Exception):
@@ -155,9 +190,9 @@ class JournalError(Exception):
 async def add_article(db, kind: str, code: str, publish_on: date, today: date | None = None) -> JournalArticle:
     """Lot 147 — article hors calendrier (guide ou portrait), à la date choisie (n'importe quel jour, 8 h)."""
     today = today or today_paris()
-    if kind not in ("GUIDE", "QUARTIER"):
-        raise JournalError("Choisissez un guide ou un portrait de quartier.")
-    subjects = dict(GUIDES if kind == "GUIDE" else PORTRAITS)
+    if kind not in SUBJECTS:
+        raise JournalError("Choisissez un guide, un portrait de quartier ou un article « Côté agences ».")
+    subjects = dict(SUBJECTS[kind])
     if code not in subjects:
         raise JournalError("Sujet inconnu.")
     last = next_month(next_month(date(today.year, today.month, 1))) - timedelta(days=1)
@@ -180,10 +215,11 @@ async def ensure_month(db, first: date) -> int:
     if first < START:
         return 0
     end = next_month(first)
+    agencies = await ensure_agencies(db, first)  # lot 160 : indépendant du calendrier du mardi (mois déjà créés)
     exists = (await db.execute(select(func.count()).select_from(JournalArticle).where(
-        JournalArticle.publish_on >= first, JournalArticle.publish_on < end))).scalar_one()
+        JournalArticle.publish_on >= first, JournalArticle.publish_on < end, JournalArticle.kind != "AGENCES"))).scalar_one()
     if exists:
-        return 0
+        return agencies
     days = tuesdays(first.year, first.month)
     code, guide_title = (await next_subjects(db, "GUIDE"))[0]
     zone, name = (await next_subjects(db, "QUARTIER"))[0]
@@ -199,7 +235,27 @@ async def ensure_month(db, first: date) -> int:
                               publish_on=day, status="PLANNED", title=title))
         await db.flush()
     await db.commit()
-    return len(plan)
+    return len(plan) + agencies
+
+
+async def ensure_agencies(db, first: date) -> int:
+    """Lot 160 — les 2 articles « Côté agences » d'un mois (1er et 3e jeudis, 8 h), une seule fois par mois."""
+    if first < START:
+        return 0
+    end = next_month(first)
+    exists = (await db.execute(select(func.count()).select_from(JournalArticle).where(
+        JournalArticle.publish_on >= first, JournalArticle.publish_on < end, JournalArticle.kind == "AGENCES"))).scalar_one()
+    if exists:
+        return 0
+    days = [weekdays(first.year, first.month, 3)[i] for i in AGENCY_WEEKS]
+    subjects = await next_subjects(db, "AGENCES")
+    for day, (code, _) in zip(days, subjects):
+        topic, city, zone, title, slug = plan_for("AGENCES", code)
+        db.add(JournalArticle(slug=await _unique_slug(db, slug), kind="AGENCES", topic=topic, city=city, zone=zone,
+                              publish_on=day, status="PLANNED", title=title))
+        await db.flush()
+    await db.commit()
+    return len(days)
 
 
 # --- Chiffres (DVF), calculés par le programme ----------------------------------------------------------------------
@@ -329,6 +385,20 @@ def run_checks(article: JournalArticle) -> list[dict]:
             checks.append({"level": "warn", "text": "Chiffres absents du calcul DVF : " + ", ".join(bad[:8])})
         else:
             checks.append({"level": "ok", "text": f"Chaque chiffre du texte vient du calcul DVF ({len(found)} sur {len(found)})."})
+    elif article.kind == "AGENCES":
+        allowed = set(numbers_in(article.title or ""))
+        bad = sorted({n for n in numbers_in(whole) if n not in allowed})
+        checks.append({"level": "warn", "text": "Chiffres à vérifier (absents du titre) : " + ", ".join(bad[:8])} if bad else
+                      {"level": "ok", "text": "Aucun chiffre en dehors de ceux du titre."})
+        from app.services.immo100_sirene import network_of
+
+        brand = network_of(whole)
+        if brand and brand != "L'Adresse":  # « l'adresse » est aussi un mot courant
+            checks.append({"level": "warn", "text": f"Nom de réseau ou d'enseigne cité : {brand}."})
+        if re.search(r"agents?\s+commerciaux|agents?\s+commercia(l|ux)", whole, re.IGNORECASE):
+            checks.append({"level": "warn", "text": "« agent commercial » : statut réglementé, à remplacer."})
+        if article.topic in NEEDS_LIST:
+            checks.append({"level": "warn", "text": "Réformes : vérifiez chaque mesure et chaque date avec sa source officielle."})
     else:
         checks.append({"level": "warn", "text": "Guide : vérifiez chaque chiffre et chaque règle avec les sources officielles."})
     problems = []
@@ -387,6 +457,19 @@ def build_prompt(article: JournalArticle) -> str:
                      f"général et mets dans « to_check » chaque élément concret (ligne de transport, lieu, équipement).")
         if article.facts:
             parts.append("Données (ventes DVF) :\n" + "\n".join(facts_lines(article.facts, article.zone)))
+    elif article.kind == "AGENCES":
+        parts.append("Rubrique « Côté agences » : article pour les professionnels (agences immobilières de Lyon, de Rennes "
+                     "et d'ailleurs), pas pour les particuliers ; vouvoie les agences. Aucune statistique, aucun pourcentage, "
+                     "aucun chiffre de marché ou d'étude, sauf ceux de la consigne de la rédaction. Aucun nom de réseau, de "
+                     "franchise, d'agence, de logiciel ou de portail. Aucune promesse de résultat. N'emploie jamais "
+                     "l'expression « agent commercial ». Si le titre pose une question, garde-la, donne des éléments de "
+                     "réponse équilibrés et concrets, puis termine par une courte partie « ## Et vous ? » qui invite les "
+                     "agences à donner leur avis sur la Page Facebook d'Immo100. Sources possibles, uniquement : "
+                     + ", ".join(SOURCES) + ".")
+        if article.topic in NEEDS_LIST:
+            parts.append("Écris UNIQUEMENT à partir des réformes listées dans la consigne de la rédaction ci-dessous : "
+                         "n'ajoute aucune autre mesure, aucune date ni aucun seuil qui n'y figure pas, et mets chaque "
+                         "réforme dans « to_check ».")
     else:
         parts.append("Guide pratique pour des particuliers en France. Pas de chiffre précis (taux, montant, délai) sans le "
                      "mettre aussi dans « to_check ». Sources possibles, uniquement : " + ", ".join(SOURCES) + ".")
@@ -457,6 +540,16 @@ async def prepare_draft(db, article: JournalArticle, now: datetime | None = None
     """Chiffres DVF recalculés, puis brouillon de l'IA. L'article passe « à relire » ; la rédaction est prévenue."""
     now = now or now_utc()
     writer = writer or ai_write
+    if article.kind == "AGENCES" and article.topic in NEEDS_LIST and not article.instruction:
+        first_time = article.draft_error != LIST_WAITING
+        article.draft_attempted_at, article.draft_error = now, LIST_WAITING
+        await db.commit()
+        if first_time:
+            await notify(f"[Immo100] Liste des réformes à donner : {article.title}",
+                         f"L'article du {date_label(article.publish_on)} « {article.title} » n'est écrit qu'à partir de "
+                         f"votre liste des réformes (une par ligne, avec sa date et sa source officielle).\n\nSuper Admin, "
+                         f"rubrique Immo100 · Journal, bouton « Donner la liste des réformes ».")
+        return False
     article.draft_attempted_at = now
     if article.kind == "PRIX":
         article.facts = await city_facts(db, article.city)
@@ -563,7 +656,8 @@ def for_place(articles: list[JournalArticle], city: str | None, zone: str | None
     from app.services import immo100
 
     city = city or immo100.city_of_zone(zone)
-    kept = [a for a in articles if a.city is None or a.city == city]
+    # Lot 160 : « Côté agences » s'adresse aux agences, jamais publié sur la Page d'une agence.
+    kept = [a for a in articles if (a.city is None or a.city == city) and getattr(a, "kind", None) != "AGENCES"]
     return sorted(kept, key=lambda a: 0 if zone and a.zone == zone else 1)
 
 
