@@ -38,7 +38,7 @@ async def test_quarter_prices_for_naomy(client, db_session, monkeypatch):
     assert flat == {"id": "lyon-3e-appartement", "quartier_id": "lyon-3e", "quartier": "Lyon 3e", "ville": "Lyon",
                     "code_postal": "69003", "type_bien": "appartement", "prix_median_m2": 5000, "ventes": 5,
                     "periode": {"du": "2026-03-01", "au": "2026-03-05"}, "source": "DVF",
-                    "url": immo100.place_url("lyon-3e")}
+                    "url": immo100.place_url("lyon-3e"), "url_simulateur": None}  # lot 161 : 10 ventes au moins
     house = next(q for q in r["quartiers"] if q["id"] == "lyon-3e-maison")
     assert house["prix_median_m2"] is None and house["ventes"] is None and house["periode"] is None
     assert len(r["quartiers"]) == 2 * 9 and all(q["ville"] == "Lyon" for q in r["quartiers"])

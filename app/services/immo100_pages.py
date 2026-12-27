@@ -95,6 +95,28 @@ h1{margin:0;font-weight:800;line-height:.98}
 .price{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}
 .price b{display:block;font-size:clamp(26px,3vw,36px);font-weight:800;margin:4px 0}
 @media(max-width:520px){.prices{grid-template-columns:1fr}}
+.est{background:var(--pine);color:#fff;border-radius:22px;padding:clamp(20px,2.4vw,28px);margin:26px 0 6px;max-width:720px;box-shadow:0 18px 40px rgba(10,79,69,.18);scroll-margin-top:16px}
+.est .tag{display:inline-block;background:var(--leaf);color:var(--leaf-ink);font-weight:700;font-size:13px;border-radius:999px;padding:4px 12px;margin-bottom:12px}
+.est h2{color:#fff;margin:0 0 6px;font-size:clamp(23px,2.4vw,28px);line-height:1.15;font-weight:700}.est>p{color:var(--mint);margin:0 0 16px}
+.est form{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin:0}
+.est fieldset{border:0;margin:0;padding:4px;display:flex;background:rgba(255,255,255,.1);border-radius:12px}
+.est legend,.est .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.est fieldset label{position:relative}.est fieldset input{position:absolute;opacity:0;inset:0}
+.est fieldset span{display:block;padding:11px 16px;border-radius:9px;font-weight:600;color:var(--mint);cursor:pointer}
+.est fieldset input:checked+span{background:#fff;color:var(--pine)}.est fieldset input:focus-visible+span{outline:3px solid var(--leaf);outline-offset:1px}
+.est .surf{display:flex;align-items:center;background:#fff;border-radius:12px;padding:0 14px;min-height:50px;color:var(--ink);font-weight:600}
+.est .surf input{border:0;font:inherit;width:90px;padding:12px 0;color:var(--ink);background:transparent}.est .surf input:focus{outline:none}.est .surf:focus-within{outline:3px solid var(--leaf)}
+.est .surf i{font-style:normal;color:var(--stone);font-weight:500}
+.est button{font:inherit;font-weight:800;border:0;border-radius:12px;background:var(--leaf);color:var(--leaf-ink);padding:0 22px;min-height:50px;cursor:pointer}
+.est .free{margin:12px 0 0;font-size:13px;color:var(--mint)}
+.est-res{background:#fff;color:var(--text);border-radius:16px;padding:18px 20px;margin-top:18px}
+.est-res .big{font-size:clamp(26px,3vw,34px);line-height:1.1;font-weight:800;color:var(--pine);margin:0}
+.est-res .sub{color:var(--stone);font-size:14.5px;margin:8px 0 0}.est-res .sub b{color:var(--ink)}
+.est-res .warn{font-size:13px;color:var(--stone);border-top:1px solid var(--line);margin:14px 0 0;padding-top:10px}
+.est-res .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.est-res .cta a{border-radius:12px;padding:12px 16px;font-weight:700;text-decoration:none}
+.est-res .cta .go{background:var(--leaf);color:var(--leaf-ink)}.est-res .cta .more{border:1.5px solid var(--line);color:var(--pine);background:#fff}
+@media(max-width:760px){.est{border-radius:18px}.est form>*{flex:1 1 100%}.est fieldset label{flex:1;text-align:center}.est .surf input{flex:1}}
 .list-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:48px 0 6px;flex-wrap:wrap}
 .list-head h2{margin:0;font-size:28px;font-weight:700}
 .rows{border-bottom:1px solid var(--line)}
@@ -467,6 +489,100 @@ def home_page(counts: dict, zone_counts: dict | None = None) -> str:
                                                "query-input": "required name=q"}}])
 
 
+ESTIMATE_SCRIPT = """<script>(function(){
+  var S=document.getElementById('estimer'); if(!S) return;
+  var D=JSON.parse(document.getElementById('estimer-data').textContent), f=S.querySelector('form'), out=S.querySelector('.est-res');
+  function fmt(n){ return String(n).replace(/\\B(?=(\\d{3})+(?!\\d))/g,'\\u00a0'); }
+  function el(tag, cls, text){ var x=document.createElement(tag); if(cls) x.className=cls; if(text) x.textContent=text; return x; }
+  function link(cls, href, text){ var a=el('a', cls, text); a.href=href; return a; }
+  function strong(p, text){ p.appendChild(el('b', '', text)); }
+  function show(){
+    var kind=(f.querySelector('input[name=type]:checked')||{}).value, d=D.kinds[kind], s=parseInt(f.surface.value,10);
+    out.textContent=''; out.hidden=false;
+    var q=new URLSearchParams({objectif:'estimer', zone:D.zone, type:kind||''}); if(s) q.set('surface', s);
+    var cta=el('div','cta'); cta.appendChild(link('go', D.vendre+'?'+q.toString(), D.cta));
+    cta.appendChild(link('more', '#agences', 'Voir les agences de '+D.label));
+    if(!d || !d.low){
+      out.appendChild(el('p','sub', 'Pas assez de ventes de '+(kind==='MAISON'?'maisons':'appartements')+' \\u00e0 '+D.label+
+        ' pour un ordre de grandeur fiable'+(d?' ('+d.count+' ventes en '+D.months+' mois)':'')+'. Une agence du quartier peut estimer votre bien.'));
+      out.appendChild(cta); return;
+    }
+    if(!(s>=D.min && s<=D.max)){ out.appendChild(el('p','sub','Indiquez une surface entre '+D.min+' et '+fmt(D.max)+' m\\u00b2.')); f.surface.focus(); return; }
+    var lo=Math.round(d.low*s/1000)*1000, hi=Math.round(d.high*s/1000)*1000;
+    out.appendChild(el('p','big d','Entre '+fmt(lo)+'\\u00a0\\u20ac et '+fmt(hi)+'\\u00a0\\u20ac'));
+    var p=el('p','sub'); p.appendChild(document.createTextNode('Pour '+d.one+' de ')); strong(p, s+'\\u00a0m\\u00b2');
+    p.appendChild(document.createTextNode(' \\u00e0 '+D.label+' : la moiti\\u00e9 des '+d.count+' '+d.sold+' '+d.period+' l\\u2019ont \\u00e9t\\u00e9 entre '));
+    strong(p, fmt(d.low)+' et '+fmt(d.high)+'\\u00a0\\u20ac/m\\u00b2'); p.appendChild(document.createTextNode(' (prix m\\u00e9dian : '+fmt(d.median)+'\\u00a0\\u20ac/m\\u00b2).'));
+    out.appendChild(p); out.appendChild(cta); out.appendChild(el('p','warn', D.mention));
+  }
+  f.addEventListener('submit', function(ev){ ev.preventDefault(); show(); });
+  f.querySelectorAll('input[name=type]').forEach(function(x){ x.addEventListener('change', function(){ if(!out.hidden) show(); }); });
+  if(location.hash.indexOf('#estimer')===0){
+    var want=location.hash==='#estimer-maison'?'MAISON':'APPARTEMENT', r=f.querySelector('input[name=type][value='+want+']');
+    if(r) r.checked=true; S.scrollIntoView();
+  }
+})();</script>"""
+
+_EST_WORDS = {"APPARTEMENT": ("Appartement", "un appartement", "appartements vendus"),
+              "MAISON": ("Maison", "une maison", "maisons vendues")}
+
+
+def estimator(zone: dict, prices: dict | None) -> str:
+    """Lot 161 — « À quel prix se vendent les biens comme le vôtre ? » : la fourchette (moitié centrale des ventes DVF du
+    quartier × surface) est calculée dans la page ; rien n'est envoyé ni enregistré. Sans JavaScript, le formulaire mène
+    au parcours « Vendre », qui fait le même calcul. Cible des cartes « Prix du quartier » de Naomy (#estimer)."""
+    if not zone or not prices:
+        return ""
+    kinds = {}
+    for kind, (_, one, sold) in _EST_WORDS.items():
+        p = prices.get(kind)
+        kinds[kind] = None if not p else {
+            "count": p["count"], "median": p["median_m2"], "low": p.get("low_m2"), "high": p.get("high_m2"),
+            "one": one, "sold": sold, "period": f"entre {immo100.month_label(p['first'])} et {immo100.month_label(p['last'])}"}
+    first = next((k for k in _EST_WORDS if immo100.has_range(prices.get(k))), "APPARTEMENT")
+    data = {"zone": zone["slug"], "label": zone["label"], "vendre": immo100.url("vendre/"), "kinds": kinds,
+            "min": immo100.CALC_SURFACE[0], "max": immo100.CALC_SURFACE[1], "months": immo100.PRICE_MONTHS,
+            "mention": immo100.ESTIMATE_MENTION, "cta": "Faire estimer mon bien par 3 agences du quartier"}
+    radios = "".join(f'<label><input type="radio" name="type" value="{k}"{" checked" if k == first else ""}><span>{w[0]}</span></label>'
+                     for k, w in _EST_WORDS.items())
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    return (f'<section class="est" id="estimer" aria-labelledby="estimer-titre"><span class="tag">Simulateur gratuit</span>'
+            f'<h2 class="d" id="estimer-titre">À quel prix se vendent les biens comme le vôtre à {e(zone["label"])} ?</h2>'
+            f'<p>Un ordre de grandeur en 10 secondes, à partir des ventes réelles du quartier.</p>'
+            f'<form method="get" action="{e(immo100.url("vendre/"))}"><input type="hidden" name="objectif" value="estimer">'
+            f'<input type="hidden" name="zone" value="{e(zone["slug"])}"><fieldset><legend>Type de bien</legend>{radios}</fieldset>'
+            f'<label class="surf"><span class="sr">Surface en m²</span><input name="surface" type="number" inputmode="numeric" '
+            f'min="{immo100.CALC_SURFACE[0]}" max="{immo100.CALC_SURFACE[1]}" placeholder="65"><i>m²</i></label>'
+            f'<button type="submit">Calculer</button></form>'
+            f'<div class="est-res" role="status" aria-live="polite" hidden></div>'
+            f'<p class="free">Gratuit, sans inscription. Aucune donnée n\'est enregistrée.</p>'
+            f'<script type="application/json" id="estimer-data">{payload}</script>{ESTIMATE_SCRIPT}</section>')
+
+
+def estimate_box(prices: dict | None, kind: str | None, surface, label: str) -> str:
+    """Le même résultat, calculé côté serveur, pour le parcours « Vendre » (type et surface déjà donnés)."""
+    figures = (prices or {}).get(kind or "")
+    words = _EST_WORDS.get(kind or "")
+    if not words or not label:
+        return ""
+    if not immo100.has_range(figures):
+        more = f" ({figures['count']} ventes en {immo100.PRICE_MONTHS} mois)" if figures else ""
+        return (f'<div class="est-res" style="border:1px solid var(--line)"><p class="sub" style="margin:0">Pas assez de ventes de '
+                f'{e(words[2].split()[0])} à {e(label)} pour un ordre de grandeur fiable{more}. Une agence du quartier peut '
+                f'estimer votre bien.</p></div>')
+    bounds = immo100.price_range(figures, surface)
+    if not bounds:
+        return ""
+    nb = lambda n: immo100.euros(n).replace(" ", "\u00a0")  # noqa: E731
+    return (f'<div class="est-res" style="border:1px solid var(--line)"><p class="big d">Entre {nb(bounds[0])} et {nb(bounds[1])}</p>'
+            f'<p class="sub">Pour {words[1]} de <b>{immo100.clean_surface(surface)}\u00a0m²</b> à {e(label)} : la moitié des '
+            f'{figures["count"]} {words[2]} entre {immo100.month_label(figures["first"])} et {immo100.month_label(figures["last"])} '
+            f'l\'ont été entre <b>{nb(figures["low_m2"])[:-2]} et {nb(figures["high_m2"])}/m²</b> (prix médian : '
+            f'{nb(figures["median_m2"])}/m²).</p>'
+            f'<div class="cta"><a class="go" href="#estimate">Choisir jusqu\'à 3 agences pour l\'estimer</a></div>'
+            f'<p class="warn">{e(immo100.ESTIMATE_MENTION)}</p></div>')
+
+
 def place_page(*, city: str, zone: dict | None, agencies: list[DirectoryAgency], total: int, reachable_count: int,
                page: int, pages: int, zone_counts: dict, prices: dict | None) -> str:
     conf = CITIES[city]
@@ -493,8 +609,8 @@ def place_page(*, city: str, zone: dict | None, agencies: list[DirectoryAgency],
     body = f"""<div class="wrap">{header()}<main id="contenu" class="page"><div class="place-grid"><div>{crumb_html}
 <h1 class="d">Agences immobilières<br>à {e(label)}</h1>
 <p class="lead" style="color:var(--text)">{plural(total, 'agence')} recensée{'s' if total > 1 else ''}, dont {reachable_count} {verb} les demandes sur Immo100.</p>
-{price_html}</div>{side}</div>
-<div class="list-head"><h2 class="d">{'Les agences du quartier' if zone else 'Les agences de la ville'}</h2><a href="{e(immo100.url('classement/'))}">Comment cette liste est classée</a></div>
+{estimator(zone, prices)}{price_html}</div>{side}</div>
+<div class="list-head"><h2 class="d" id="agences">{'Les agences du quartier' if zone else 'Les agences de la ville'}</h2><a href="{e(immo100.url('classement/'))}">Comment cette liste est classée</a></div>
 {rows}{pager(base, page, pages)}
 <p class="note">Les agences vérifiées d'abord, puis celles qui reçoivent les demandes sur Immo100, puis un ordre qui change chaque jour. Aucune agence ne paie pour être classée devant une autre.</p>
 {agency_band(compact=True)}</main></div>"""

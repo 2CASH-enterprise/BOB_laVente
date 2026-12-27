@@ -5,7 +5,7 @@ agences du quartier, alerte par e-mail) et parcours vendeur (questions, prix du 
 import json
 
 from app.services import immo100, immo100_search as find
-from app.services.immo100_pages import agency_row, ask_form, e, header, layout, plural
+from app.services.immo100_pages import agency_row, ask_form, e, estimate_box, header, layout, plural
 from app.services.immo100_sirene import CITIES, all_zones
 
 DELAY_LABELS = {"VITE": "Dès que possible", "MOIS": "Dans 3 à 6 mois", "INFO": "Je me renseigne"}
@@ -180,12 +180,15 @@ def seller_page(details: dict, estimer: bool, prices: dict | None, verified: lis
         aside = (f'<aside class="panel"><h2 class="d">Les agences de {e(label)}</h2><p class="muted" style="margin:0 0 6px">Aucune agence de '
                  f'ce quartier n\'a encore revendiqué sa fiche : contactez-les directement.</p>{rest or "<p class=muted>Aucune agence recensée.</p>"}'
                  f'<a class="btn line" style="margin-top:14px" href="{e(immo100.place_url(zone))}">Toutes les agences</a></aside>')
+    estimate = estimate_box(prices, details.get("type"), details.get("surface"), label) if zone and prices else ""
+    if not estimate and zone and prices and details.get("type") in ("APPARTEMENT", "MAISON"):
+        estimate = '<p class="note" style="margin:14px 0 0">Indiquez la surface : nous vous donnons un ordre de grandeur à partir des ventes du quartier.</p>'
     what = "Faire estimer" if estimer else "Vendre"
     kind = {"MAISON": "votre maison", "APPARTEMENT": "votre appartement"}.get(details.get("type"), "votre bien")
     title = f"{what} {kind}" + (f" à {label}" if label else "")
     body = f"""<div class="wrap">{header()}<main id="contenu" class="page"><div class="place-grid"><div>
 <h1 class="d">{e(title)}</h1>
 <p class="lead" style="color:var(--text)">Quelques questions, puis choisissez jusqu'à 3 agences. Seule une agence peut estimer votre bien.</p>
-{questions}{('<div style="margin-top:18px">' + _prices(prices, label) + '</div>') if prices else ''}</div>{aside}</div></main></div>"""
+{questions}{estimate}{('<div style="margin-top:18px">' + _prices(prices, label) + '</div>') if prices else ''}</div>{aside}</div></main></div>"""
     return layout(title=f"{title} · Immo100", description="Trouvez une agence pour estimer et vendre votre bien à Lyon ou à Rennes.",
                   canonical=immo100.url("vendre/"), body=body, robots="noindex,follow")

@@ -10,7 +10,7 @@ import re
 
 from app.services import immo100
 
-VERSION = "25 décembre 2026"
+VERSION = "27 décembre 2026"
 DRAFT = "Projet en cours de relecture juridique."
 PUBLISHER = "EI-N.BAKOUBA KALJOP"
 
@@ -50,7 +50,7 @@ Les annonces sont publiées au nom et sous la responsabilité de chaque agence. 
 
 ### Données publiques utilisées
 - **Fiches des agences** : base Sirene de l'Insee, sous la Licence Ouverte 2.0 (Etalab). La date de mise à jour figure sur chaque fiche. Ne sont pas repris les entrepreneurs individuels ni les établissements dont la diffusion est restreinte (diffusion partielle).
-- **Prix des quartiers** : base « Demandes de valeurs foncières » (DVF) de la DGFiP, sous la Licence Ouverte 2.0. Ce sont des prix médians de ventes passées. Ce n'est pas une estimation d'un bien.
+- **Prix des quartiers** : base « Demandes de valeurs foncières » (DVF) de la DGFiP, sous la Licence Ouverte 2.0. Ce sont des prix médians de ventes passées et, dans le simulateur « À quel prix se vendent les biens comme le vôtre ? », la fourchette où se situe la moitié centrale de ces ventes (10 ventes au moins). Ce n'est pas une estimation d'un bien. Les ventes ne sont jamais affichées une par une.
 
 ### Intelligence artificielle
 - La recherche « Que cherchez-vous ? » s'appuie sur un modèle d'intelligence artificielle (Mistral AI) pour lire votre demande.
@@ -90,7 +90,7 @@ L'éditeur est AgenC'AI, dont l'identité figure dans les [mentions légales]({m
 
 Immo100 ne garantit ni la réponse ni le délai de réponse de l'agence.
 
-**A3. Demandes d'estimation.** Vous choisissez au plus 3 agences. L'estimation est faite par l'agence, pas par Immo100. Le prix médian DVF affiché sur les pages de quartier n'est pas une estimation.
+**A3. Demandes d'estimation.** Vous choisissez au plus 3 agences. L'estimation est faite par l'agence, pas par Immo100. Le prix médian DVF affiché sur les pages de quartier n'est pas une estimation. Le simulateur « À quel prix se vendent les biens comme le vôtre ? » donne un ordre de grandeur calculé à partir des ventes passées du quartier, sans tenir compte de l'état, de l'étage, de l'extérieur ou du DPE de votre bien : ce n'est pas une estimation, et Immo100 n'en garantit pas l'exactitude. Il est gratuit et ne demande aucune inscription.
 
 **A4. Alertes « nouveaux biens ».** Elles sont envoyées par e-mail après confirmation de votre adresse, pendant 6 mois au plus. Chaque e-mail permet de les arrêter en un clic.
 
@@ -176,6 +176,7 @@ Responsable du traitement : AgenC'AI, éditeur d'Immo100 (identité dans les [me
 |---|---|---|---|
 | **Demande à une agence** : projet, message, prénom (facultatif), e-mail ou téléphone, date de votre accord | Transmettre votre demande à l'agence choisie ; vous envoyer une confirmation | Votre consentement (case du formulaire) | 6 mois, puis effacée |
 | **Demande d'estimation** : type de bien, quartier, surface, pièces, délai, message, prénom, e-mail ou téléphone, date de votre accord | La transmettre aux agences choisies (3 au plus) | Votre consentement | 6 mois, puis effacée |
+| **Simulateur de prix** : type de bien et surface | Afficher un ordre de grandeur | Aucune : le calcul se fait dans votre navigateur | Rien n'est transmis ni enregistré |
 | **Recherche « Que cherchez-vous ? »** : le texte que vous écrivez | En tirer vos critères, par une lecture de Mistral AI | Intérêt légitime (répondre à votre recherche) | Non conservé (1 heure au plus en mémoire) |
 | **Alerte « nouveaux biens »** : e-mail, critères, dates d'accord, de confirmation et d'envoi | Vous envoyer les nouveaux biens qui correspondent | Votre consentement (case cochée, puis lien de confirmation) | 6 mois au plus ; effacée tout de suite si vous l'arrêtez, après 7 jours si elle n'est pas confirmée |
 | **Signalement ou demande de retrait** : e-mail, message | Corriger ou retirer une fiche | Intérêt légitime | 12 mois après son traitement |

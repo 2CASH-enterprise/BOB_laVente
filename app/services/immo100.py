@@ -19,7 +19,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from statistics import median
+from statistics import median, quantiles
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, select
@@ -38,6 +38,8 @@ REQUEST_RETENTION = timedelta(days=183)
 REPORT_RETENTION = timedelta(days=365)
 PRICE_MONTHS = 24
 MIN_SALES = 5
+CALC_MIN_SALES = 10  # lot 161 : fourchette du simulateur à partir de 10 ventes
+CALC_SURFACE = (9, 1000)
 PROJECTS = {"ACHAT": "Acheter", "LOCATION": "Louer", "VENTE": "Vendre (estimation)", "AUTRE": "Autre question"}
 REPORT_KINDS = {"ERROR": "Signaler une erreur", "REMOVAL": "Demander le retrait", "CLAIM": "C'est mon agence"}
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}$")
@@ -260,9 +262,13 @@ async def zone_prices(db, postal_code: str | None, now: datetime | None = None) 
             for kind in ("APPARTEMENT", "MAISON"):
                 pool = [r for r in rows if r.property_type == kind and r.sold_on > since and r.surface]
                 if len(pool) >= MIN_SALES:
-                    result[kind] = {"median_m2": round(median(float(r.price) / r.surface for r in pool)),
+                    per_m2 = [float(r.price) / r.surface for r in pool]
+                    result[kind] = {"median_m2": round(median(per_m2)),
                                     "count": len(pool), "first": min(r.sold_on for r in pool),
                                     "last": max(r.sold_on for r in pool)}
+                    if len(pool) >= CALC_MIN_SALES:  # la moitié centrale des ventes (1er et 3e quartiles)
+                        low, _, high = quantiles(per_m2, n=4, method="inclusive")
+                        result[kind].update(low_m2=int(low / 10 + 0.5) * 10, high_m2=int(high / 10 + 0.5) * 10)
             result = result or None
     _PRICE_CACHE[postal_code] = (time.monotonic(), result)
     return result
@@ -270,6 +276,42 @@ async def zone_prices(db, postal_code: str | None, now: datetime | None = None) 
 
 DVF_MENTION = "Prix médian des ventes passées (DVF). Ce n'est pas une estimation."
 _KINDS = (("APPARTEMENT", "appartement"), ("MAISON", "maison"))
+ESTIMATE_MENTION = ("Ordre de grandeur calculé à partir des ventes passées du quartier (DVF, données publiques). Ce n'est "
+                    "pas une estimation de votre bien : l'état, l'étage, l'extérieur ou le DPE changent sa valeur. Seule "
+                    "une agence peut l'estimer.")
+MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+          "décembre")
+
+
+def month_label(day) -> str:
+    return f"{MONTHS[day.month - 1]} {day.year}"
+
+
+def simulator_url(slug: str, kind: str = "APPARTEMENT") -> str:
+    """Lot 161 — le simulateur de la page du quartier ; #estimer-maison présélectionne « Maison »."""
+    return place_url(slug) + ("#estimer-maison" if kind == "MAISON" else "#estimer")
+
+
+def has_range(figures: dict | None) -> bool:
+    return bool(figures) and "low_m2" in figures
+
+
+def clean_surface(value) -> int | None:
+    try:
+        surface = int(str(value).strip().replace(",", ".").split(".")[0])
+    except (TypeError, ValueError):
+        return None
+    return surface if CALC_SURFACE[0] <= surface <= CALC_SURFACE[1] else None
+
+
+def price_range(figures: dict | None, surface) -> tuple[int, int] | None:
+    """Fourchette en euros (arrondie au millier) : quartiles du prix au m² × surface. Même calcul que le script de la page."""
+    surface = clean_surface(surface)
+    if not has_range(figures) or surface is None:
+        return None
+    def thousand(value: float) -> int:  # comme Math.round en JavaScript (pas l'arrondi bancaire de Python)
+        return int(value / 1000 + 0.5) * 1000
+    return thousand(figures["low_m2"] * surface), thousand(figures["high_m2"] * surface)
 
 
 async def quarter_prices(db, city: str) -> dict:
@@ -293,9 +335,11 @@ async def quarter_prices(db, city: str) -> dict:
                 "ventes": figures["count"] if figures else None,
                 "periode": {"du": figures["first"].isoformat(), "au": figures["last"].isoformat()} if figures else None,
                 "source": "DVF", "url": place_url(zone["slug"]),
+                "url_simulateur": simulator_url(zone["slug"], kind) if has_range(figures) else None,
             })
     return {"ville": city, "maj_le": min(loaded).date().isoformat() if loaded else None, "source": "DVF",
-            "seuil_ventes": MIN_SALES, "periode_mois": PRICE_MONTHS, "mention": DVF_MENTION,
+            "seuil_ventes": MIN_SALES, "seuil_simulateur": CALC_MIN_SALES, "periode_mois": PRICE_MONTHS,
+            "mention": DVF_MENTION,
             "mise_a_jour": "Les ventes DVF sont publiées deux fois par an par l'État (avril et octobre) ; Bob les recharge "
                            "tous les 6 mois.", "quartiers": out}
 
