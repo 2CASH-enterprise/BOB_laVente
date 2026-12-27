@@ -121,7 +121,7 @@ async def _running(db, start=date(2027, 1, 5), cap=30):
 
 
 def _sender(log, refuse=()):
-    async def send(to, subject, body, unsubscribe):
+    async def send(to, subject, body, unsubscribe, html=None):
         if to in refuse:
             return False
         log.append((to, subject, body, unsubscribe))
@@ -261,14 +261,15 @@ async def test_superadmin_waves(client, db_session, site, monkeypatch):
     assert w["status"] == "DRAFT" and len(w["members"]) == 3
     sent = []
 
-    async def fake_send(to, subject, body_, unsub):
-        sent.append((to, subject, body_))
+    async def fake_send(to, subject, body_, unsub, html=None):
+        sent.append((to, subject, body_, html))
         return True
 
     monkeypatch.setattr(camp, "send", fake_send)
     t = (await client.post(f"{base}/{w['id']}/test", headers=sales)).json()
     assert t["sent"] == 3 and all(s[1].startswith("[Essai] ") for s in sent)
     assert all("&o=t" in s[2] and "desinscription" not in s[2] for s in sent)  # essai : ni visite ni désinscription
+    assert all("&amp;o=t" in s[3] and "&amp;o=e" not in s[3] and "desinscription" not in s[3] for s in sent)  # lot 162 : HTML aussi
     assert (await client.post(f"{base}/{w['id']}/resume", headers=sales)).status_code == 409
     started = (await client.post(f"{base}/{w['id']}/start", headers=sales)).json()
     assert started["status"] == "RUNNING"

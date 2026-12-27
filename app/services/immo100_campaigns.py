@@ -249,30 +249,49 @@ def _footer(agency: DirectoryAgency) -> str:
             + "Immo100 est édité par AgenC'AI.")
 
 
-async def _quarter_facts(db, agency: DirectoryAgency, now: datetime) -> list[str]:
+async def _quarter_data(db, agency: DirectoryAgency, now: datetime) -> dict:
     """Faits réels du quartier pour l'e-mail 2 : prix médian DVF (5 ventes au moins), portrait du journal, vues réelles."""
-    lines = []
     prices = await immo100.zone_prices(db, agency.postal_code)
-    flat = (prices or {}).get("APPARTEMENT")
-    if flat:
-        lines.append(f"Prix médian des appartements vendus dans le quartier : {immo100.euros(flat['median_m2'])} le m² "
-                     f"({flat['count']} ventes, données publiques DVF ; ce n'est pas une estimation).")
+    data = {"flat": (prices or {}).get("APPARTEMENT"), "article": None,
+            "views": agency.views_month_count if agency.views_month == immo100.month_of(now) else 0}
     try:
         from app.services import immo100_journal, immo100_journal_pages
 
         article = next((a for a in await immo100_journal.published(db, limit=40) if a.zone and a.zone == agency.zone), None)
         if article is not None:
-            lines.append(f"Notre portrait du quartier : {immo100_journal_pages.article_url(article)}")
+            data["article"] = (article.title, immo100_journal_pages.article_url(article))
     except Exception:  # noqa: BLE001 — le journal ne bloque jamais un envoi
         pass
-    views = agency.views_month_count if agency.views_month == immo100.month_of(now) else 0
-    if views > 0:  # jamais un chiffre inventé ni un zéro mis en avant
-        lines.append(f"Votre fiche a été consultée {views} fois ce mois-ci.")
+    return data
+
+
+def _facts_lines(data: dict) -> list[str]:
+    lines = []
+    if flat := data.get("flat"):
+        lines.append(f"Prix médian des appartements vendus dans le quartier : {immo100.euros(flat['median_m2'])} le m² "
+                     f"({flat['count']} ventes, données publiques DVF ; ce n'est pas une estimation).")
+    if data.get("article"):
+        lines.append(f"Notre portrait du quartier : {data['article'][1]}")
+    if (data.get("views") or 0) > 0:  # jamais un chiffre inventé ni un zéro mis en avant
+        lines.append(f"Votre fiche a été consultée {data['views']} fois ce mois-ci.")
     return lines
+
+
+async def _quarter_facts(db, agency: DirectoryAgency, now: datetime) -> list[str]:
+    return _facts_lines(await _quarter_data(db, agency, now))
 
 
 async def email_for(db, agency: DirectoryAgency, step: int, now: datetime) -> tuple[str, str]:
     """Texte de l'e-mail 1, 2 ou 3 (lignes « Libellé : https://… » = bouton ; « Titre : » puis « - … » = liste)."""
+    subject, body, _ = await email_parts(db, agency, step, now)
+    return subject, body
+
+
+async def email_parts(db, agency: DirectoryAgency, step: int, now: datetime) -> tuple[str, str, str]:
+    """Lot 162 : le sujet, le texte et la version HTML (immo100_mail) de l'e-mail 1, 2 ou 3."""
+    from app.services import immo100_mail
+
+    data = await _quarter_data(db, agency, now) if step == 2 else {}
     address = ", ".join(x for x in [agency.address, " ".join(x for x in [agency.postal_code, agency.commune] if x)] if x)
     sign = "L'équipe Immo100"
     if step == 1:
@@ -287,10 +306,12 @@ async def email_for(db, agency: DirectoryAgency, step: int, now: datetime) -> tu
                 f"Une erreur sur la fiche ? Répondez simplement à ce message.\n\n{sign}")
     elif step == 2:
         subject = f"{_place(agency)} : ce que voient vos futurs clients sur Immo100"
-        facts = await _quarter_facts(db, agency, now)
+        facts = _facts_lines(data)
         intro = (f"Les particuliers qui cherchent une agence à {_place(agency)} trouvent sur Immo100 les agences du quartier "
                  f"et les informations publiques sur le marché.")
         body = (f"Bonjour,\n\n{intro}" + ("\n\n" + "\n\n".join(facts) if facts else "") +
+                f"\n\nSur la page du quartier, les vendeurs calculent l'ordre de grandeur de leur bien, puis demandent une "
+                f"estimation à 3 agences au plus. Ces demandes d'estimation ne vont qu'aux agences vérifiées."
                 f"\n\nUne fiche vérifiée reçoit toutes les demandes et affiche vos biens. C'est gratuit.\n\n"
                 f"Revendiquer ma fiche : {link(agency, 'e2')}\n\n{sign}")
     else:
@@ -299,14 +320,17 @@ async def email_for(db, agency: DirectoryAgency, step: int, now: datetime) -> tu
                 f"demandes et affiche vos biens. C'est gratuit et prend quelques minutes.\n\n"
                 f"Revendiquer ma fiche : {link(agency, 'e3')}\n\n"
                 f"Nous ne vous écrirons plus, sauf si un client vous cherche sur Immo100.\n\n{sign}")
-    return subject, f"{body}\n\n—\n{_footer(agency)}"
+    html = immo100_mail.render(step, agency=agency, subject=subject, url=link(agency, f"e{step}"),
+                               city=immo100.city_label(agency.city), place=_place(agency), address=address, data=data,
+                               opt_out=immo100.opt_out_url(agency), privacy=privacy_url())
+    return subject, f"{body}\n\n—\n{_footer(agency)}", html
 
 
 class SendError(Exception):
     """SMTP indisponible : on réessaiera au prochain passage (rien n'est noté)."""
 
 
-def _smtp_send(to: str, subject: str, body: str, unsubscribe: str) -> bool:
+def _smtp_send(to: str, subject: str, body: str, unsubscribe: str, html: str | None = None) -> bool:
     """True = envoyé ; False = adresse refusée par le serveur du destinataire ; SendError = à réessayer."""
     from app.services import brand, email_service
 
@@ -314,7 +338,7 @@ def _smtp_send(to: str, subject: str, body: str, unsubscribe: str) -> bool:
     if not settings.smtp_host:
         raise SendError("SMTP non configuré")
     msg = email_service.build_message(to, subject, body, reply_to=settings.immo100_notify_email, house=brand.IMMO100,
-                                      extra_headers={"List-Unsubscribe": f"<{unsubscribe}>"})
+                                      html=html, extra_headers={"List-Unsubscribe": f"<{unsubscribe}>"})
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
             if settings.smtp_use_tls:
@@ -329,8 +353,8 @@ def _smtp_send(to: str, subject: str, body: str, unsubscribe: str) -> bool:
         raise SendError(type(exc).__name__) from None
 
 
-async def send(to: str, subject: str, body: str, unsubscribe: str) -> bool:
-    return await asyncio.to_thread(_smtp_send, to, subject, body, unsubscribe)
+async def send(to: str, subject: str, body: str, unsubscribe: str, html: str | None = None) -> bool:
+    return await asyncio.to_thread(_smtp_send, to, subject, body, unsubscribe, html)
 
 
 # --- Envoi (tâche toutes les 5 minutes) ------------------------------------------------------------------------------
@@ -370,9 +394,9 @@ async def run(db, now: datetime | None = None, sender=None) -> dict:
                 await db.commit()
                 continue
             step = member.step + 1
-            subject, body = await email_for(db, agency, step, now)
+            subject, body, html = await email_parts(db, agency, step, now)
             try:
-                ok = await sender(agency.contact_email, subject, body, immo100.opt_out_url(agency))
+                ok = await sender(agency.contact_email, subject, body, immo100.opt_out_url(agency), html=html)
             except SendError:
                 logger.warning("Immo100 campagnes : envoi interrompu (SMTP)")
                 await db.commit()

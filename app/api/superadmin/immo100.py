@@ -488,6 +488,7 @@ async def _wave_test(db, wave, admin) -> dict:
     """Les 3 e-mails, envoyés au membre de l'équipe seul (rien n'est noté) ; liens de visite et de désinscription neutralisés."""
     from app.models.immo100 import ProspectWaveMember
     from app.services import immo100_campaigns as camp
+    from app.services.immo100_mail import e as immo100_mail_escape
 
     me = await db.get(SuperAdminUser, admin.superadmin_user_id)
     first = (await db.execute(select(DirectoryAgency).join(ProspectWaveMember, ProspectWaveMember.agency_id == DirectoryAgency.id)
@@ -498,11 +499,14 @@ async def _wave_test(db, wave, admin) -> dict:
     now = immo100.now_utc()
     sent = 0
     for step in (1, 2, 3):
-        subject, body = await camp.email_for(db, first, step, now)
+        subject, body, html = await camp.email_parts(db, first, step, now)
         body = body.replace(immo100.opt_out_url(first), "(lien de désinscription de l'agence, retiré de l'essai)")
         body = body.replace("&o=e", "&o=t")
+        # lot 162 : la version HTML aussi (lien de désinscription neutralisé, visites de l'essai non comptées)
+        html = html.replace(immo100_mail_escape(immo100.opt_out_url(first)), immo100_mail_escape(immo100.url()))
+        html = html.replace("&amp;o=e", "&amp;o=t")
         try:
-            sent += bool(await camp.send(me.email, f"[Essai] {subject}", body, immo100.url()))
+            sent += bool(await camp.send(me.email, f"[Essai] {subject}", body, immo100.url(), html=html))
         except camp.SendError:
             raise HTTPException(503, detail="Envoi impossible pour le moment (serveur d'e-mail).") from None
     return {"ok": True, "sent": sent, "to": me.email, "agency": first.name}
