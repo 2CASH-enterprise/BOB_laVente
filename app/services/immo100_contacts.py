@@ -45,6 +45,8 @@ GENERIC_LOCALS = {"contact", "contacts", "agence", "accueil", "info", "infos", "
                   "ventes", "secretariat", "direction", "commercial", "administration", "office", "syndic", "estimation"}
 BAD_EMAIL_DOMAINS = ("example.com", "example.fr", "domain.com", "domaine.fr", "email.com", "sentry.io", "wixpress.com",
                      "sentry-next.wixpress.com", "votre-domaine.fr", "yourdomain.com", "mysite.com")
+# Lot 163 — téléphone publié sur le site : liens tel: et numéros écrits (0X XX XX XX XX, +33 X XX XX XX XX).
+PHONE_RE = re.compile(r"(?<![\d+])(?:\+33\s?\(?0?\)?\s?|0033\s?|0)[1-9](?:[\s.\-]?\d{2}){4}(?!\d)")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 HREF_RE = re.compile(r"""<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""", re.I | re.S)
 
@@ -160,6 +162,35 @@ def emails_in(html: str) -> list[str]:
     return found
 
 
+def phones_in(html: str) -> list[str]:
+    """Numéros français trouvés dans la page, au format +33XXXXXXXXX, dans l'ordre d'apparition (sans doublon)."""
+    from app.services import immo100
+
+    text = unescape(re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html or "", flags=re.S | re.I))
+    raw = re.findall(r"href=[\"']tel:([^\"']+)", text, re.I) + PHONE_RE.findall(re.sub(r"<[^>]+>", " ", text))
+    out = []
+    for value in raw:
+        phone = immo100.clean_phone(value.replace("(0)", ""))
+        if phone and phone not in out:
+            out.append(phone)
+    return out
+
+
+def phone_rank(phone: str) -> int:
+    """Ligne fixe de l'agence d'abord (01 à 05, 09), puis 08 (jamais les numéros surtaxés 089), puis mobile."""
+    first = phone[3:4]
+    if first in "123459":
+        return 0
+    if first == "8":
+        return 9 if phone[3:5] == "89" else 1
+    return 2
+
+
+def choose_phone(phones: list[str]) -> str | None:
+    usable = [p for p in phones if phone_rank(p) < 9]
+    return sorted(usable, key=phone_rank)[0] if usable else None
+
+
 def contact_links(html: str, site: str) -> list[str]:
     host, links = host_of(site), []
     for href, label in HREF_RE.findall(html):
@@ -217,6 +248,7 @@ async def read_site(site: str, fetch=None) -> dict:
     if status >= 400 or not html:
         return {"status": "NO_EMAIL", "kind": "NONE", "email": None, "source_url": None, "note": f"Site en erreur ({status})"}
     found = [(e, site) for e in emails_in(html)]
+    phones = [(p, site) for p in phones_in(html)]
     form_seen = has_form(html)
     for url in contact_links(html, site):
         try:
@@ -227,7 +259,14 @@ async def read_site(site: str, fetch=None) -> dict:
             continue
         pages.append(url)
         found += [(e, url) for e in emails_in(sub_html) if e not in [f[0] for f in found]]
+        phones += [(p, url) for p in phones_in(sub_html) if p not in [f[0] for f in phones]]
         form_seen = form_seen or has_form(sub_html)
+    phone = choose_phone([p for p, _ in phones])
+    tel = {"phone": phone, "phone_source_url": next((u for p, u in phones if p == phone), None)}
+    return {**_email_result(found, form_seen, pages, site), **tel}
+
+
+def _email_result(found: list, form_seen: bool, pages: list, site: str) -> dict:
     picked = choose([e for e, _ in found], site)
     if picked:
         email, kind = picked
@@ -239,7 +278,20 @@ async def read_site(site: str, fetch=None) -> dict:
     return {"status": "NO_EMAIL", "kind": "NONE", "email": None, "source_url": None, "note": "Aucune adresse sur le site"}
 
 
+def apply_phone(agency: DirectoryAgency, result: dict, now: datetime) -> None:
+    """Lot 163 — le numéro lu reste « proposé » ; un numéro déjà validé ou refusé par l'équipe n'est jamais remplacé."""
+    agency.phone_checked_at = now
+    if agency.phone_status in ("VALIDATED", "REFUSED"):
+        return
+    phone = result.get("phone")
+    agency.phone, agency.phone_source_url = phone, result.get("phone_source_url") if phone else None
+    agency.phone_status = "PROPOSED" if phone else "NONE"
+    agency.phone_decided_by = agency.phone_decided_at = None
+
+
 def apply(agency: DirectoryAgency, result: dict, now: datetime) -> None:
+    if "phone" in result:
+        apply_phone(agency, result, now)
     agency.contact_status, agency.contact_kind = result["status"], result["kind"]
     agency.contact_email, agency.contact_source_url = result["email"], result["source_url"]
     agency.contact_note, agency.contact_checked_at = result["note"], now
@@ -287,4 +339,12 @@ async def run_batch(db, now: datetime | None = None, search=None, fetch=None, li
         apply(agency, await read_site(agency.website, fetch=fetch), now)
         read += 1
         await db.commit()
-    return {"searched": searched, "read": read}
+    # Lot 163 — sites déjà lus avant l'arrivée des numéros : on les relit une fois pour le téléphone seulement.
+    phones = 0
+    for agency in (await db.execute(select(DirectoryAgency).where(
+            *_visible(), DirectoryAgency.website.is_not(None), DirectoryAgency.contact_status != "TODO",
+            DirectoryAgency.phone_status == "TODO").limit(max(0, limit - read)))).scalars().all():
+        apply_phone(agency, await read_site(agency.website, fetch=fetch), now)
+        phones += 1
+        await db.commit()
+    return {"searched": searched, "read": read, "phones": phones}

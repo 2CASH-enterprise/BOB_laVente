@@ -330,14 +330,15 @@ class SendError(Exception):
     """SMTP indisponible : on réessaiera au prochain passage (rien n'est noté)."""
 
 
-def _smtp_send(to: str, subject: str, body: str, unsubscribe: str, html: str | None = None) -> bool:
+def _smtp_send(to: str, subject: str, body: str, unsubscribe: str, html: str | None = None,
+               reply_to: str | None = None) -> bool:
     """True = envoyé ; False = adresse refusée par le serveur du destinataire ; SendError = à réessayer."""
     from app.services import brand, email_service
 
     settings = get_settings()
     if not settings.smtp_host:
         raise SendError("SMTP non configuré")
-    msg = email_service.build_message(to, subject, body, reply_to=settings.immo100_notify_email, house=brand.IMMO100,
+    msg = email_service.build_message(to, subject, body, reply_to=reply_to or settings.immo100_notify_email, house=brand.IMMO100,
                                       html=html, extra_headers={"List-Unsubscribe": f"<{unsubscribe}>"})
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:

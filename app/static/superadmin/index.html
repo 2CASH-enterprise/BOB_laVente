@@ -165,6 +165,14 @@
   .wave-side { display: flex; flex-direction: column; gap: 14px; }
   .wave-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
   @media (max-width: 980px) { .waves-layout { grid-template-columns: 1fr; } }
+  /* Lot 163 — Immo100 · Appels */
+  .calls-layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; align-items: start; }
+  .call-say { background: var(--success-soft); border-radius: 12px; padding: 14px 16px; font-size: 14.5px; line-height: 1.55; }
+  .call-phone { font-size: 22px; font-weight: 800; letter-spacing: .01em; }
+  .call-outcomes { display: flex; flex-wrap: wrap; gap: 7px; }
+  .call-mail { border: 2px solid var(--accent-fill); }
+  .call-hist { font-size: 13px; line-height: 1.5; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
+  @media (max-width: 980px) { .calls-layout { grid-template-columns: 1fr; } }
   .muted { color: var(--muted); font-size: 12.5px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .pill { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text); }
@@ -386,6 +394,7 @@
         <button type="button" data-section="prospects" data-perm="prospects.work" onclick="showSection('prospects')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Prospection<span class="count danger hidden" id="nav-count-prospects"></span></button>
         <button type="button" data-section="immo100" data-perm="prospects.view" onclick="showSection('immo100')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Immo100 · Annuaire<span class="count warning hidden" id="nav-count-immo100"></span></button>
         <button type="button" data-section="waves" data-perm="prospects.view" onclick="showSection('waves')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg>Immo100 · Campagnes</button>
+        <button type="button" data-section="calls" data-perm="prospects.edit" onclick="showSection('calls')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.9 2z"/></svg>Immo100 · Appels<span class="count warning hidden" id="nav-count-calls"></span></button>
         <button type="button" data-section="journal" data-perm="prospects.view" onclick="showSection('journal')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h12v15H6a2 2 0 0 1-2-2zM16 8h4v10a2 2 0 0 1-2 2M8 9h4M8 13h4"/></svg>Immo100 · Journal<span class="count warning hidden" id="nav-count-journal"></span></button>
         <button type="button" data-section="prereg" data-perm="prereg.view" onclick="showSection('prereg')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Pré-inscriptions<span class="count warning hidden" id="nav-count-prereg"></span></button>
         <button type="button" data-section="aicosts" data-perm="aicosts.view" onclick="showSection('aicosts')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Coûts IA</button>
@@ -462,7 +471,7 @@
         <div class="row" style="flex: 0 1 auto;"><label for="immo-q" class="muted">Agence</label><input id="immo-q" class="input" style="width: 200px; margin: 0;" placeholder="Nom" oninput="immoSearch()"></div>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th>Agence</th><th>Site</th><th>Adresse proposée</th><th>Type</th><th>Décision</th></tr></thead>
+        <thead><tr><th>Agence</th><th>Site</th><th>Adresse proposée</th><th>Téléphone</th><th>Type</th><th>Décision</th></tr></thead>
         <tbody id="immo-rows"></tbody>
       </table></div>
       <div class="row" id="immo-pager" style="justify-content: center; margin-top: 12px;"></div>
@@ -492,6 +501,26 @@
         </div>
       </div>
       <div id="wave-detail" class="hidden"></div>
+     </div>
+
+     <!-- Lot 163 — Immo100 · Appels : agences appelées par une personne de l'équipe -->
+     <div id="calls-section" class="hidden">
+      <div id="calls-list">
+        <div class="page-head">
+          <div><h1>Immo100 · Appels</h1><p>Agences à appeler, par une personne de l'équipe, pour les inviter à revendiquer leur fiche (gratuit). Aucun particulier, aucun appel automatique.</p></div>
+          <div class="pills" id="calls-cities"></div>
+        </div>
+        <div class="grid" id="calls-stats"></div>
+        <div class="toolbar"><div class="pills" id="calls-views"></div><span class="muted" id="calls-hours"></span></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Agence</th><th>Téléphone</th><th>État</th><th>Rappel</th><th>Contexte</th><th>File</th><th></th></tr></thead>
+          <tbody id="calls-rows"></tbody>
+        </table></div>
+        <div class="row" id="calls-pager" style="justify-content: center; margin-top: 12px;"></div>
+        <section class="card hidden" id="calls-assign" style="margin-top: 18px;"></section>
+        <p class="muted" style="font-size: 12.5px; line-height: 1.6; margin-top: 12px;">Seulement les numéros validés dans l'Annuaire (lus sur le site de l'agence). Une agence n'est que dans une file à la fois. « Ne plus appeler » vaut désinscription : plus aucun appel ni e-mail d'Immo100. Une fiche revendiquée dans les 30 jours après votre appel ou votre e-mail vous est attribuée. Jamais d'appel automatique.</p>
+      </div>
+      <div id="call-sheet" class="hidden"></div>
      </div>
 
      <div id="journal-section" class="hidden">
@@ -714,7 +743,7 @@ function syncThemeButtons() {
 function openMenu() { document.getElementById("sidebar").classList.add("open"); document.getElementById("backdrop").classList.add("open"); }
 function closeMenu() { document.getElementById("sidebar").classList.remove("open"); document.getElementById("backdrop").classList.remove("open"); }
 
-const SECTION_TITLES = { overview: "Vue d'ensemble", shops: "Boutiques", prospects: "Prospection", prereg: "Pré-inscriptions", immo100: "Immo100 · Annuaire", waves: "Immo100 · Campagnes", journal: "Immo100 · Journal", aicosts: "Coûts IA", monitoring: "Monitoring", team: "Équipe AgenC'AI" };
+const SECTION_TITLES = { overview: "Vue d'ensemble", shops: "Boutiques", prospects: "Prospection", prereg: "Pré-inscriptions", immo100: "Immo100 · Annuaire", waves: "Immo100 · Campagnes", calls: "Immo100 · Appels", journal: "Immo100 · Journal", aicosts: "Coûts IA", monitoring: "Monitoring", team: "Équipe AgenC'AI" };
 
 function showSection(name, opts) {
   opts = opts || {};
@@ -734,6 +763,7 @@ function showSection(name, opts) {
   if (name === "immo100") loadImmo100();
   if (name === "journal") loadJournal();  // lot 142
   if (name === "waves") loadWaves();  // lot 156
+  if (name === "calls") { if (opts.agencyId) openCall(opts.agencyId); else loadCalls(); }  // lot 163
   if (name === "aicosts") loadAiCosts();
   if (name === "monitoring") loadMonitoring(true);
   if (name === "team") loadTeam();
@@ -746,7 +776,7 @@ var ME = null;
 const ALL_PERMS = ["self", "prospects.own", "prospects.work", "prospects.act", "overview", "shops.basic", "shops.view", "shops.figures", "shops.billing", "shops.suspend", "shops.sector",
   "prospects.view", "prospects.edit", "campaigns.view", "campaigns.edit", "prereg.view", "prereg.edit", "aicosts.view",
   "tech.view", "tech.edit", "plans.view", "plans.edit", "team.manage", "sectors.manage"];
-const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", immo100: "prospects.view", waves: "prospects.view", journal: "prospects.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
+const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", immo100: "prospects.view", waves: "prospects.view", calls: "prospects.edit", journal: "prospects.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
 function can(perm) { return !!(ME && ME.perms.includes(perm)); }
 
 function applyPerms() {
@@ -1193,7 +1223,7 @@ var preregData = null;
 
 // ---- Lot 140 — Immo100 : contacts des agences ----
 var immoCity = "lyon", immoStatus = "PROPOSED", immoPage = 1, immoData = null, immoRowsData = [], immoTimer = null;
-const IMMO_FILTERS = [["PROPOSED", "À valider"], ["NO_EMAIL", "Sans adresse"], ["VALIDATED", "Validées"], ["REFUSED", "Refusées"], ["POSTAL", "Courrier"], ["IGNORED", "Ignorées"], ["TODO", "Pas encore cherchées"]];
+const IMMO_FILTERS = [["PHONES", "Numéros à valider"], ["PROPOSED", "À valider"], ["NO_EMAIL", "Sans adresse"], ["VALIDATED", "Validées"], ["REFUSED", "Refusées"], ["POSTAL", "Courrier"], ["IGNORED", "Ignorées"], ["TODO", "Pas encore cherchées"]];
 const IMMO_KINDS = { GENERIC: ["Générique", "active"], NOMINATIVE: ["Nominative", "demo"], FORM: ["Formulaire seul", "muted"], NONE: ["Aucune", "muted"] };
 
 async function loadImmo100() {
@@ -1208,7 +1238,8 @@ async function loadImmo100() {
     <div class="card kpi"><span class="label">Adresses à valider</span><span class="value">${fmtInt(by.PROPOSED || 0)}</span></div>
     <div class="card kpi"><span class="label">Adresses validées (joignables)</span><span class="value">${fmtInt(by.VALIDATED || 0)}</span></div>
     <div class="card kpi"><span class="label">Sans adresse (courrier possible)</span><span class="value">${fmtInt((by.NO_EMAIL || 0) + (by.POSTAL || 0))}</span></div>
-    <div class="card kpi"><span class="label">Agences vérifiées</span><span class="value">${fmtInt(d.verified || 0)}</span></div>`;
+    <div class="card kpi"><span class="label">Agences vérifiées</span><span class="value">${fmtInt(d.verified || 0)}</span></div>
+    <div class="card kpi"><span class="label">Numéros validés (à appeler)</span><span class="value">${fmtInt((d.by_phone || {}).VALIDATED || 0)}</span></div>`;
   const li = d.last_import;
   const imp = !li ? "Aucun import pour l'instant." : li.error ? `<span class="tone-danger">Dernier import en erreur : ${esc(li.error)}</span>`
     : `Dernier import le ${new Date(li.finished_at || li.started_at).toLocaleDateString("fr-FR")} : ${fmtInt(li.kept)} agences (${fmtInt(li.created)} nouvelles, ${fmtInt(li.closed)} fermées) ; écartées : ${fmtInt(li.skipped_individual)} entrepreneurs individuels, ${fmtInt(li.skipped_partial)} en diffusion partielle.`;
@@ -1221,8 +1252,9 @@ async function loadImmo100() {
   const badge = document.getElementById("nav-count-immo100");
   const todo = (by.PROPOSED || 0) + (d.open_reports || 0) + (d.open_claims || 0);  // lot 141 : justificatifs à vérifier
   badge.textContent = todo; badge.classList.toggle("hidden", !todo);
+  const phones = d.by_phone || {};  // lot 163
   document.getElementById("immo-filters").innerHTML = IMMO_FILTERS.map(([k, label]) =>
-    `<button class="pill" aria-pressed="${k === immoStatus}" onclick="setImmoStatus(${jsArg(k)})">${label} · ${fmtInt(by[k] || 0)}</button>`).join("");
+    `<button class="pill" aria-pressed="${k === immoStatus}" onclick="setImmoStatus(${jsArg(k)})">${label} · ${fmtInt(k === "PHONES" ? (phones.PROPOSED || 0) : (by[k] || 0))}</button>`).join("");
   loadImmoRows(); loadImmoReports(); loadImmoClaims();
 }
 
@@ -1235,10 +1267,10 @@ async function loadImmoRows() {
   const q = document.getElementById("immo-q").value.trim();
   let r;
   try { r = await api(`/api/v1/superadmin/immo100/contacts?city=${encodeURIComponent(immoCity)}&status=${immoStatus}&page=${immoPage}&q=${encodeURIComponent(q)}`); }
-  catch (e) { document.getElementById("immo-rows").innerHTML = `<tr><td colspan="5" style="color: var(--danger);">${esc(e.message)}</td></tr>`; return; }
+  catch (e) { document.getElementById("immo-rows").innerHTML = `<tr><td colspan="6" style="color: var(--danger);">${esc(e.message)}</td></tr>`; return; }
   immoRowsData = r.rows;
   document.getElementById("immo-rows").innerHTML = r.rows.length ? r.rows.map(immoRow).join("")
-    : `<tr><td colspan="5" class="muted">Aucune agence ici.</td></tr>`;
+    : `<tr><td colspan="6" class="muted">Aucune agence ici.</td></tr>`;
   document.getElementById("immo-pager").innerHTML = r.pages > 1 ? `<button class="btn" ${r.page <= 1 ? "disabled" : ""} onclick="setImmoPage(${jsArg(r.page - 1)})">Précédente</button><span class="muted">Page ${r.page} sur ${r.pages}</span><button class="btn" ${r.page >= r.pages ? "disabled" : ""} onclick="setImmoPage(${jsArg(r.page + 1)})">Suivante</button>` : "";
 }
 
@@ -1254,12 +1286,39 @@ function immoRow(a) {
   else if (a.status === "NO_EMAIL" || a.status === "TODO") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')" ${a.status === "TODO" ? "disabled" : ""}>Courrier</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')" ${a.status === "TODO" ? "disabled" : ""}>Ignorer</button>`;
   else if (a.status === "POSTAL") actions = `<span class="badge info">Courrier</span><button class="btn small-btn" data-perm="prospects.edit" onclick="immoLetter(${jsArg(a.id)})">Lettre</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'ignore')">Ignorer</button>`;
   else if (a.status === "IGNORED") actions = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecide(${jsArg(a.id)}, 'postal')">Courrier</button>`;
-  const manual = `<div style="margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;"><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetSite(${jsArg(a.id)})">Saisir le site</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetEmail(${jsArg(a.id)})">Saisir l'adresse</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetNetwork(${jsArg(a.id)})" title="Type d'agence pour les campagnes">${esc(a.segment_label || "Type")}${a.network ? " · " + esc(a.network) : ""}${a.network_source === "MANUAL" ? " (corrigé)" : ""}</button></div>`;
+  const manual = `<div style="margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap;"><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetSite(${jsArg(a.id)})">Saisir le site</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetEmail(${jsArg(a.id)})">Saisir l'adresse</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetPhone(${jsArg(a.id)})">Saisir le numéro</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoSetNetwork(${jsArg(a.id)})" title="Type d'agence pour les campagnes">${esc(a.segment_label || "Type")}${a.network ? " · " + esc(a.network) : ""}${a.network_source === "MANUAL" ? " (corrigé)" : ""}</button></div>`;
   return `<tr>
     <td><strong>${esc(a.name)}</strong><div class="muted" style="font-size: 12px;">${esc(a.place)}${a.address ? " · " + esc(a.address) : ""}</div><div style="font-size: 12px;"><a href="${esc(a.url)}" target="_blank" rel="noopener">Voir la fiche</a>${a.views_month ? ` · <span class="muted">${a.views_month} vue${a.views_month > 1 ? "s" : ""} ce mois-ci</span>` : ""}${a.opted_out ? ' · <span class="tone-danger">désinscrite</span>' : ""}</div></td>
-    <td>${site}</td><td>${mail}</td>
+    <td>${site}</td><td>${mail}</td><td>${immoPhoneCell(a)}</td>
     <td>${kind ? `<span class="badge ${kind[1]}">${kind[0]}</span>` : '<span class="muted">—</span>'}</td>
     <td><div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">${actions}</div>${manual}</td></tr>`;
+}
+
+// Lot 163 — téléphone lu sur le site : proposé, puis validé (ou refusé) par l'équipe
+const PHONE_STATES = { PROPOSED: ["Proposé", "demo"], VALIDATED: ["Validé", "active"], REFUSED: ["Refusé", "inactive"], NONE: ["Aucun sur le site", "muted"], TODO: ["Pas encore lu", "muted"] };
+function immoPhoneCell(a) {
+  const st = PHONE_STATES[a.phone_status] || PHONE_STATES.TODO;
+  const num = a.phone_label ? `<strong>${esc(a.phone_label)}</strong>${a.phone_source_url ? `<div class="muted" style="font-size: 12px;"><a href="${esc(a.phone_source_url)}" target="_blank" rel="noopener noreferrer">page où il figure</a></div>` : ""}` : "";
+  let acts = "";
+  if (a.phone_status === "PROPOSED") acts = `<button class="btn primary small-btn" data-perm="prospects.edit" onclick="immoDecidePhone(${jsArg(a.id)}, 'validate')">Valider</button><button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecidePhone(${jsArg(a.id)}, 'refuse')">Refuser</button>`;
+  else if (a.phone_status === "VALIDATED") acts = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecidePhone(${jsArg(a.id)}, 'refuse')">Retirer</button>`;
+  else if (a.phone_status === "REFUSED" && a.phone) acts = `<button class="btn small-btn" data-perm="prospects.edit" onclick="immoDecidePhone(${jsArg(a.id)}, 'validate')">Valider quand même</button>`;
+  return `${num}<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px;"><span class="badge ${st[1]}">${st[0]}</span>${acts}</div>`;
+}
+
+async function immoDecidePhone(id, action) {
+  if (action === "validate" && !(await saConfirm(`Valider le numéro de « ${immoName(id)} » ?`, "Vérifiez qu'il est bien publié par l'agence sur son propre site. Il entre dans la file d'appels.", { confirmLabel: "Valider" }))) return;
+  try { await api(`/api/v1/superadmin/immo100/agencies/${id}/phone/${action}`, { method: "POST" }); toast(action === "validate" ? "Numéro validé." : "Numéro refusé."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function immoSetPhone(id) {
+  const v = await immoForm(`Numéro de « ${immoName(id)} »`, "Seulement un numéro publié par l'agence elle-même (ligne de l'agence de préférence). Il est validé tout de suite.",
+    [{ name: "phone", label: "Téléphone", type: "tel", placeholder: "04 78 00 00 00" }, { name: "source", label: "Page où l'agence le publie", type: "url", placeholder: "https://…" }]);
+  if (!v || !v.phone || !v.source) return;
+  const phone = v.phone, source = v.source;
+  try { await api(`/api/v1/superadmin/immo100/agencies/${id}/phone`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, source_url: source }) }); toast("Numéro enregistré et validé."); loadImmo100(); }
+  catch (e) { toast(e.message, "error"); }
 }
 
 function immoName(id) { return (immoRowsData.find((a) => a.id === id) || { name: "cette agence" }).name; }
@@ -1533,6 +1592,146 @@ async function openImmoLetters(path) {
     window.open(url, "_blank", "noopener");
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (e) { toast(e.message, "error"); }
+}
+
+// ---- Lot 163 : Immo100 · Appels ----
+var callsView = "mine", callsFilter = "all", callsCity = "", callsPage = 1, callsData = null, callSheet = null, callsChosen = [];
+const CALL_VIEWS = [["mine", "Ma file"], ["team", "Toute l'équipe"], ["free", "Pas encore confiées"]];
+const CALL_FILTERS = [["all", "Toutes"], ["today", "Rappels du jour"], ["new", "Pas encore appelées"]];
+const CALL_TONES = { NO_ANSWER: "muted", CALLBACK: "demo", INTERESTED: "active", NOT_INTERESTED: "inactive", ALREADY: "info", OPT_OUT: "inactive" };
+function fmtWhen(iso) { return iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"; }
+
+async function loadCalls(page) {
+  if (page) callsPage = page;
+  document.getElementById("call-sheet").classList.add("hidden");
+  document.getElementById("calls-list").classList.remove("hidden");
+  const rows = document.getElementById("calls-rows");
+  try { callsData = await api(`/api/v1/superadmin/immo100/calls?view=${callsView}&filter=${callsFilter}&city=${encodeURIComponent(callsCity)}&page=${callsPage}`); }
+  catch (e) { rows.innerHTML = `<tr><td colspan="7" class="tone-danger">${esc(e.message)}</td></tr>`; return; }
+  const d = callsData, st = d.stats;
+  document.getElementById("calls-stats").innerHTML = `
+    <div class="card kpi"><span class="label">À appeler aujourd'hui</span><span class="value">${fmtInt(st.today)}</span></div>
+    <div class="card kpi"><span class="label">Appels sur 7 jours</span><span class="value">${fmtInt(st.week)}</span></div>
+    <div class="card kpi"><span class="label">Agences intéressées</span><span class="value">${fmtInt(st.interested)}</span></div>
+    <div class="card kpi"><span class="label">Fiches revendiquées après un appel (30 jours)</span><span class="value">${fmtInt(st.claimed)}</span></div>`;
+  const badge = document.getElementById("nav-count-calls");
+  if (callsView === "mine") { badge.textContent = st.today; badge.classList.toggle("hidden", !st.today); }
+  document.getElementById("calls-cities").innerHTML = [{ code: "", label: "Toutes" }].concat(d.cities).map((c) =>
+    `<button class="pill" aria-pressed="${c.code === callsCity}" onclick="setCallsCity(${jsArg(c.code)})">${esc(c.label)}</button>`).join("");
+  document.getElementById("calls-views").innerHTML = CALL_VIEWS.map(([k, l]) => `<button class="pill" aria-pressed="${k === callsView}" onclick="setCallsView(${jsArg(k)})">${l}</button>`).join("")
+    + '<span style="width: 10px;"></span>' + CALL_FILTERS.map(([k, l]) => `<button class="pill" aria-pressed="${k === callsFilter}" onclick="setCallsFilter(${jsArg(k)})">${l}</button>`).join("");
+  document.getElementById("calls-hours").textContent = `Plages conseillées : ${d.hours}.`;
+  rows.innerHTML = d.rows.length ? d.rows.map((a) => `<tr class="clickable" onclick="openCall(${jsArg(a.id)})">
+      <td><strong>${esc(a.name)}</strong><div class="muted" style="font-size: 12px;">${esc(a.place)}${a.network ? " · " + esc(a.network) : ""}</div></td>
+      <td>${esc(a.phone_label || "—")}</td>
+      <td><span class="badge ${CALL_TONES[a.state] || "muted"}">${esc(a.state_label)}</span>${a.attempts ? ` <span class="muted">(${a.attempts})</span>` : ""}</td>
+      <td>${fmtWhen(a.next_at)}</td><td class="muted">${esc(a.context || "—")}</td><td>${esc(a.owner || "—")}</td>
+      <td>${a.owner_id ? "" : `<button class="btn small-btn" onclick="event.stopPropagation(); takeCall(${jsArg(a.id)})">Prendre</button>`}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="muted">${callsView === "mine" ? "Votre file est vide. Prenez des agences dans « Pas encore confiées »." : "Aucune agence ici."}</td></tr>`;
+  document.getElementById("calls-pager").innerHTML = d.pages > 1 ? `<button class="btn" ${d.page <= 1 ? "disabled" : ""} onclick="loadCalls(${jsArg(d.page - 1)})">Précédente</button><span class="muted">Page ${d.page} sur ${d.pages}</span><button class="btn" ${d.page >= d.pages ? "disabled" : ""} onclick="loadCalls(${jsArg(d.page + 1)})">Suivante</button>` : "";
+  renderCallsAssign();
+}
+function setCallsView(v) { callsView = v; callsPage = 1; loadCalls(); }
+function setCallsFilter(f) { callsFilter = f; callsPage = 1; loadCalls(); }
+function setCallsCity(c) { callsCity = c; callsPage = 1; loadCalls(); }
+
+function renderCallsAssign() {
+  const box = document.getElementById("calls-assign"), d = callsData;
+  box.classList.toggle("hidden", !d.manager);
+  if (!d.manager) return;
+  const city = callsCity || "lyon";
+  box.innerHTML = `<h2 style="font-size: 16px; margin: 0 0 6px;">Confier des agences</h2>
+    <p class="muted" style="margin: 0 0 10px;">Agences pas encore confiées, petites agences indépendantes d'abord.</p>
+    <div class="wave-chips" style="margin-bottom: 10px;">${d.zones.filter((z) => z.city === city).map((z) => `<button class="pill" aria-pressed="${callsChosen.includes(z.slug)}" onclick="toggleCallZone(${jsArg(z.slug)})">${esc(z.label)}</button>`).join("")}</div>
+    <div class="row"><label class="muted" for="calls-member">Membre</label><select id="calls-member" class="input" style="max-width: 240px;">${d.members.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select>
+      <label class="muted" for="calls-count">Nombre</label><input id="calls-count" class="input" type="number" min="1" max="200" value="20" style="max-width: 90px;">
+      <button class="btn primary" onclick="assignCalls()">Confier</button></div>`;
+}
+function toggleCallZone(z) { callsChosen = callsChosen.includes(z) ? callsChosen.filter((x) => x !== z) : callsChosen.concat([z]); renderCallsAssign(); }
+async function assignCalls() {
+  const user_id = document.getElementById("calls-member").value, count = Number(document.getElementById("calls-count").value || 20);
+  try { const r = await api("/api/v1/superadmin/immo100/calls/assign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ city: callsCity || "lyon", zones: callsChosen, count, user_id }) });
+    toast(`${r.assigned} agence${r.assigned > 1 ? "s" : ""} confiée${r.assigned > 1 ? "s" : ""} à ${r.to}.`); loadCalls(); }
+  catch (e) { toast(e.message, "error"); }
+}
+async function takeCall(id) {
+  try { await api(`/api/v1/superadmin/immo100/calls/${id}/take`, { method: "POST" }); toast("Agence ajoutée à votre file."); loadCalls(); } catch (e) { toast(e.message, "error"); }
+}
+async function releaseCall(id) {
+  try { await api(`/api/v1/superadmin/immo100/calls/${id}/release`, { method: "POST" }); toast("Agence retirée de la file."); loadCalls(); } catch (e) { toast(e.message, "error"); }
+}
+
+async function openCall(id) {
+  try { callSheet = await api(`/api/v1/superadmin/immo100/calls/${id}`); } catch (e) { toast(e.message, "error"); return; }
+  renderCall();
+}
+function renderCall() {
+  const c = callSheet, a = c.agency, box = document.getElementById("call-sheet");
+  document.getElementById("calls-list").classList.add("hidden");
+  box.classList.remove("hidden");
+  const tel = a.phone ? `<a class="btn primary" href="tel:${esc(a.phone)}">Appeler</a>` : "";
+  const outcomes = Object.entries(c.outcomes).map(([k, l]) => `<button class="btn small-btn" onclick="recordCall(${jsArg(k)})">${l}</button>`).join("");
+  const hist = c.history.length ? c.history.map((h) => `<div class="call-hist"><strong>${esc(h.outcome)}</strong> · ${fmtWhen(h.at)} · ${esc(h.who)}${h.note ? `<br>${esc(h.note)}` : ""}${h.email_sent_at ? `<br><span class="muted">Lien envoyé à ${esc(h.email_to)}${h.visited ? " · page ouverte" : ""}</span>` : ""}</div>`).join("") : '<p class="muted">Pas encore appelée.</p>';
+  box.innerHTML = `<div class="row" style="margin-bottom: 12px;"><button class="btn" onclick="loadCalls()">Retour à la file</button>${c.mine && a.owner_id ? `<button class="btn" onclick="releaseCall(${jsArg(a.id)})">Retirer de ma file</button>` : ""}</div>
+  <div class="calls-layout"><div style="display: flex; flex-direction: column; gap: 14px;">
+    <section class="card"><div class="row" style="justify-content: space-between; align-items: flex-start;">
+      <div><h1 style="font-size: 22px; margin: 0;">${esc(a.name)}</h1><div class="muted">${esc(a.address || a.place)} · SIREN ${esc(a.siren)}${a.network ? " · " + esc(a.network) : " · indépendante"}</div>
+        <div class="row" style="margin-top: 6px;"><span class="badge muted">Fiche non revendiquée</span>${a.context ? `<span class="badge active">${esc(a.context)}</span>` : ""}${a.views_month ? `<span class="badge muted">${a.views_month} vue${a.views_month > 1 ? "s" : ""} ce mois-ci</span>` : ""}<a href="${esc(a.url)}" target="_blank" rel="noopener">Voir la fiche</a></div></div>
+      <div style="text-align: right;"><div class="call-phone">${esc(a.phone_label || "—")}</div>${a.phone_source_url ? `<div class="muted" style="font-size: 12px;"><a href="${esc(a.phone_source_url)}" target="_blank" rel="noopener noreferrer">publié sur son site</a> · validé</div>` : ""}<div style="margin-top: 6px;">${tel}</div></div></div></section>
+    <section class="call-say"><strong>À dire en premier</strong><p style="margin: 8px 0 0;">« Bonjour, je suis ${esc(c.me_name)}, de l'équipe Immo100, l'annuaire des agences immobilières. J'ai trouvé votre numéro sur votre site. Je vous appelle au sujet de la fiche de votre agence sur Immo100 : vous avez deux minutes ? »</p><p class="muted" style="margin: 8px 0 0;">Si la personne ne souhaite plus être appelée : « C'est noté, nous ne vous rappellerons plus. » puis « Ne plus appeler ».</p></section>
+    <section class="card"><strong>L'essentiel</strong><ul style="margin: 8px 0 0; padding-left: 18px; line-height: 1.65;">
+      <li>Sa fiche est déjà en ligne (données publiques Sirene) ; la revendiquer est <strong>gratuit</strong>.</li><li>Vérifiée, elle reçoit <strong>toutes</strong> les demandes des particuliers ; sinon 1 par mois au plus.</li>
+      <li>Elle ajoute logo, horaires, barème et biens ; elle voit ses vues.</li><li>Sur la page du quartier, les vendeurs calculent un ordre de grandeur, puis demandent une estimation aux agences vérifiées.</li></ul>
+      <p class="muted" style="margin: 10px 0 0;"><strong>Jamais</strong> : de prix, de promesse de chiffres, ni le mot « agent commercial ».</p></section>
+    <section class="card"><strong>Réponses aux objections</strong><p style="margin: 6px 0 0; line-height: 1.6;"><strong>« C'est payant ? »</strong> Non, la fiche est gratuite. · <strong>« Vous prenez une commission ? »</strong> Non, aucune : nous ne sommes pas une agence. · <strong>« Je n'ai pas le temps. »</strong> Je vous envoie le lien par e-mail, cela prend 5 minutes.</p></section>
+    <section class="card"><strong>Historique</strong>${hist}</section></div>
+  <div style="display: flex; flex-direction: column; gap: 14px;">
+    <section class="card"${c.callable && c.mine ? "" : ' style="opacity: .6;"'}><strong>Issue de l'appel</strong>
+      ${c.callable ? (c.mine ? "" : '<p class="tone-danger" style="margin: 6px 0 0;">Cette agence est dans la file d\'un autre membre.</p>') : '<p class="tone-danger" style="margin: 6px 0 0;">Cette agence n\'est plus à appeler.</p>'}
+      <label class="muted" for="call-note" style="display: block; margin: 10px 0 4px;">Note (sans donnée sensible)</label><textarea id="call-note" class="input" maxlength="300" rows="2" style="margin: 0;"></textarea>
+      <label class="muted" for="call-when" style="display: block; margin: 10px 0 4px;">Rappel (pour « Rappeler »)</label><input id="call-when" class="input" type="datetime-local" style="margin: 0;">
+      <div class="call-outcomes" style="margin-top: 12px;">${c.callable && c.mine ? outcomes : ""}</div></section>
+    <section class="card call-mail"><strong>Envoyer le lien de sa fiche par e-mail</strong>
+      ${c.can_email ? `<label class="muted" for="call-email" style="display: block; margin: 10px 0 4px;">Adresse</label><input id="call-email" class="input" type="email" value="${esc(a.email || "")}" style="margin: 0;">
+      <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 8px 0 0;"><input type="checkbox" id="call-consent"> Adresse donnée pendant l'appel, avec l'accord de la personne</label>
+      <label class="muted" for="call-first" style="display: block; margin: 10px 0 4px;">Prénom de la personne (facultatif)</label><input id="call-first" class="input" maxlength="40" style="margin: 0;">
+      <label class="muted" for="call-line" style="display: block; margin: 10px 0 4px;">Phrase personnelle (facultatif)</label><textarea id="call-line" class="input" maxlength="300" rows="2" style="margin: 0;" placeholder="Merci pour notre échange. Comme promis, voici le lien pour vérifier votre fiche."></textarea>
+      <div class="row" style="margin-top: 12px;"><button class="btn" onclick="previewCallEmail()">Voir l'e-mail</button><button class="btn primary" onclick="sendCallEmail()">Envoyer</button></div>
+      <p class="muted" style="margin: 8px 0 0;">Un seul e-mail par appel, dans les 7 jours. Les réponses arrivent à vous et à l'équipe.</p>`
+      : '<p class="muted" style="margin: 8px 0 0;">Notez d\'abord un appel où vous avez parlé à quelqu\'un (pas « Pas joint »). Un seul e-mail par appel, dans les 7 jours.</p>'}</section></div></div>`;
+}
+
+async function recordCall(outcome) {
+  const a = callSheet.agency;
+  if (outcome === "OPT_OUT" && !(await saConfirm(`« ${a.name} » ne souhaite plus être contactée ?`, "Plus aucun appel ni e-mail d'Immo100 ne lui sera envoyé.", { confirmLabel: "Ne plus appeler", danger: true }))) return;
+  const when = document.getElementById("call-when").value;
+  if (outcome === "CALLBACK" && !when) { toast("Choisissez la date et l'heure du rappel.", "error"); return; }
+  const body = { outcome, note: document.getElementById("call-note").value.trim(), callback_at: outcome === "CALLBACK" ? new Date(when).toISOString() : null };
+  try { callSheet = await api(`/api/v1/superadmin/immo100/calls/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    toast(`Appel noté : ${callSheet.outcomes[outcome]}.`); renderCall(); }
+  catch (e) { toast(e.message, "error"); }
+}
+function callEmailBody() {
+  return { email: document.getElementById("call-email").value.trim(), consent: document.getElementById("call-consent").checked,
+    first_name: document.getElementById("call-first").value.trim(), line: document.getElementById("call-line").value.trim() };
+}
+async function previewCallEmail() {
+  let r;
+  try { r = await api(`/api/v1/superadmin/immo100/calls/${callSheet.agency.id}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(callEmailBody()) }); }
+  catch (e) { toast(e.message, "error"); return; }
+  const back = document.createElement("div");
+  back.className = "sa-dialog-back";
+  back.innerHTML = `<div class="sa-dialog" role="dialog" aria-modal="true" aria-label="Aperçu de l'e-mail" style="max-width: 680px; width: 100%;"><h2>${esc(r.subject)}</h2><iframe title="Aperçu" sandbox="" style="width: 100%; height: 60vh; border: 1px solid var(--border); border-radius: 10px;"></iframe><div class="actions"><button type="button" class="btn" data-answer="no">Fermer</button></div></div>`;
+  back.querySelector("iframe").srcdoc = r.html;
+  back.addEventListener("click", (e) => { if (e.target === back || e.target.closest("[data-answer]")) back.remove(); });
+  document.body.appendChild(back);
+}
+async function sendCallEmail() {
+  const body = callEmailBody();
+  if (!body.consent) { toast("Cochez : adresse donnée pendant l'appel, avec l'accord de la personne.", "error"); return; }
+  try { callSheet = await api(`/api/v1/superadmin/immo100/calls/${callSheet.agency.id}/email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    toast("E-mail envoyé avec le lien de la fiche."); renderCall(); }
+  catch (e) { toast(e.message, "error"); }
 }
 
 // ---- Lot 156 : Immo100 · Campagnes (vagues d'invitations) ----

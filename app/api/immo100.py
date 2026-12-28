@@ -71,9 +71,12 @@ async def for_agencies(request: Request, fiche: str = "", o: str = "", db: Async
     if agency is not None and (agency.removed_at or agency.closed_at):
         agency = None
     if agency is not None and o:  # lot 156 : visite depuis un e-mail ou la lettre d'une vague (aucun pixel de suivi)
-        from app.services import immo100_campaigns
+        from app.services import immo100_calls, immo100_campaigns
 
-        await immo100_campaigns.count_visit(db, agency, o[:4], request.headers.get("user-agent"))
+        if o == "c":  # lot 163 : e-mail envoyé après un appel
+            await immo100_calls.count_visit(db, agency, request.headers.get("user-agent"))
+        else:
+            await immo100_campaigns.count_visit(db, agency, o[:4], request.headers.get("user-agent"))
     return _html(pages.agencies_page(agency))
 
 

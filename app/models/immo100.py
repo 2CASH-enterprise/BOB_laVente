@@ -72,6 +72,20 @@ class DirectoryAgency(Base):
     company_staff_band: Mapped[str | None] = mapped_column(String(2))
     network: Mapped[str | None] = mapped_column(String(40))
     network_source: Mapped[str | None] = mapped_column(String(6))
+    # Lot 163 — téléphone lu sur le site de l'agence (jamais deviné, ligne fixe d'abord), appelé seulement une fois validé.
+    phone: Mapped[str | None] = mapped_column(String(20))
+    phone_status: Mapped[str] = mapped_column(String(10), nullable=False, default="TODO", server_default="TODO")
+    phone_source_url: Mapped[str | None] = mapped_column(String(300))
+    phone_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    phone_decided_by: Mapped[str | None] = mapped_column(String(120))
+    phone_decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Lot 163 — file d'appels : une agence n'est que dans une file à la fois (celle d'un membre de l'équipe).
+    call_owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("superadmin_users.id",
+                                                                                         ondelete="SET NULL"), index=True)
+    call_state: Mapped[str | None] = mapped_column(String(16))
+    call_next_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    call_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
@@ -293,3 +307,23 @@ class ProspectWaveMember(Base):
     call_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     call_done_by: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AgencyCall(Base):
+    """Lot 163 — un appel d'une agence par un membre de l'équipe (jamais un particulier, jamais automatique)."""
+
+    __tablename__ = "immo100_calls"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agency_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_agencies.id", ondelete="CASCADE"),
+                                                 nullable=False, index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("superadmin_users.id",
+                                                                                   ondelete="SET NULL"), index=True)
+    user_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    called_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300))
+    callback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_to: Mapped[str | None] = mapped_column(String(255))
+    email_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_visit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

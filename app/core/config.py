@@ -75,6 +75,7 @@ class Settings(BaseSettings):
     immo100_notify_email: str = "contact@agenc-ai.com"
     # Lot 158 — réseaux sociaux d'Immo100 (liens « Suivre Immo100 ») ; vide = lien caché.
     immo100_facebook_url: str = "https://www.facebook.com/share/1CHpQM4Roh/"
+    immo100_call_phone: str = ""  # lot 163 : numéro Immo100 affiché (ligne OVH), signé dans l'e-mail après un appel
     immo100_instagram_url: str = ""
     # Lot 140 b — domaine propre d'Immo100 (ex. https://immo100.fr). Vide : pages sous agenc-ai.com/immo100/. Rempli :
     # pages à la racine du domaine, formulaires sous /api/, et toute page demandée par une autre adresse est

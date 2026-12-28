@@ -23,7 +23,7 @@ from app.services.immo100_sirene import CITIES, all_zones
 
 router = APIRouter(prefix="/api/v1/superadmin/immo100", tags=["superadmin"])
 VIEW, EDIT = need("prospects.view"), need("prospects.edit")
-STATUSES = ("PROPOSED", "NO_EMAIL", "VALIDATED", "REFUSED", "POSTAL", "IGNORED", "TODO")
+STATUSES = ("PROPOSED", "NO_EMAIL", "VALIDATED", "REFUSED", "POSTAL", "IGNORED", "TODO", "PHONES")  # lot 163 : PHONES
 PAGE = 50
 
 
@@ -53,7 +53,10 @@ def _row(a: DirectoryAgency) -> dict:
             "source_url": a.contact_source_url, "note": a.contact_note, "decided_by": a.contact_decided_by,
             "opted_out": a.opted_out_at is not None, "removed": a.removed_at is not None,
             "views_month": a.views_month_count if a.views_month == immo100.month_of(immo100.now_utc()) else 0,
-            "verified": a.verified_at is not None, "url": immo100.agency_url(a)}
+            "verified": a.verified_at is not None, "url": immo100.agency_url(a),
+            # lot 163 : téléphone lu sur le site, à valider
+            "phone": a.phone, "phone_label": immo100.phone_label(a.phone), "phone_status": a.phone_status,
+            "phone_source_url": a.phone_source_url, "phone_decided_by": a.phone_decided_by}
 
 
 @router.get("/overview")
@@ -66,6 +69,8 @@ async def overview(city: str = "lyon", db: AsyncSession = Depends(get_db), _: Cu
     last = (await db.execute(select(DirectoryImport).where(DirectoryImport.city == city)
                              .order_by(DirectoryImport.id.desc()).limit(1))).scalar_one_or_none()
     settings = get_settings()
+    phones = dict((await db.execute(select(DirectoryAgency.phone_status, func.count()).where(
+        DirectoryAgency.city == city, *immo100.visible()).group_by(DirectoryAgency.phone_status))).all())
     open_reports = (await db.execute(select(func.count()).select_from(DirectoryReport).where(
         DirectoryReport.handled_at.is_(None)))).scalar_one()
     open_claims = (await db.execute(select(func.count()).select_from(DirectoryClaim).where(
@@ -77,7 +82,7 @@ async def overview(city: str = "lyon", db: AsyncSession = Depends(get_db), _: Cu
         DirectoryAgency, DirectoryAgency.id == AgencyQrCode.agency_id).where(
         DirectoryAgency.city == city, AgencyQrCode.support == "LETTRE"))).scalar_one()
     return {"city": city, "letter_scans": int(letter_scans or 0), "cities": [{"code": c, "label": v["label"]} for c, v in CITIES.items()],
-            "total": sum(by_status.values()), "by_status": by_status, "open_reports": open_reports,
+            "total": sum(by_status.values()), "by_status": by_status, "open_reports": open_reports, "by_phone": phones,
             "open_claims": open_claims, "verified": verified_count,
             "searches_month": await immo100_contacts.searches_this_month(db, now),
             "search_cap": settings.immo100_search_monthly_cap,
@@ -93,8 +98,8 @@ async def contacts(city: str = "lyon", status: str = "PROPOSED", page: int = 1, 
                    db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
     if city not in CITIES or status not in STATUSES:
         raise HTTPException(404, detail="Filtre inconnu")
-    query = select(DirectoryAgency).where(DirectoryAgency.city == city, DirectoryAgency.contact_status == status,
-                                          *immo100.visible())
+    wanted = DirectoryAgency.phone_status == "PROPOSED" if status == "PHONES" else DirectoryAgency.contact_status == status
+    query = select(DirectoryAgency).where(DirectoryAgency.city == city, wanted, *immo100.visible())
     if q.strip():
         query = query.where(func.lower(DirectoryAgency.name).contains(q.strip().lower()[:60]))
     total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
@@ -185,6 +190,53 @@ async def set_email(agency_id: UUID, payload: EmailIn, db: AsyncSession = Depend
     agency.contact_status, agency.contact_note = "VALIDATED", "Saisie à la main par l'équipe"
     agency.contact_decided_by, agency.contact_decided_at = who, datetime.now(timezone.utc)
     await _audit(db, admin, "IMMO100_EMAIL_MANUAL", agency, who)
+    return _row(agency)
+
+
+# --- Lot 163 : téléphones ------------------------------------------------------------------------------------------
+
+async def _decide_phone(db, admin, agency_id: UUID, status: str) -> dict:
+    agency = await _agency(db, agency_id)
+    if status == "VALIDATED" and not agency.phone:
+        raise HTTPException(409, detail="Aucun numéro à valider.")
+    who = await _name(db, admin)
+    previous = agency.phone_status
+    agency.phone_status, agency.phone_decided_by = status, who
+    agency.phone_decided_at = datetime.now(timezone.utc)
+    await _audit(db, admin, f"IMMO100_PHONE_{status}", agency, who, {"from": previous})
+    return _row(agency)
+
+
+@router.post("/agencies/{agency_id}/phone/validate")
+async def validate_phone(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    return await _decide_phone(db, admin, agency_id, "VALIDATED")
+
+
+@router.post("/agencies/{agency_id}/phone/refuse")
+async def refuse_phone(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    return await _decide_phone(db, admin, agency_id, "REFUSED")
+
+
+class PhoneIn(BaseModel):
+    phone: str = Field("", max_length=30)
+    source_url: str = Field("", max_length=300)
+
+
+@router.put("/agencies/{agency_id}/phone")
+async def set_phone(agency_id: UUID, payload: PhoneIn, db: AsyncSession = Depends(get_db),
+                    admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    """Numéro trouvé à la main, publié par l'agence (page où il figure obligatoire) : validé."""
+    agency = await _agency(db, agency_id)
+    phone = immo100.clean_phone(payload.phone)
+    source = (payload.source_url or "").strip()
+    if not phone:
+        raise HTTPException(422, detail="Numéro de téléphone français invalide.")
+    if not source.startswith("http"):
+        raise HTTPException(422, detail="Indiquez la page où l'agence publie ce numéro.")
+    who = await _name(db, admin)
+    agency.phone, agency.phone_source_url, agency.phone_status = phone, source[:300], "VALIDATED"
+    agency.phone_decided_by, agency.phone_decided_at = who, datetime.now(timezone.utc)
+    await _audit(db, admin, "IMMO100_PHONE_MANUAL", agency, who)
     return _row(agency)
 
 

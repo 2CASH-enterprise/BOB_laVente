@@ -212,7 +212,8 @@ async def test_read_site_finds_the_contact_page():
                          "https://lumiere-immo.fr/nous-contacter": "Écrivez-nous : contact@lumiere-immo.fr"})
     r = await immo100_contacts.read_site(site, fetch=fetch)
     assert r == {"status": "PROPOSED", "kind": "GENERIC", "email": "contact@lumiere-immo.fr",
-                 "source_url": "https://lumiere-immo.fr/nous-contacter", "note": None}
+                 "source_url": "https://lumiere-immo.fr/nous-contacter", "note": None,
+                 "phone": None, "phone_source_url": None}  # lot 163 : téléphone lu aussi
 
 
 @pytest.mark.asyncio
@@ -244,14 +245,14 @@ async def test_batch_searches_within_the_monthly_cap_then_reads(db_session, monk
 
     fetch = pages_fetch({"https://lumiere-immo.fr/": "agence@lumiere-immo.fr"})
     result = await immo100_contacts.run_batch(db_session, now=NOW, search=search, fetch=fetch)
-    assert result == {"searched": 2, "read": 1} and len(queries) == 2
+    assert result == {"searched": 2, "read": 1, "phones": 0} and len(queries) == 2
     for x in (a, b, c):
         await db_session.refresh(x)
     assert (a.website, a.contact_status, a.contact_email) == ("https://lumiere-immo.fr/", "PROPOSED", "agence@lumiere-immo.fr")
     assert (b.contact_status, b.contact_note) == ("NO_EMAIL", "Site de l'agence non trouvé")
     assert c.site_searched_at is None and c.contact_status == "TODO"  # plafond du mois atteint
     again = await immo100_contacts.run_batch(db_session, now=NOW, search=search, fetch=fetch)
-    assert again == {"searched": 0, "read": 0}
+    assert again == {"searched": 0, "read": 0, "phones": 0}
 
 
 @pytest.mark.asyncio

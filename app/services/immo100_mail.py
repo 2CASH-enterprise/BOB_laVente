@@ -171,3 +171,22 @@ def render(step: int, *, agency, subject: str, url: str, city: str, place: str, 
                    _p("Nous ne vous écrirons plus, sauf si un client vous cherche sur Immo100.") + sign)
         preheader = "Votre fiche reste en ligne : la revendiquer est gratuit et prend quelques minutes."
     return shell(subject, preheader, content, footer(agency, opt_out, privacy))
+
+
+def after_call(*, agency, subject: str, url: str, address: str, hello: str, intro: str, sender: str, phone: str, day: str,
+               opt_out: str, privacy: str) -> str:
+    """Lot 163 — l'e-mail après un appel : la fiche de l'agence, les avantages, le bouton, la signature du commercial."""
+    content = (_h1(subject) + _p(e(hello)) + _p(e(intro)) + fiche(agency, address) +
+               _h2("En la revendiquant, gratuitement :") +
+               checks(["vous recevez <b>toutes</b> les demandes des particuliers qui vous contactent depuis Immo100 ;",
+                       "vous ajoutez votre logo, vos horaires, votre barème et vos biens ;",
+                       "vous voyez combien de personnes consultent votre fiche."]) +
+               button("Voir et revendiquer ma fiche", url) +
+               _p("Une question ? Répondez simplement à ce message.") +
+               _p(f'{e(sender)}<br><span class="muted" style="color:{STONE}">Équipe Immo100'
+                  f'{" · " + e(phone) if phone else ""}</span>', "margin:0"))
+    links = [(opt_out, "Ne plus recevoir de message d'Immo100"), (privacy, "Confidentialité")]
+    foot = (f"Vous recevez ce message à la suite de notre appel du {e(day)}, à l'adresse que vous nous avez donnée.<br>"
+            + " · ".join(f'<a href="{e(h)}" style="color:{STONE}">{e(t)}</a>' for h, t in links)
+            + "<br>Immo100 est édité par AgenC'AI.")
+    return shell(subject, "Le lien promis pendant notre appel.", content, foot)
