@@ -172,6 +172,7 @@
   .call-hist { font-size: 13px; line-height: 1.5; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
   @media (max-width: 980px) { .calls-layout { grid-template-columns: 1fr; } }
   .muted { color: var(--muted); font-size: 12.5px; }
+  .danger-text { color: var(--danger); }  /* lot 171 */
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .pill { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text); }
   .pill[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); font-weight: 700; }
@@ -557,6 +558,7 @@
         <div class="mon-checks" id="mon-checks"><p class="muted">Chargement…</p></div>
         <details class="mon-tasks" id="mon-tasks-wrap"><summary>Tâches automatiques : dernier passage de chacune</summary><div class="table-wrap" id="mon-tasks"></div></details>
       </section>
+      <section class="card" id="voice-link" style="margin-top: 18px;"><p class="muted">Chargement…</p></section>  <!-- lot 171 : liaison CallBoxAI -->
       <div class="toolbar">
         <div class="pills" id="mon-filters"></div>
         <div class="row" style="flex: 0 1 auto;">
@@ -1009,6 +1011,8 @@ function todoGo(i) {
 // ---- Lot 66 : boutiques en cartes ----
 const PLANS = ["FREE", "INDEPENDANT", "STARTER", "PRO", "ENTERPRISE"];
 const PLAN_LABELS = { FREE: "Gratuit", INDEPENDANT: "Indépendant", STARTER: "Starter", PRO: "Pro", ENTERPRISE: "Entreprise" };
+// Lot 171 — canaux de Bob : multicanal par défaut (tous les canaux, y compris ceux à venir), ou un seul canal.
+const BOB_PLANS = { MULTI: "Bob multicanal (tous les canaux)", WHATSAPP: "WhatsApp seul", PHONE: "Téléphone seul", SITE: "Site seul (bientôt)", RCS: "RCS seul (bientôt)" };
 // Lot 32 : le type d'activité ne se change plus que d'ici, à la demande du client.
 const BUSINESS_TYPES = { ONLINE_STORE: "Commerce (en ligne et physique)", CAR_DEALERSHIP: "Concession auto / moto", INSURANCE_BROKER: "Courtier / agent d'assurance", REAL_ESTATE: "Agence immobilière", RESTAURANT: "Restaurant", SOFTWARE: "Éditeur de logiciel" };  // lot 106
 const SHOP_FILTERS = [["all", "Toutes"], ["active", "Actives"], ["prereg", "Pré-inscrits"], ["due", "Échéance proche"], ["paused", "En pause"], ["demo", "Démos"]];
@@ -1118,6 +1122,7 @@ async function openShop(id) {
           <div data-perm="shops.billing"><label class="field-label" for="sh-plan">Plan</label><select id="sh-plan" class="input">${PLANS.map((p) => `<option value="${p}" ${p === t.plan ? "selected" : ""}>${esc(PLAN_LABELS[p])}</option>`).join("")}</select></div>
           <div data-perm="shops.sector"><label class="field-label" for="sh-sector">Secteur</label><select id="sh-sector" class="input">${Object.entries(BUSINESS_TYPES).map(([code, label]) => `<option value="${code}" ${code === t.business_type ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></div>
           <div data-perm="shops.billing"><label class="field-label" for="sh-paid">Payé jusqu'au</label><input id="sh-paid" type="date" class="input" value="${esc(t.paid_until || "")}"></div>
+          <div data-perm="shops.billing"><label class="field-label" for="sh-bobplan">Canaux de Bob</label><select id="sh-bobplan" class="input">${Object.entries(BOB_PLANS).map(([k, v]) => `<option value="${k}" ${k === (t.bob_plan || "MULTI") ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
           <div data-perm="shops.billing"><label class="field-label" for="sh-payer">Qui encaisse l'abonnement</label><select id="sh-payer" class="input"><option value="BOB" ${t.billing_payer !== "NAOMY" ? "selected" : ""}>AgenC'AI (Bob seul)</option><option value="NAOMY" ${t.billing_payer === "NAOMY" ? "selected" : ""}>Naomy (plan Équipe)</option></select></div>
           <div data-perm="shops.figures"><label class="field-label" for="sh-commission">Commission sur les ventes (%)</label><input id="sh-commission" type="number" step="0.1" min="0" max="100" class="input" value="${t.commission_rate ?? ""}" placeholder="—"></div>
         </div>
@@ -1163,6 +1168,8 @@ async function saveShop() {
   }
   if (plan !== t.plan) changes.push(["plan", { plan }]);
   if (paid !== (t.paid_until || null)) changes.push(["paid-until", { paid_until: paid }]);
+  const bobPlan = document.getElementById("sh-bobplan").value;
+  if (bobPlan !== (t.bob_plan || "MULTI")) changes.push(["bob-plan", { bob_plan: bobPlan }]);
   const payer = document.getElementById("sh-payer").value;
   if (payer !== (t.billing_payer || "BOB")) changes.push(["billing-payer", { billing_payer: payer }]);
   if (can("shops.figures") && commission !== (t.commission_rate ?? null)) changes.push(["commission-rate", { commission_rate: commission }]);
@@ -2987,7 +2994,31 @@ async function loadMonitoring(withStatus) {
     if (monUpdatedAt && Date.now() - monUpdatedAt > 60000) loadMonitoring(true);
   }, 5000);
   if (withStatus) loadServiceStatus();
+  loadVoiceLink();  // lot 171
   await loadIssues();
+}
+
+// Lot 171 — Bob au téléphone : agents par agence, journal des échanges avec CallBoxAI (sans contenu), test de liaison.
+async function loadVoiceLink(test) {
+  const box = document.getElementById("voice-link");
+  if (!box) return;
+  let a, j;
+  try { [a, j] = await Promise.all([api("/api/v1/superadmin/telephone"), api("/api/v1/superadmin/telephone/journal")]); }
+  catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  const agents = a.agents.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.status)}</td><td>${esc(x.forward_number_text || "—")}</td><td>${esc(String(x.minutes_used))} / ${esc(String(x.minutes_cap))} min</td><td class="muted">${esc(x.sync_error || "")}</td></tr>`).join("");
+  const rows = j.rows.slice(0, 60).map((x) => `<tr><td>${esc(new Date(x.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" }))}</td><td>${x.direction === "OUT" ? "Bob → CallBoxAI" : "CallBoxAI → Bob"}</td><td><code>${esc(x.method)} ${esc(x.path)}</code></td><td>${esc(x.tenant || "")}</td><td><b class="${x.status === 200 ? "" : "danger-text"}">${esc(x.status == null ? "—" : String(x.status))}</b></td><td>${esc(x.ms == null ? "" : x.ms + " ms")}</td><td class="danger-text">${esc(x.error || "")}</td></tr>`).join("");
+  box.innerHTML = `<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;"><h2 style="margin: 0;">Bob au téléphone · liaison CallBoxAI</h2><div class="row"><span class="muted" id="voice-test-result">${a.connected ? "" : "Secret absent du .env de Bob."}</span><button class="btn primary" onclick="testVoiceLink()">Tester la liaison</button></div></div>
+    <p class="muted" style="font-size: 13px;">Adresse : ${esc(j.url)}. 200 derniers échanges, jamais de contenu, de numéro ni de secret.</p>
+    ${agents ? `<div class="table-wrap"><table><thead><tr><th>Agence</th><th>État</th><th>Numéro de renvoi</th><th>Minutes du mois</th><th>Dernière erreur</th></tr></thead><tbody>${agents}</tbody></table></div>` : '<p class="muted">Aucune agence n\'a encore activé Bob au téléphone.</p>'}
+    <div class="table-wrap" style="margin-top: 12px;"><table><thead><tr><th>Quand</th><th>Sens</th><th>Adresse</th><th>Agence</th><th>Code</th><th>Durée</th><th>Cause</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">Aucun échange pour l\'instant.</td></tr>'}</tbody></table></div>`;
+}
+
+async function testVoiceLink() {
+  const out = document.getElementById("voice-test-result");
+  if (out) out.textContent = "Test en cours…";
+  try { const r = await api("/api/v1/superadmin/telephone/sante", { method: "POST" }); toast(r.message, r.ok ? undefined : "error"); }
+  catch (e) { toast(e.message, "error"); }
+  loadVoiceLink();
 }
 
 async function loadServiceStatus() {

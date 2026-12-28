@@ -203,7 +203,7 @@ def test_bob_band_spans_the_fiche_page():
 
 def test_whatsapp_call_to_action_lives_in_the_bob_box():
     """Lot 148 e : sur l'accueil Immo100, « Connecter WhatsApp » est dans l'encadré Bob ; le bandeau beige reste pour les autres."""
-    assert 'h.whatsapp_connected === false && !immoBrand ? `<div class="home-wa-banner"' in HTML
+    assert 'h.whatsapp_connected === false && !immoBrand && hasChannel("WHATSAPP") ? `<div class="home-wa-banner"' in HTML  # lot 171
     assert "if (immoBrand) { immoWaConnected = h.whatsapp_connected; renderImmoBob(); }" in HTML
     box = HTML[HTML.index("function renderImmoBob()"):HTML.index("async function loadImmoHome()")]
     assert 'immoWaConnected === false' in box and 'onclick="openWhatsAppCard()">Connecter WhatsApp</button>' in box

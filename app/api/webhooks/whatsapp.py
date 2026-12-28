@@ -375,6 +375,11 @@ async def receive_webhook(
 
     if bob_pause.is_paused(await db.get(Tenant, tenant_id)):
         return {"status": "received_bob_paused"}
+    # Lot 171 — canal WhatsApp non compris dans l'abonnement, ou coupé par l'agence : message enregistré, pas de Bob.
+    from app.services import channels
+
+    if not channels.enabled(await db.get(Tenant, tenant_id), "WHATSAPP"):
+        return {"status": "received_channel_off"}
 
     rate = await usage_guard.customer_rate_limit(db, tenant_id, customer.id)
     if rate == usage_guard.SILENT:

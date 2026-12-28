@@ -51,6 +51,10 @@ class Tenant(Base):
     # met jamais en pause pour impayé). Règles dans app/services/bob_pause.py. Le dernier email d'échéance
     # envoyé (WARNING / GRACE / PAUSED) est noté avec la date qu'il concernait : une nouvelle date repart à zéro.
     paid_until: Mapped[date | None] = mapped_column(Date)
+    # Lot 171 — canaux de Bob : abonnement multicanal par défaut (WhatsApp, téléphone, puis site et RCS quand ils
+    # sortent) ou un seul canal (WHATSAPP, PHONE, SITE, RCS), fixé par le Super Admin ; l'agence peut couper un canal compris.
+    bob_plan: Mapped[str] = mapped_column(String(12), nullable=False, default="MULTI", server_default="MULTI")
+    channels_off: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     billing_notice_stage: Mapped[str | None] = mapped_column(String(16))
     billing_notice_for: Mapped[date | None] = mapped_column(Date)
     # Lot 136 (décisions du 11/12) : qui encaisse l'abonnement de Bob (BOB en direct, ou NAOMY dans le plan Équipe),

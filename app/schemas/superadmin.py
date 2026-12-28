@@ -43,6 +43,7 @@ class TenantSummaryForAdmin(BaseModel):
     # Lot 51 — abonnement : dernier jour payé (vide = pas d'échéance) et état de Bob (pause, rappel).
     paid_until: date | None = None
     billing_payer: str | None = None  # lot 136 : BOB (AgenC'AI encaisse) ou NAOMY (plan Équipe)
+    bob_plan: str | None = None  # lot 171 : MULTI (par défaut) ou un seul canal
     bob_status: dict | None = None
     # Lot 66 — cartes de la page Boutiques : pays, téléphone, pré-inscrit (accès pas encore ouvert).
     country: str | None = None
@@ -80,6 +81,10 @@ class TenantPaidUntilUpdate(BaseModel):
 
 class TenantBillingPayerUpdate(BaseModel):
     billing_payer: Literal["BOB", "NAOMY"]
+
+
+class TenantBobPlanUpdate(BaseModel):
+    bob_plan: Literal["MULTI", "WHATSAPP", "PHONE", "SITE", "RCS"]  # lot 171
 
 
 class PlatformStats(BaseModel):

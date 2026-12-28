@@ -205,6 +205,10 @@ async def run_followups_for_tenant(db: AsyncSession, tenant_id, now: datetime | 
 
     if is_paused(tenant, now):
         return 0  # lot 51 : Bob en pause (boutique suspendue ou abonnement non renouvelé)
+    from app.services import channels
+
+    if not channels.enabled(tenant, "WHATSAPP"):
+        return 0  # lot 171 : canal WhatsApp non compris ou coupé
 
     settings_stmt = select(TenantFollowupSettings).where(TenantFollowupSettings.tenant_id == tenant_id)
     settings = (await db.execute(settings_stmt)).scalar_one_or_none()

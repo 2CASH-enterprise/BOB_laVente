@@ -93,4 +93,4 @@ from app.models.training import TrainingLead, TrainingRegistration  # noqa: F401
 from app.models.immo100 import AgencyCall, AgencyQrCode, AgencyQrScan, DirectoryAgency, DirectoryAlert, DirectoryClaim, DirectoryImport, DirectoryReport, DirectoryRequest, JournalArticle, ProspectWave, ProspectWaveMember  # noqa: F401 — lots 140 à 142, 156
 from app.services import naomy_bridge as _naomy_bridge  # noqa: F401,E402 — lot 89 : événements Naomy détectés à chaque enregistrement
 from app.models.assistant import RelanceItem, Valuation  # noqa: F401 — lot 146
-from app.models.phone_agent import PhoneAgent, PhoneCall  # noqa: F401  (lot 170)
+from app.models.phone_agent import CallboxExchange, PhoneAgent, PhoneCall  # noqa: F401  (lots 170, 171)

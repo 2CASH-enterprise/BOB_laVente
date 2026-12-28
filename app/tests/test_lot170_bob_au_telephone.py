@@ -209,7 +209,7 @@ async def test_agency_settings_activation_and_calls(client, db_session, monkeypa
     h = await _login(client, agency)
     sent = []
 
-    async def fake(method, path, payload=None):
+    async def fake(method, path, payload=None, tenant_id=None):
         sent.append((method, path, payload))
         if path.endswith("/essai"):
             return 200, {"url": "https://callbox-ai.com/essai/abc", "expire_le": "2027-01-07T18:00:00Z"}

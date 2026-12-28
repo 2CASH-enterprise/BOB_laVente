@@ -91,6 +91,15 @@ def spoken(e164: str | None) -> str | None:
     return " ".join(national[i:i + 2] for i in range(0, 10, 2))
 
 
+def speakable(text: str | None) -> str | None:
+    """Lot 171 — « +33744177430 » ou « 0744177430 » → « 07 44 17 74 30 » (dit à voix haute) ; un texte libre reste tel quel."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    number = fr_number(text) if re.fullmatch(r"[+\d\s.()-]{8,20}", text) else None
+    return spoken(number) if number else text[:120]
+
+
 def masked(e164: str | None) -> str:
     text = spoken(e164)
     if not text:
@@ -186,7 +195,10 @@ def available(tenant) -> bool:
     """Agence immobilière en France, abonnement payant (inclus dans Bob)."""
     from app.services.business_type import is_real_estate
 
-    return is_real_estate(tenant) and (tenant.country or "").upper() == "FR" and tenant.is_paid
+    from app.services import channels
+
+    return is_real_estate(tenant) and (tenant.country or "").upper() == "FR" and tenant.is_paid \
+        and channels.enabled(tenant, "PHONE")  # lot 171 : canal compris dans l'abonnement
 
 
 def welcome(name: str) -> str:
@@ -203,7 +215,7 @@ def fallback(name: str, whatsapp: str | None, reopen: str | None) -> str:
     return text + " Merci de votre appel, au revoir."
 
 
-async def context(db, tenant, now: datetime | None = None) -> dict:
+async def context(db, tenant, now: datetime | None = None, caller: str | None = None) -> dict:
     """Au décroché (règles 1, 5, 6, 7, 9 du contrat)."""
     from app.services import bob_pause
     from app.services.local_time import tenant_zone
@@ -219,16 +231,25 @@ async def context(db, tenant, now: datetime | None = None) -> dict:
         or await minutes_this_month(db, tenant, now) >= agent.minutes_cap
     open_now = is_open(agent.hours, local)
     profile = tenant.real_estate_profile or {}
+    known = await _customer(db, tenant, caller, create=False) is not None if caller else False
+    from app.services import channels
+
+    wa = agent.whatsapp_text if channels.enabled(tenant, "WHATSAPP") else None  # lot 171 : téléphone seul
     return {"accueil": welcome(name), "ouvert_maintenant": open_now,
+            # Lot 171 — multicanal : la personne a déjà échangé avec l'agence. Ne rien lui lire de ce qui est noté
+            # (un numéro affiché peut être falsifié) ; seulement ne pas redemander tout le projet.
+            "client_connu": known,
             "reouverture_texte": None if open_now else reopening(agent.hours, local),
             "adresse_texte": profile.get("address") or getattr(tenant, "pickup_address", None),
-            "whatsapp_texte": agent.whatsapp_text,
+            "whatsapp_texte": wa,
             "transfert_possible": bool(agent.transfer_number) and open_now,
             "plafond_atteint": bool(capped),
-            "message_secours": fallback(name, agent.whatsapp_text, reopening(agent.hours, local)),
+            "message_secours": fallback(name, wa, reopening(agent.hours, local)),
             "question_rappel": f"Acceptez-vous qu'un conseiller de {name} vous rappelle au sujet de votre projet ?",
             "pieces_location": [p.strip() for p in RENTAL_DOCUMENTS.split(";") if p.strip()],
-            "instructions": f"Horaires de l'agence : {hours_text(agent.hours) or 'non précisés'}."}
+            "instructions": f"Horaires de l'agence : {hours_text(agent.hours) or 'non précisés'}."
+            + (" La personne a déjà échangé avec l'agence : ne lui lis rien de ce qui est noté, ne lui redemande pas"
+               " tout son projet, complète seulement ce qui manque." if known else "")}
 
 
 # --- Appel, client et conversation ------------------------------------------------------------------------------
@@ -661,7 +682,43 @@ async def purge(db, now: datetime | None = None) -> int:
 
 # --- CallBoxAI (appelé par Bob) ------------------------------------------------------------------------------------
 
-async def _callbox(method: str, path: str, payload: dict | None = None) -> tuple[int, dict]:
+LOG_KEEP = 200
+_ID_RE = re.compile(r"[0-9a-fA-F-]{20,}")
+
+
+def _clean_path(path: str) -> str:
+    return _ID_RE.sub("…", path.split("?")[0])[:80]
+
+
+async def log_exchange(direction: str, method: str, path: str, tenant_id=None, status: int | None = None,
+                       ms: int | None = None, error: str | None = None) -> None:
+    """Lot 171 — journal Bob ↔ CallBoxAI dans sa propre session (jamais dans la transaction d'un appel), 200 derniers."""
+    from app.core.database import AsyncSessionLocal
+    from app.models.phone_agent import CallboxExchange
+
+    try:
+        async with AsyncSessionLocal() as db:
+            db.add(CallboxExchange(direction=direction, method=method, path=_clean_path(path), tenant_id=tenant_id,
+                                   status=status, ms=ms, error=(error or None) and str(error)[:160]))
+            await db.flush()
+            keep = select(CallboxExchange.id).order_by(CallboxExchange.at.desc()).limit(LOG_KEEP)
+            await db.execute(delete(CallboxExchange).where(CallboxExchange.id.not_in(keep.scalar_subquery())))
+            await db.commit()
+    except Exception:  # noqa: BLE001 — le journal ne casse jamais un appel
+        logger.warning("Journal CallBoxAI non écrit")
+
+
+def _reason(code: int, data: dict) -> str | None:
+    if code == 200:
+        return None
+    detail = data.get("detail") if isinstance(data, dict) else None
+    detail = detail if isinstance(detail, str) else None
+    hints = {401: "Signature refusée (secret différent ou horloge décalée)", 404: "Adresse inconnue chez CallBoxAI",
+             402: "Compte du fournisseur de voix bloqué (paiement)", 503: "CallBoxAI pas configuré"}
+    return (detail or hints.get(code) or f"Réponse {code}")[:160]
+
+
+async def _callbox(method: str, path: str, payload: dict | None = None, tenant_id=None) -> tuple[int, dict]:
     import httpx
 
     settings = get_settings()
@@ -669,13 +726,37 @@ async def _callbox(method: str, path: str, payload: dict | None = None) -> tuple
         raise VoiceError("Service téléphonique pas encore branché (secret absent).")
     body = json.dumps(payload, ensure_ascii=False).encode() if payload is not None else b""
     url = settings.callbox_api_url.rstrip("/") + path
-    async with httpx.AsyncClient(timeout=10) as client:
-        response = await client.request(method, url, content=body, headers=signed_headers(body))
+    start = _time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.request(method, url, content=body, headers=signed_headers(body))
+    except Exception as exc:
+        await log_exchange("OUT", method, path, tenant_id, None, int((_time.monotonic() - start) * 1000),
+                           f"Injoignable : {type(exc).__name__}")
+        raise
     try:
         data = response.json()
     except ValueError:
         data = {}
-    return response.status_code, data if isinstance(data, dict) else {}
+    data = data if isinstance(data, dict) else {}
+    await log_exchange("OUT", method, path, tenant_id, response.status_code, int((_time.monotonic() - start) * 1000),
+                       _reason(response.status_code, data))
+    return response.status_code, data
+
+
+async def health() -> dict:
+    """« Tester la liaison » : GET /sante signé (contrat 1.1). Ne change rien chez CallBoxAI."""
+    if not get_settings().bob_callbox_secret:
+        return {"ok": False, "message": "Secret BOB_CALLBOX_SECRET absent du .env de Bob."}
+    try:
+        code, data = await _callbox("GET", "/sante")
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "message": f"CallBoxAI injoignable ({type(exc).__name__}) : vérifiez l'adresse {get_settings().callbox_api_url}."}
+    if code == 200:
+        return {"ok": True, "message": "Liaison OK : signature acceptée par CallBoxAI."}
+    if code == 404:
+        return {"ok": False, "message": "CallBoxAI n'a pas encore l'adresse GET /sante (contrat 1.1)."}
+    return {"ok": False, "message": _reason(code, data) or f"Réponse {code}"}
 
 
 def activation_payload(tenant, agent: PhoneAgent) -> dict:
@@ -692,7 +773,8 @@ def activation_payload(tenant, agent: PhoneAgent) -> dict:
 async def sync(db, tenant, agent: PhoneAgent) -> PhoneAgent:
     """PUT /agences/{id} : crée, met à jour ou coupe ; garde le numéro de renvoi et l'état renvoyés."""
     try:
-        code, data = await _callbox("PUT", f"/agences/{tenant.id}", activation_payload(tenant, agent))
+        before = agent.status
+        code, data = await _callbox("PUT", f"/agences/{tenant.id}", activation_payload(tenant, agent), tenant.id)
     except VoiceError as exc:
         agent.sync_error = str(exc)[:200]
         agent.status = "EN_PREPARATION" if agent.active else "OFF"
@@ -715,12 +797,28 @@ async def sync(db, tenant, agent: PhoneAgent) -> PhoneAgent:
         agent.message = (str(data.get("message") or "")[:300]) or None
         state = data.get("statut")
         agent.status = "OFF" if not agent.active else ("ACTIF" if state == "ACTIF" and agent.forward_number else "EN_PREPARATION")
+        if agent.status == "ACTIF" and before != "ACTIF":
+            _send_ready(tenant, agent)  # lot 171 : « Votre numéro de renvoi est prêt »
     await db.commit()
     return agent
 
 
+def _send_ready(tenant, agent: PhoneAgent) -> None:
+    from app.services.email_service import send_email
+
+    body = (f"Bonjour,\n\nBob au téléphone est prêt pour {tenant.name}.\n\nRenvoyez vos appels vers ce numéro : "
+            f"{agent.forward_number_text}\n\nChez votre opérateur, réglez un renvoi d'appel vers ce numéro : quand personne ne "
+            "décroche (après 4 sonneries), quand la ligne est occupée, et en dehors de vos horaires d'ouverture. Votre "
+            "numéro ne change pas, et vous pouvez arrêter le renvoi à tout moment.\n\nAvant, vous pouvez essayer Bob dans "
+            f"votre navigateur : {_space_link()}\n\nBob au téléphone")
+    try:
+        send_email(to=tenant.email, subject="Bob au téléphone : votre numéro de renvoi est prêt", body=body)
+    except Exception:  # noqa: BLE001
+        logger.warning("Bob au téléphone : e-mail « numéro prêt » non envoyé")
+
+
 async def trial(tenant) -> str:
-    code, data = await _callbox("POST", f"/agences/{tenant.id}/essai", {})
+    code, data = await _callbox("POST", f"/agences/{tenant.id}/essai", {}, tenant.id)
     if code == 429:
         raise VoiceError("5 essais par jour au plus : réessayez demain.")
     if code != 200 or not str(data.get("url") or "").startswith("https://"):

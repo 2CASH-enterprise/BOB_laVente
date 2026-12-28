@@ -6,6 +6,7 @@ Lot 170 — « Bob au téléphone ».
 - /api/v1/superadmin/telephone : l'état de l'agent pour chaque agence.
 """
 import json
+import time as _time
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -29,7 +30,9 @@ admin = APIRouter(prefix="/api/v1/superadmin/telephone", tags=["superadmin"])
 
 async def _signed(request: Request, db: AsyncSession) -> tuple[dict, Tenant]:
     body = await request.body()
+    request.state.voix_start = _time.monotonic()
     if not va.verify(request.headers, body):
+        await va.log_exchange("IN", "POST", request.url.path, None, 401, 0, _why_refused(request.headers))
         raise HTTPException(401, detail="Signature invalide")
     try:
         payload = json.loads(body or b"{}")
@@ -41,16 +44,41 @@ async def _signed(request: Request, db: AsyncSession) -> tuple[dict, Tenant]:
     tenant = await db.get(Tenant, tenant_id)
     if tenant is None:
         raise HTTPException(404, detail="Agence inconnue")
+    request.state.voix_tenant = tenant.id  # lot 171 : lu avant tout commit (objet expiré ensuite)
     return payload, tenant
+
+
+def _why_refused(headers) -> str:
+    """Lot 171 — cause lisible d'un refus de signature, pour le journal (jamais la signature elle-même)."""
+    if not va.get_settings().bob_callbox_secret:
+        return "Secret absent côté Bob"
+    if headers.get("x-voix-version") != va.VERSION:
+        return "En-tête X-Voix-Version absent"
+    ts = headers.get("x-voix-horodatage") or ""
+    if not ts.isdigit():
+        return "Horodatage absent"
+    if abs(_time.time() - int(ts)) > va.TOLERANCE_S:
+        return "Horloge décalée de plus de 5 minutes"
+    return "Signature refusée (secret différent ?)"
+
+
+async def _done(request: Request, tenant, status: int, error: str | None = None) -> None:
+    start = getattr(request.state, "voix_start", None)
+    ms = int((_time.monotonic() - start) * 1000) if start else None
+    tenant_id = getattr(request.state, "voix_tenant", None)
+    await va.log_exchange("IN", "POST", request.url.path, tenant_id, status, ms, error)
 
 
 @router.post("/contexte")
 async def voice_context(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
     payload, tenant = await _signed(request, db)
     try:
-        return await va.context(db, tenant)
+        out = await va.context(db, tenant, caller=payload.get("appelant"))
     except LookupError:
+        await _done(request, tenant, 404, "Agent coupé")
         raise HTTPException(404, detail="Agent coupé")
+    await _done(request, tenant, 200)
+    return out
 
 
 @router.post("/outils/{name}")
@@ -60,8 +88,11 @@ async def voice_tool(name: str, request: Request, db: AsyncSession = Depends(get
     payload, tenant = await _signed(request, db)
     agent = await va.get_agent(db, tenant)
     if agent is None or not agent.active:
+        await _done(request, tenant, 404, "Agent coupé")
         raise HTTPException(404, detail="Agent coupé")
-    return await va.run_tool(db, tenant, name, payload)
+    out = await va.run_tool(db, tenant, name, payload)
+    await _done(request, tenant, 200, None if out["ok"] else f"Outil refusé : {out['erreur']}"[:160])
+    return out
 
 
 @router.post("/fin-appel")
@@ -70,7 +101,9 @@ async def voice_end(request: Request, db: AsyncSession = Depends(get_db)) -> dic
     try:
         call = await va.end_call(db, tenant, payload)
     except va.VoiceError as exc:
+        await _done(request, tenant, 422, str(exc))
         raise HTTPException(422, detail=str(exc))
+    await _done(request, tenant, 200)
     return {"ok": True, "id": str(call.id)}
 
 
@@ -138,7 +171,7 @@ async def phone_settings(payload: SettingsIn, user: CurrentUser = Depends(get_cu
     agent.display_name = payload.display_name.strip() or tenant.name[:80]
     agent.hours = _hours_in(payload.hours)
     agent.transfer_number, agent.transfer_name = transfer, (payload.transfer_name.strip() or None)
-    agent.whatsapp_text = payload.whatsapp_text.strip() or None
+    agent.whatsapp_text = va.speakable(payload.whatsapp_text)  # lot 171 : « 07 44 17 74 30 », bien prononcé
     await db.commit()
     if agent.active:
         await va.sync(db, tenant, agent)
@@ -200,6 +233,15 @@ async def phone_calls(filtre: str = "", user: CurrentUser = Depends(get_current_
     return {"calls": [va.call_view(c) for c in rows[:100]], "counts": counts}
 
 
+@space.get("/client/{customer_id}")
+async def phone_calls_of_customer(customer_id: uuid.UUID, user: CurrentUser = Depends(get_current_user),
+                                  db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 171 — fiche client multicanal : les appels décrochés par Bob pour ce client."""
+    rows = (await db.execute(select(PhoneCall).where(PhoneCall.tenant_id == user.tenant_id, PhoneCall.customer_id == customer_id,
+                                                     PhoneCall.ended_at.is_not(None)).order_by(PhoneCall.started_at.desc()).limit(50))).scalars().all()
+    return {"calls": [va.call_view(c) for c in rows]}
+
+
 @space.get("/appels/{call_id}")
 async def phone_call(call_id: uuid.UUID, user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
     call = await db.get(PhoneCall, call_id)
@@ -221,6 +263,24 @@ async def admin_list(_: CurrentSuperAdmin = Depends(need("shops.view")), db: Asy
                     "minutes_cap": agent.minutes_cap, "sync_error": agent.sync_error,
                     "synced_at": agent.synced_at.isoformat() if agent.synced_at else None})
     return {"agents": out, "connected": bool(va.get_settings().bob_callbox_secret)}
+
+
+@admin.get("/journal")
+async def admin_journal(_: CurrentSuperAdmin = Depends(need("tech.view")), db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 171 — 200 derniers échanges Bob ↔ CallBoxAI (jamais de contenu, de numéro ni de secret)."""
+    from app.models.phone_agent import CallboxExchange
+
+    rows = (await db.execute(select(CallboxExchange).order_by(CallboxExchange.at.desc()).limit(va.LOG_KEEP))).scalars().all()
+    names = {t.id: t.name for t in (await db.execute(select(Tenant).where(
+        Tenant.id.in_({r.tenant_id for r in rows if r.tenant_id})))).scalars().all()} if rows else {}
+    return {"rows": [{"at": r.at.isoformat() if r.at else None, "direction": r.direction, "method": r.method, "path": r.path,
+                      "tenant": names.get(r.tenant_id), "status": r.status, "ms": r.ms, "error": r.error} for r in rows],
+            "url": va.get_settings().callbox_api_url}
+
+
+@admin.post("/sante")
+async def admin_health(_: CurrentSuperAdmin = Depends(need("tech.view"))) -> dict:
+    return await va.health()
 
 
 @admin.post("/{tenant_id}/sync")

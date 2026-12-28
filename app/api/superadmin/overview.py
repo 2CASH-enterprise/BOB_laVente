@@ -32,6 +32,7 @@ ACTION_LABELS = {
     "PLAN_CHANGED_BY_ADMIN": "Plan changé",
     "PAID_UNTIL_CHANGED_BY_ADMIN": "Échéance changée (payé jusqu'au)",
     "BILLING_PAYER_CHANGED_BY_ADMIN": "Payeur de l'abonnement changé",
+    "BOB_PLAN_CHANGED_BY_ADMIN": "Canaux de Bob changés",  # lot 171
     "QUOTA_RECHARGED_BY_ADMIN": "Recharge de conversations ajoutée",
     "COMMISSION_CHANGED_BY_ADMIN": "Commission changée",
     "TENANT_SUSPENDED_BY_ADMIN": "Boutique suspendue",

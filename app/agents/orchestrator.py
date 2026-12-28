@@ -159,6 +159,9 @@ def _history_to_anthropic_messages(history: list[Message]) -> list[dict]:
         elif msg.sender == MessageSender.SYSTEM and getattr(msg, "message_type", None) == "property_alert":
             # Lot 80 : l'alerte « nouveau bien » envoyée au client — Bob doit savoir de quel bien il parle s'il répond.
             messages.append({"role": "assistant", "content": msg.content})
+        elif msg.sender == MessageSender.SYSTEM and getattr(msg, "message_type", None) == "phone_call":
+            # Lot 171 — multicanal : Bob sur WhatsApp sait ce qui s'est dit au téléphone (sans le redemander).
+            messages.append({"role": "assistant", "content": "[Note interne, ne pas recopier] " + msg.content})
         # Autres SYSTEM : non inclus dans l'historique de dialogue
     return messages
 

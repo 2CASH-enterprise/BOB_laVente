@@ -33,6 +33,7 @@ from app.models.product import Product
 from app.models.superadmin_user import SuperAdminUser
 from app.models.tenant import Tenant, TenantPlan
 from app.schemas.superadmin import (
+    TenantBobPlanUpdate,
     PlatformStats,
     SuperAdminBootstrapRequest,
     SuperAdminLoginResponse,
@@ -254,6 +255,7 @@ async def _build_summary(db: AsyncSession, tenant: Tenant, current: CurrentSuper
     if full:
         summary.email, summary.plan, summary.phone, summary.paid_until = tenant.email, tenant.plan.value, tenant.phone, tenant.paid_until
         summary.billing_payer = tenant.billing_payer or "BOB"
+        summary.bob_plan = tenant.bob_plan or "MULTI"
         summary.product_count = await _product_count(db, tenant.id)
         summary.conversation_count_this_month = await _conversation_count_this_month(db, tenant.id)
     if figures:
@@ -367,6 +369,24 @@ async def update_billing_payer(
     if (tenant.billing_payer or "BOB") != payload.billing_payer:
         await _trace(db, current, tenant, "BILLING_PAYER_CHANGED_BY_ADMIN", tenant.billing_payer or "BOB", payload.billing_payer)
         tenant.billing_payer = payload.billing_payer
+    await db.commit()
+    return await _build_summary(db, tenant, current)
+
+
+@router.put("/tenants/{tenant_id}/bob-plan", response_model=TenantSummaryForAdmin)
+async def update_bob_plan(
+    tenant_id: UUID,
+    payload: TenantBobPlanUpdate,
+    current: CurrentSuperAdmin = Depends(need("shops.billing")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lot 171 — canaux de Bob compris : multicanal (par défaut) ou un seul canal."""
+    tenant = await db.get(Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Tenant introuvable")
+    if (tenant.bob_plan or "MULTI") != payload.bob_plan:
+        await _trace(db, current, tenant, "BOB_PLAN_CHANGED_BY_ADMIN", tenant.bob_plan or "MULTI", payload.bob_plan)
+        tenant.bob_plan = payload.bob_plan
     await db.commit()
     return await _build_summary(db, tenant, current)
 

@@ -38,6 +38,8 @@ class TenantResponse(BaseModel):
     brand_url: str | None = None
     # Lot 73 e — photo de profil WhatsApp Business (barre latérale), si elle existe.
     logo_url: str | None = None
+    # Lot 171 — canaux de Bob compris dans l'abonnement et disponibles (WHATSAPP, PHONE) : l'espace s'adapte.
+    channels: list[str] | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -69,10 +71,13 @@ async def get_my_tenant(
 
     from app.services import brand
 
+    from app.services import channels
+
     house = brand.of(tenant)
     return TenantResponse.model_validate(tenant).model_copy(update={
         "bob_status": bob_pause.status(tenant).as_dict(), "logo_url": profile_url(tenant.id), "brand": house,
-        "brand_url": f"{brand.espace_base()}/dashboard/" if house else None})
+        "brand_url": f"{brand.espace_base()}/dashboard/" if house else None,
+        "channels": sorted(c for c in channels.LIVE if c in channels.included(tenant))})
 
 
 @router.put("/me/profile", response_model=TenantResponse, dependencies=[Depends(require_role("ADMIN"))])
@@ -873,6 +878,22 @@ async def _onboarding(db: AsyncSession, tenant: Tenant) -> dict:
         {"key": "test", "label": "Tester Bob", "tab": "integrations",
          "hint": "Écrivez à votre numéro WhatsApp depuis un autre téléphone, comme un client.", "done": has_conversation},
     ]
+    from app.services import channels
+
+    if not channels.enabled(tenant, "WHATSAPP") and "WHATSAPP" not in channels.included(tenant) \
+            and channels.enabled(tenant, "PHONE"):
+        # Lot 171 — agence « téléphone seul » : pas d'étape WhatsApp, l'activation du téléphone à la place.
+        from sqlalchemy import func as _f
+
+        from app.models.phone_agent import PhoneAgent, PhoneCall
+
+        agent = (await db.execute(select(PhoneAgent).where(PhoneAgent.tenant_id == tenant.id))).scalar_one_or_none()
+        calls = (await db.execute(select(_f.count()).select_from(PhoneCall).where(PhoneCall.tenant_id == tenant.id))).scalar_one()
+        steps[0] = {"key": "phone", "label": "Activer Bob au téléphone", "tab": "telephone",
+                    "hint": "Vos horaires, puis le renvoi d'appel chez votre opérateur : Bob décroche quand vous ne pouvez pas.",
+                    "done": bool(agent and agent.active)}
+        steps[-1] = {"key": "test", "label": "Essayer Bob au téléphone", "tab": "telephone",
+                     "hint": "Appelez votre numéro quand vous êtes occupé, ou essayez-le dans le navigateur.", "done": calls > 0}
     done = sum(1 for s in steps if s["done"])
     return {"steps": steps, "done": done, "total": len(steps), "hidden": tenant.onboarding_hidden_at is not None,
             "show": tenant.onboarding_hidden_at is None and done < len(steps)}

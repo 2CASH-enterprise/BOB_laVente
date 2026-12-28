@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     immo100_call_phone: str = ""  # lot 163 : numéro Immo100 affiché (ligne OVH), signé dans l'e-mail après un appel
     # Lot 170 — « Bob au téléphone » (contrat Bob ↔ CallBoxAI v1) : secret partagé « voix-v1 » (vide = coupé) et API.
     bob_callbox_secret: str = ""
-    callbox_api_url: str = "https://callbox-ai.com/api/bob"
+    callbox_api_url: str = "https://api.callbox-ai.com/api/bob"
     phone_minutes_cap: int = 300  # plafond provisoire par agence et par mois (fixé avec les prix)
     immo100_instagram_url: str = ""
     # Lot 140 b — domaine propre d'Immo100 (ex. https://immo100.fr). Vide : pages sous agenc-ai.com/immo100/. Rempli :

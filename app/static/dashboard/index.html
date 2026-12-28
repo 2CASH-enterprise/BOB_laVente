@@ -268,6 +268,7 @@
   #login-screen button:hover, #signup-screen button:hover, #mfa-screen button:hover, #forgot-screen button:hover, #reset-screen button:hover { background: var(--accent-fill-hover); }
   #login-screen button:disabled, #forgot-screen button:disabled { opacity: 0.6; cursor: default; }
   #login-error, #signup-error, #mfa-error, #forgot-error, #reset-error { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .channel-off { display: none !important; }  /* lot 171 : canal non compris dans l'abonnement */
   /* Lot 41 — Premiers pas (accueil) */
   .onboarding { margin-bottom: 24px; }
   .plan-usage { margin-bottom: 24px; border-left: 4px solid var(--warning); }
@@ -1839,6 +1840,7 @@
 
     <section id="tab-bob" class="hidden">
       <template class="page-tip-src">La façon dont Bob vend : négociation, transmission à un humain, réponses aux objections et relances. Ce que Bob sait de votre boutique se règle dans la Base de connaissances.</template>
+      <div id="bob-channels" style="margin-bottom: 16px;"></div>  <!-- lot 171 : « Mes canaux » -->
       <p style="font-size: 13px; color: var(--muted); margin: 0 0 16px;">Activité : <strong id="business-type-label"></strong> <span style="font-size: 12px;">(pour la changer, contactez le support Bob)</span></p>
       <div style="display: flex; gap: 16px; flex-wrap: wrap;">
         <div class="card guided-card" style="max-width: 480px; flex: 1; min-width: 300px;" id="guided-flow-card">
@@ -3676,7 +3678,7 @@ function showTab(name) {
   if (name === "pige") showAssistant(assistantPane || "today");  // lots 81 et 146
   if (name === "telephone") showPhone(phonePane || "calls");  // lot 170
   if (name === "leads") loadLeads();  // lot 83
-  if (name === "bob") { if (currentBusinessType === "RESTAURANT") { loadFulfillment(); loadGuidedFlow(); } /* lot 106 : ni négociation, ni tutoiement ; lot 107 : boutons */ else if (!isRdvSector()) { loadNegotiationSettings(); loadAddressForm(); loadGuidedFlow(); loadFulfillment(); } if (isRdvSector()) loadGuidedFlow();  /* lots 96 à 98 : concession, agence, courtier */ if (currentBusinessType === "INSURANCE_BROKER") loadInsuranceProfile(); if (currentBusinessType === "REAL_ESTATE") loadRealEstateProfile(); if (currentBusinessType === "SOFTWARE") loadSoftwareProfile(); loadHandoffSettings(); loadStrategySettings(); loadFollowupSettings(); }
+  if (name === "bob") { loadChannels(); /* lot 171 */ if (currentBusinessType === "RESTAURANT") { loadFulfillment(); loadGuidedFlow(); } /* lot 106 : ni négociation, ni tutoiement ; lot 107 : boutons */ else if (!isRdvSector()) { loadNegotiationSettings(); loadAddressForm(); loadGuidedFlow(); loadFulfillment(); } if (isRdvSector()) loadGuidedFlow();  /* lots 96 à 98 : concession, agence, courtier */ if (currentBusinessType === "INSURANCE_BROKER") loadInsuranceProfile(); if (currentBusinessType === "REAL_ESTATE") loadRealEstateProfile(); if (currentBusinessType === "SOFTWARE") loadSoftwareProfile(); loadHandoffSettings(); loadStrategySettings(); loadFollowupSettings(); }
   if (name === "quotes") loadQuotes(currentQuoteView);  // lot 53
   if (name === "contracts") loadContracts(currentContractView);  // lot 55
   if (name === "complaints") loadComplaints(currentComplaintView);  // lot 57
@@ -3693,8 +3695,21 @@ async function loadTenant() {
     if (t.logo_url) setTenantAvatar(t.logo_url);  // lot 73 e : photo de profil WhatsApp
     renderBobStatus(t.bob_status);
     applyBrand(t);  // lot 148 : espace agence Immo100
+    applyChannels(t.channels);  // lot 171 : canaux de Bob compris dans l'abonnement
     if (currentBrand === "IMMO100" && !document.getElementById("tab-overview").classList.contains("hidden")) loadImmoHome();
   } catch (e) {}
+}
+
+// Lot 171 — canaux de Bob : chaque canal marche seul ou avec les autres. L'espace n'affiche que ceux qui sont compris.
+let bobChannels = null;
+function hasChannel(code) { return !bobChannels || bobChannels.includes(code); }
+function applyChannels(list) {
+  bobChannels = Array.isArray(list) ? list : null;
+  const tel = document.getElementById("nav-telephone");
+  if (tel) tel.classList.toggle("channel-off", !hasChannel("PHONE"));
+  const conv = document.querySelector('nav button[data-tab="conversations"]');
+  if (conv) conv.classList.toggle("channel-off", !hasChannel("WHATSAPP"));
+  if (typeof renderImmoBob === "function") renderImmoBob();
 }
 
 // Lot 51 — bandeau : Bob en pause (boutique suspendue, abonnement non renouvelé) ou échéance proche.
@@ -3880,7 +3895,7 @@ function renderHome(h) {
   // Lot 73 c : tant qu'aucun numéro n'est connecté, la première chose à faire est rappelée en haut de l'accueil.
   const immoBrand = typeof currentBrand !== "undefined" && currentBrand === "IMMO100";  // lot 148 e
   if (immoBrand) { immoWaConnected = h.whatsapp_connected; renderImmoBob(); }
-  const waBanner = h.whatsapp_connected === false && !immoBrand ? `<div class="home-wa-banner" id="home-wa-banner">
+  const waBanner = h.whatsapp_connected === false && !immoBrand && hasChannel("WHATSAPP") ? `<div class="home-wa-banner" id="home-wa-banner">
       <div><b>Connectez votre WhatsApp pour que Bob réponde à vos clients</b><span>C'est la première étape : quelques minutes, avec votre compte Facebook.</span></div>
       <button class="action" onclick="openWhatsAppCard()">Connecter WhatsApp</button></div>` : "";
   document.getElementById("home-root").innerHTML = waBanner + (h.example ? `<div class="example-ribbon"><span aria-hidden="true">👁</span><span>Exemple : voici à quoi ressemblera votre accueil quand Bob travaillera pour vous. Chiffres et clients fictifs.</span></div>` : "") + `
@@ -4501,6 +4516,11 @@ var immoWaConnected = null;
 function renderImmoBob() {
   const box = document.getElementById("immo-bob-box");
   if (!box) return;
+  if (!hasChannel("WHATSAPP")) {  // lot 171 : agence « téléphone seul »
+    box.innerHTML = `<strong style="font-size: 17px;">Bob au téléphone</strong>
+       <p>Bob décroche quand vous ne pouvez pas : il renseigne sur vos biens, fixe les visites et les estimations, et vous envoie un résumé de chaque appel.</p><button onclick="showTab('telephone')">Ouvrir</button>`;
+    return;
+  }
   box.innerHTML = immoWaConnected === false
     ? `<strong style="font-size: 17px;">Bob, l'assistant commercial de votre agence</strong>
        <p>Connectez votre WhatsApp : Bob répondra à vos clients 24 h/24. Quelques minutes, avec votre compte Facebook.</p><button onclick="openWhatsAppCard()">Connecter WhatsApp</button>`
@@ -5279,6 +5299,7 @@ async function openCustomer(id) {
 
   const c = await api(`/api/v1/customers/${id}`);
   currentCustomerId = c.id;
+  if (currentBusinessType === "REAL_ESTATE" && hasChannel("PHONE")) setTimeout(() => loadCustomerCalls(c.id), 0);  // lot 171
   currentCustomerName = c.display_name;
   const broker = currentBusinessType === "INSURANCE_BROKER";  // lot 64 : contrats et suivi du client
   const sourceTile = `<div class="card"><div class="value">${esc(c.acquisition_channel_label || acquisitionLabel(c.acquisition_source))}</div><div class="label">Source${c.acquisition_detail ? " : " + esc(c.acquisition_detail) : ""}</div></div>`;
@@ -5321,6 +5342,7 @@ async function openCustomer(id) {
       <ul class="appt-qualif" style="margin: 0;">${ficheItems(c.prospect, ["Prospect", "Téléphone", "Score commercial"])}</ul>
     </div>` : ""}
 
+    <div id="customer-calls"></div>  <!-- lot 171 : appels décrochés par Bob (fiche multicanal) -->
     ${broker ? `<div id="customer-insurance"><p class="loading-text">Chargement des contrats</p></div>` : ""}
 
     ${prefLines.length ? `
@@ -5968,7 +5990,7 @@ async function loadPhoneSettings() {
     ? `<div class="card"><h3 style="margin-top: 0;">Ne manquez plus un appel</h3><p style="font-size: 14px; line-height: 1.6;">Les appels arrivent pendant les visites, les rendez-vous, le soir. Bob décroche quand vous ne pouvez pas : il répond sur vos biens, fixe les visites et les estimations dans votre agenda, note les messages et vous envoie un résumé de chaque appel.</p><ul style="font-size: 14px; line-height: 1.7;"><li>Inclus dans votre abonnement : ${s.minutes_cap} minutes par mois.</li><li>Vous gardez votre numéro : un simple renvoi d'appel chez votre opérateur.</li><li>Il se présente comme l'assistant IA de l'agence et peut vous passer l'appel.</li></ul><button class="action" onclick="phoneToggle(true)">Activer Bob au téléphone</button></div>`
     : s.status === "ACTIF"
       ? `<div class="card"><div style="display: flex; justify-content: space-between; align-items: center;"><h3 style="margin: 0;">Bob décroche pour vous</h3>${phoneTag("Activé", "success")}</div><div style="margin-top: 14px; background: var(--panel-2); border-radius: var(--radius-sm); padding: 14px;"><div class="muted" style="font-size: 12.5px;">Renvoyez vos appels vers ce numéro</div><div style="font-size: 28px; font-weight: 800; margin: 4px 0;">${esc(s.forward_number_text)}</div><div style="font-size: 13.5px; line-height: 1.55;">Chez votre opérateur, réglez un renvoi d'appel vers ce numéro : quand personne ne décroche (après 4 sonneries), quand la ligne est occupée, et en dehors de vos horaires d'ouverture. Votre numéro ne change pas.</div></div><div style="display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;"><button class="action" onclick="phoneTrial()">Essayer dans le navigateur</button><button class="action secondary" onclick="phoneToggle(false)">Couper</button></div></div>`
-      : `<div class="card"><div style="display: flex; justify-content: space-between; align-items: center;"><h3 style="margin: 0;">Bob au téléphone</h3>${phoneTag(s.status === "ERREUR" ? "Nouvel essai en cours" : "En préparation", "warning")}</div><p style="font-size: 14px; line-height: 1.6;">${esc(s.message || "Votre numéro de renvoi est en cours d'attribution (en général sous 2 jours ouvrés). Nous vous prévenons dès qu'il est prêt. Vous pouvez déjà régler vos horaires.")}</p><button class="action secondary" onclick="phoneToggle(false)">Annuler l'activation</button></div>`;
+      : `<div class="card"><div style="display: flex; justify-content: space-between; align-items: center;"><h3 style="margin: 0;">Bob au téléphone</h3>${phoneTag(s.status === "ERREUR" ? "Nouvel essai en cours" : "En préparation", "warning")}</div><p style="font-size: 14px; line-height: 1.6;">${esc(s.message || "Votre numéro de renvoi est en cours d'attribution (en général sous 2 jours ouvrés). Nous vous prévenons dès qu'il est prêt. Vous pouvez déjà régler vos horaires.")}</p><div style="display: flex; gap: 8px; flex-wrap: wrap;"><button class="action" onclick="phoneTrial()">Essayer dans le navigateur</button><button class="action secondary" onclick="phoneToggle(false)">Annuler l'activation</button></div></div>`;
   const pct = Math.min(100, Math.round(100 * (s.minutes_used || 0) / Math.max(1, s.minutes_cap)));
   const usage = `<div class="card"><h3 style="margin-top: 0;">Ce mois-ci</h3><div style="display: flex; gap: 26px;"><div><b style="font-size: 26px;">${phoneNum(s.calls_month)}</b><div class="muted" style="font-size: 12.5px;">appels</div></div><div><b style="font-size: 26px;">${phoneNum(Math.round(s.minutes_used || 0))} min</b><div class="muted" style="font-size: 12.5px;">sur ${s.minutes_cap} incluses</div></div><div><b style="font-size: 26px;">${phoneNum(s.appointments_month)}</b><div class="muted" style="font-size: 12.5px;">rendez-vous pris</div></div></div><div style="height: 8px; border-radius: 999px; background: var(--track); margin-top: 12px;"><div style="width: ${pct}%; height: 8px; border-radius: 999px; background: var(--success);"></div></div><p class="muted" style="font-size: 12.5px;">Au-delà de ${s.minutes_cap} minutes, Bob donne votre numéro WhatsApp et vos horaires, puis raccroche, jusqu'au 1er du mois suivant.</p></div>`;
   const form = `<div class="card"><h3 style="margin-top: 0;">Réglages</h3><label class="label">Nom dit à l'accueil<input class="input" id="tel-name" maxlength="80" value="${esc(s.display_name || "")}"></label><div class="label" style="margin-top: 10px;">Horaires d'ouverture</div>${hoursRows}<label class="label" style="margin-top: 10px; display: block;">Passer l'appel à un conseiller (urgence ou demande de l'appelant)<input class="input" id="tel-transfer" maxlength="30" placeholder="06 12 34 56 78" value="${esc(s.transfer_number || "")}"></label><input class="input" id="tel-transfer-name" maxlength="80" placeholder="Prénom du conseiller (facultatif)" value="${esc(s.transfer_name || "")}" style="margin-top: 6px;"><p class="muted" style="font-size: 12.5px;">Aux heures d'ouverture seulement. Si personne ne décroche en 25 secondes, Bob reprend l'appel et prend un message.</p><label class="label">Numéro WhatsApp que Bob donne à voix haute<input class="input" id="tel-wa" maxlength="120" value="${esc(s.whatsapp_text || "")}"></label><div style="display: flex; justify-content: flex-end; margin-top: 12px;"><button class="action" onclick="phoneSave()">Enregistrer</button></div></div>`;
@@ -6030,6 +6052,46 @@ async function phoneTranscript(id) {
     box.innerHTML = `<div class="card" style="margin-top: 14px; font-size: 13.5px; line-height: 1.55;"><div style="display: flex; justify-content: space-between; gap: 8px;"><b>Transcription · ${esc(x.caller)}</b><span class="muted" style="font-size: 12px;">gardée 12 mois · aucun enregistrement audio</span></div><div style="margin-top: 8px;">${lines || '<span class="muted">Transcription vide.</span>'}</div></div>`;
     box.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (e) { toast(e.message, "error"); }
+}
+
+// --- Lot 171 : « Mes canaux » ----------------------------------------------------------------------------------------
+const CHANNEL_STATES = { ON: ["Activé", "success"], OFF: ["Compris · coupé", "muted"], NOT_INCLUDED: ["Non compris", "warning"], SOON: ["Bientôt", "info"] };
+async function loadChannels() {
+  const box = document.getElementById("bob-channels");
+  if (!box) return;
+  let v;
+  try { v = await api("/api/v1/tenants/me/channels"); } catch (e) { box.innerHTML = ""; return; }
+  const rows = v.channels.map((c) => {
+    const [label, tone] = CHANNEL_STATES[c.state] || ["", "muted"];
+    let btn = "";
+    if (c.state === "SOON" || c.state === "NOT_INCLUDED") btn = `<button class="action ${c.state === "SOON" ? "secondary" : ""}" onclick="requestChannel(${jsArg(c.code)})">${c.state === "SOON" ? "Être prévenu" : "Ajouter à mon abonnement"}</button>`;
+    else if (c.code === "PHONE") btn = `<button class="action secondary" onclick="showTab('telephone')">Réglages</button>`;
+    else if (c.togglable) btn = `<button class="action secondary" onclick="toggleChannel(${jsArg(c.code)}, ${jsArg(c.state !== "ON")})">${c.state === "ON" ? "Couper" : "Activer"}</button>`;
+    return `<div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border);"><div style="flex: 1;"><b>${esc(c.label)}</b><div class="muted" style="font-size: 13px;">${esc(c.description)}</div></div>${phoneTag(label, tone)}${btn}</div>`;
+  }).join("");
+  box.innerHTML = `<div class="card" style="max-width: 880px;"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap;"><h3 style="margin: 0;">Mes canaux</h3><span class="muted" style="font-size: 13px;">Abonnement : ${esc(v.plan_label)}</span></div>${rows}<p class="muted" style="font-size: 13px; margin: 12px 0 0; line-height: 1.55;">Chaque canal marche seul. Ensemble, ils partagent la même fiche client : un appel, puis un message WhatsApp de la même personne arrivent au même endroit, avec le même projet, sans redemander ce qui est déjà noté.</p></div>`;
+}
+async function toggleChannel(code, on) {
+  on = on === true || on === "true";
+  if (!on && !(await bobDialog({ title: "Couper Bob sur WhatsApp ?", message: "Les messages de vos clients arriveront toujours dans Conversations, mais Bob n'y répondra plus. Vous pourrez le réactiver ici.", confirmLabel: "Couper", danger: true }))) return;
+  try { await api(`/api/v1/tenants/me/channels/${encodeURIComponent(code)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) }); toast(on ? "Canal activé." : "Canal coupé."); loadChannels(); }
+  catch (e) { toast(e.message, "error"); }
+}
+async function requestChannel(code) {
+  try { const r = await api("/api/v1/tenants/me/channels/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel: code }) }); toast(r.message); }
+  catch (e) { toast(e.message, "error"); }
+}
+
+async function loadCustomerCalls(id) {
+  const box = document.getElementById("customer-calls");
+  if (!box) return;
+  let r;
+  try { r = await api(`/api/v1/telephone/client/${encodeURIComponent(id)}`); } catch (e) { return; }
+  if (!r.calls || !r.calls.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="card" style="margin-top: 14px;"><div class="label" style="font-weight: 600; margin-bottom: 6px;">Appels décrochés par Bob</div>${r.calls.map((x) => {
+    const when = x.started_at ? new Date(x.started_at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    return `<div style="display: grid; grid-template-columns: 150px 170px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px;"><span>${esc(when)}</span><span>${phoneTag(x.outcome_label, PHONE_TONES[x.outcome] || "muted")}</span><span>${esc(x.summary || "")}</span></div>`;
+  }).join("")}<p class="muted" style="font-size: 12px; margin: 8px 0 0;">Les transcriptions sont dans « Bob au téléphone ». Bob sur WhatsApp connaît le résumé du dernier appel.</p></div>`;
 }
 
 function showAssistant(name) {
@@ -6854,6 +6916,11 @@ var immoSiteShape = "FLOAT";
 function renderImmoSite() {
   const box = document.getElementById("immo-site-card");
   if (!box || !immoSite) return;
+  if (!hasChannel("WHATSAPP")) {  // lot 171
+    box.innerHTML = `<div><b style="font-size: 16px;">Bouton WhatsApp pour votre site</b>
+      <p class="immo-site-help">Bob sur WhatsApp n'est pas compris dans votre abonnement. Vous pouvez l'ajouter dans « Réglages de Bob », rubrique « Mes canaux ».</p></div>`;
+    return;
+  }
   if (!immoSite.connected) {
     box.innerHTML = `<div><b style="font-size: 16px;">Bouton WhatsApp pour votre site</b>
       <p class="immo-site-help">Connectez d'abord votre WhatsApp pour que Bob réponde aux visiteurs de votre site.</p>

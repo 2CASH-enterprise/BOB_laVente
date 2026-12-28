@@ -62,3 +62,19 @@ class PhoneCall(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # récapitulatif (ou urgent) envoyé
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+class CallboxExchange(Base):
+    """Lot 171 — journal des échanges Bob ↔ CallBoxAI (200 derniers) : jamais de contenu, de numéro ni de secret."""
+
+    __tablename__ = "callbox_exchanges"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    direction: Mapped[str] = mapped_column(String(4), nullable=False)  # OUT = Bob → CallBoxAI, IN = CallBoxAI → Bob
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    path: Mapped[str] = mapped_column(String(80), nullable=False)  # identifiants remplacés par « … »
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
+    status: Mapped[int | None] = mapped_column(Integer)
+    ms: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(String(160))

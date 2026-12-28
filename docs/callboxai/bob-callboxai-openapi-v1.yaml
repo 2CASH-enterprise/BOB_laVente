@@ -1,9 +1,20 @@
 openapi: 3.1.0
 info:
   title: Bob ↔ CallBoxAI, API v1 (agent téléphonique des agences immobilières)
-  version: 1.0.0
+  version: 1.1.0
   summary: Contrat entre Bob (assistant IA des agences, données et espace agence) et CallBoxAI (voix et ligne téléphonique).
   description: |
+    Version 1.1 du 28/12/2026 (lot 171 de Bob). Changements depuis la 1.0 :
+    - nouvelle adresse `GET /sante` chez CallBoxAI (bouton « Tester la liaison » du Super Admin de Bob) ;
+    - adresse de CallBoxAI confirmée : https://api.callbox-ai.com/api/bob ;
+    - voix : Retell (ligne OVH en SIP) pour la mise en service ; la voix « tout Mistral » est abandonnée, la téléphonie
+      SIP de Mistral étant réservée aux contrats entreprise et sans transfert vers un conseiller ;
+    - la signature du webhook de fin d'appel de Retell doit être vérifiée chez CallBoxAI avant le premier vrai numéro ;
+    - `/voix/contexte` peut renvoyer `client_connu` (projet déjà noté sur WhatsApp ou lors d'un appel précédent) :
+      l'agent s'en sert pour ne pas tout redemander, sans jamais le relire à l'appelant ;
+    - une agence peut avoir Bob au téléphone SEUL (sans WhatsApp) : `whatsapp_texte` est alors absent et la règle 6
+      ne s'applique pas.
+
     Version 1.0 du 28/12/2026, décisions de Thérèse du 28/12 :
     - CallBoxAI fait la VOIX et la LIGNE ; Bob garde les DONNÉES (biens, agenda, fiches projet, accords) et l'ESPACE
       AGENCE (immo100.fr/espace). Pas de second CRM ni de second agenda pour une agence Bob : CallBoxAI interroge Bob
@@ -11,9 +22,8 @@ info:
       agence, chaque agent fournit données et actions de serveur à serveur).
     - Appels ENTRANTS seulement. Bob décroche en DÉBORDEMENT : l'agence garde son numéro et le renvoie (non-réponse,
       occupé, hors horaires) vers le numéro que CallBoxAI lui attribue. Jamais d'appel sortant automatique.
-    - Voix : agent vocal de Mistral (Voxtral, API hébergée en Europe) ; ligne : SIP OVH. Option 2 retenue « dans un
-      premier temps », sous réserve d'un appel d'essai concluant ; sinon repli sur Retell (voix) + Mistral Small (cerveau,
-      « custom LLM »). Ce contrat ne dépend pas du fournisseur de voix.
+    - Voix : Retell, ligne SIP OVH (voir la 1.1 : la voix « tout Mistral » est abandonnée). Ce contrat ne dépend pas
+      du fournisseur de voix.
     - WhatsApp : l'agent DONNE le numéro WhatsApp de l'agence À VOIX HAUTE (choix « A »). Il n'envoie ni WhatsApp ni SMS.
     - Inclus dans l'abonnement Bob, avec un plafond mensuel de minutes par agence (`plafond_minutes_mois`, valeur
       provisoire 300, fixée avec les prix).
@@ -58,8 +68,8 @@ info:
     - CallBoxAI ne garde aucun audio. La transcription est gardée chez CallBoxAI 30 jours au plus après sa remise à Bob
       (`/voix/fin-appel` → 200), puis effacée ; Bob la garde 12 mois dans l'espace de l'agence (à inscrire dans la
       politique de confidentialité AVANT la mise en service).
-    - Mistral (voix et cerveau) traite l'audio et le texte en Europe, sans conservation ni entraînement (à confirmer dans
-      le contrat de traitement de Mistral) ; OVH porte la ligne.
+    - Le fournisseur de voix (Retell) et le modèle qui répond traitent l'audio et le texte pendant l'appel, sans
+      conservation de l'audio ni entraînement (à confirmer dans leurs contrats de traitement) ; OVH porte la ligne.
     - Aucune donnée d'une agence n'est visible d'une autre ; `agence_id` = identifiant Bob de l'agence, jamais deviné.
   contact:
     name: AgenC'AI
@@ -68,8 +78,8 @@ info:
 servers:
   - url: https://agenc-ai.com/bob/api/v1
     description: Bob (outils pendant l'appel, contexte, fin d'appel) — appelé par CallBoxAI
-  - url: https://callbox-ai.com/api/bob
-    description: CallBoxAI (activation, consommation, essai) — appelé par Bob. Adresse à confirmer par CallBoxAI.
+  - url: https://api.callbox-ai.com/api/bob
+    description: CallBoxAI (santé, activation, consommation, essai) — appelé par Bob.
 
 tags:
   - name: Chez CallBoxAI
@@ -177,6 +187,20 @@ components:
 
 paths:
   # ---------------------------------------------------------------- Chez CallBoxAI (appelés par Bob)
+  /sante:
+    get:
+      tags: [Chez CallBoxAI]
+      summary: Tester la liaison (v1.1) — signée, ne change rien
+      description: |
+        Vérifie la signature voix-v1 (corps vide) et répond 200. Sert au bouton « Tester la liaison » du Super Admin
+        de Bob. Ne renvoie aucune donnée d'agence ni aucun secret.
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      responses:
+        "200":
+          description: Liaison OK
+          content: {application/json: {schema: {type: object, required: [ok], properties: {ok: {type: boolean}, version: {type: string, example: "1.1"}}}}}
+        "401": {description: Signature invalide (detail lisible, sans secret)}
+
   /agences/{agence_id}:
     put:
       tags: [Chez CallBoxAI]
@@ -250,7 +274,8 @@ paths:
                   ouvert_maintenant: {type: boolean}
                   reouverture_texte: {type: [string, "null"], example: "demain à 9 h"}
                   adresse_texte: {type: [string, "null"]}
-                  whatsapp_texte: {type: [string, "null"], example: "04 78 12 34 56, le même numéro que celui que vous venez d'appeler"}
+                  whatsapp_texte: {type: [string, "null"], description: "Absent (null) si l'agence n'a pas Bob sur WhatsApp", example: "04 78 12 34 56, le même numéro que celui que vous venez d'appeler"}
+                  client_connu: {type: boolean, description: "v1.1 — l'appelant a déjà échangé avec l'agence ; ne rien lui relire, ne pas tout redemander"}
                   transfert_possible: {type: boolean, description: "Transfert permis maintenant (numéro et plage)"}
                   plafond_atteint: {type: boolean}
                   message_secours: {type: string, description: "Règle 9 : texte complet, sans IA"}
