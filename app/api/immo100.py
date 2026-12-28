@@ -357,6 +357,10 @@ class ReportIn(BaseModel):
     email: str = Field("", max_length=320)
     message: str = Field("", max_length=4000)
     website: str = Field("", max_length=200)
+    # Lot 169 — contenu illicite (DSA, article 16) : page visée, nom, déclaration de bonne foi.
+    page: str = Field("", max_length=600)
+    name: str = Field("", max_length=200)
+    good_faith: bool = False
 
 
 def _bad(field: str, message: str) -> HTTPException:
@@ -419,6 +423,8 @@ async def create_request(payload: RequestIn, request: Request, db: AsyncSession 
 async def create_report(payload: ReportIn, request: Request, db: AsyncSession = Depends(get_db),
                         rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
     await _limit(rate_limiter, request, "signalement", 5)
+    if payload.kind == "ILLEGAL":
+        return await _illegal_content(payload, db)
     agency = await _visible_agency(db, payload.agency)
     thanks = {"CLAIM": "Merci. L'équipe Immo100 vous contacte pour vérifier que vous êtes bien cette agence.",
               "REMOVAL": "Merci. Votre demande de retrait est transmise à l'équipe Immo100, qui vous répond par e-mail.",
@@ -433,6 +439,43 @@ async def create_report(payload: ReportIn, request: Request, db: AsyncSession = 
     await immo100.submit_report(db, agency, kind=payload.kind, email=email,
                                 message=immo100.clean_text(payload.message, 1000))
     return {"message": thanks[payload.kind]}
+
+
+async def _illegal_content(payload: ReportIn, db: AsyncSession) -> dict:
+    """Lot 169 — DSA, article 16 : signalement précis et motivé, accusé de réception par e-mail."""
+    from app.services import immo100_notices as notices
+
+    done = {"message": "Merci. Votre signalement est enregistré : vous recevez un accusé de réception par e-mail, "
+                       "puis la décision de l'équipe Immo100."}
+    if payload.website:
+        return done
+    agency = await immo100.by_slug(db, payload.agency) if payload.agency.strip() else None
+    page = notices.clean_page(payload.page) or (immo100.agency_url(agency) if agency is not None else None)
+    if page is None:
+        raise _bad("page", "Indiquez l'adresse de la page d'Immo100 concernée (elle commence par " + immo100.url() + ").")
+    if agency is None:
+        agency = await notices.agency_of_page(db, page)
+    explanation = immo100.clean_text(payload.message, 2000)
+    if not explanation or len(explanation) < 20:
+        raise _bad("message", "Expliquez pourquoi ce contenu est illicite (20 caractères au moins).")
+    name = immo100.clean_text(payload.name, 120)
+    if not name:
+        raise _bad("name", "Indiquez votre nom.")
+    email = immo100.clean_email(payload.email)
+    if not email:
+        raise _bad("email", "Indiquez une adresse e-mail valide, pour recevoir la décision.")
+    if not payload.good_faith:
+        raise _bad("good_faith", "Cochez la déclaration de bonne foi.")
+    report = await notices.submit(db, page_url=page, agency=agency, explanation=explanation, name=name, email=email)
+    return {**done, "reference": report.reference}
+
+
+@router.get("/immo100/signaler/", response_class=HTMLResponse, include_in_schema=False)
+async def report_page(request: Request, page: str = ""):
+    """Lot 169 — « Signaler un contenu » : lien en bas de toutes les pages d'Immo100 (page préremplie)."""
+    from app.services import immo100_notices as notices
+
+    return _moved(request) or _html(pages.report_page(notices.clean_page(page) or ""))
 
 
 @router.get("/api/v1/immo100/desinscription/{token}", response_class=HTMLResponse, include_in_schema=False)

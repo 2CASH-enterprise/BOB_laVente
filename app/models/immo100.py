@@ -110,19 +110,32 @@ class DirectoryRequest(Base):
 
 
 class DirectoryReport(Base):
-    """« Signaler une erreur », « Demander le retrait » ou « C'est mon agence » : traité par l'équipe."""
+    """« Signaler une erreur », « Demander le retrait », « C'est mon agence » ou (lot 169, DSA) « Signaler un contenu
+    illicite » : traité par l'équipe."""
 
     __tablename__ = "immo100_reports"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    agency_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_agencies.id", ondelete="CASCADE"),
-                                                 nullable=False, index=True)
-    kind: Mapped[str] = mapped_column(String(8), nullable=False)            # ERROR, REMOVAL, CLAIM
+    # Lot 169 : un contenu illicite peut être signalé sur une page qui n'est pas une fiche (bien, page de quartier…).
+    agency_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("immo100_agencies.id", ondelete="CASCADE"),
+                                                        nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)            # ERROR, REMOVAL, CLAIM, ILLEGAL
     message: Mapped[str | None] = mapped_column(Text)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     handled_by: Mapped[str | None] = mapped_column(String(120))
+    # Lot 169 — DSA, articles 16 et 17 : référence donnée à l'auteur, page visée, nom, déclaration de bonne foi,
+    # décision motivée (REMOVED, CORRECTED, NONE) et date du message de décision envoyé à l'agence.
+    reference: Mapped[str | None] = mapped_column(String(12), unique=True, index=True)
+    page_url: Mapped[str | None] = mapped_column(String(300))
+    name: Mapped[str | None] = mapped_column(String(120))
+    good_faith_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision: Mapped[str | None] = mapped_column(String(10))
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+    decision_basis: Mapped[str | None] = mapped_column(String(300))
+    decision_target: Mapped[str | None] = mapped_column(Text)
+    agency_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DirectoryImport(Base):

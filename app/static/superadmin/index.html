@@ -1973,19 +1973,60 @@ async function immoClaimRefuse(id) {
 async function loadImmoReports() {
   let r;
   try { r = await api("/api/v1/superadmin/immo100/reports"); } catch (e) { document.getElementById("immo-reports").innerHTML = `<p style="color: var(--danger);">${esc(e.message)}</p>`; return; }
-  document.getElementById("immo-reports").innerHTML = r.rows.length ? r.rows.map((x) => `
+  immoDecisions = r.decisions || {};
+  document.getElementById("immo-reports").innerHTML = r.rows.length ? r.rows.map((x) => x.kind === "ILLEGAL" ? immoIllegalRow(x) : `
     <div class="prereg-row">
-      <div class="prereg-row-head"><div><strong>${esc(x.kind_label)}</strong> · ${esc(x.agency.name)} · ${esc(x.agency.place)}
+      <div class="prereg-row-head"><div><strong>${esc(x.kind_label)}</strong> · ${esc(x.agency ? x.agency.name : "")} · ${esc(x.agency ? x.agency.place : "")}
         <div class="muted">${esc(x.email)} · ${new Date(x.created_at).toLocaleDateString("fr-FR")}</div></div>
         ${x.handled_at ? `<span class="badge muted">Traité${x.handled_by ? " · " + esc(x.handled_by) : ""}</span>` : '<span class="badge demo">À traiter</span>'}</div>
       ${x.message ? `<p class="muted" style="margin: 6px 0 0; font-size: 13px;">${esc(x.message)}</p>` : ""}
       <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
-        <a class="btn small-btn" href="${esc(x.agency.url)}" target="_blank" rel="noopener">Voir la fiche</a>
-        ${x.kind === "REMOVAL" && !x.agency.removed ? `<button class="btn small-btn" data-perm="immo100.edit" onclick="immoRemove(${jsArg(x.agency.id)}, ${jsArg(x.id)})">Retirer la fiche</button>` : ""}
-        ${x.agency.removed ? `<span class="badge inactive">Fiche retirée</span><button class="btn small-btn" data-perm="immo100.edit" onclick="immoRestore(${jsArg(x.agency.id)})">Remettre</button>` : ""}
+        ${x.agency ? `<a class="btn small-btn" href="${esc(x.agency.url)}" target="_blank" rel="noopener">Voir la fiche</a>` : ""}
+        ${x.agency && x.kind === "REMOVAL" && !x.agency.removed ? `<button class="btn small-btn" data-perm="immo100.edit" onclick="immoRemove(${jsArg(x.agency.id)}, ${jsArg(x.id)})">Retirer la fiche</button>` : ""}
+        ${x.agency && x.agency.removed ? `<span class="badge inactive">Fiche retirée</span><button class="btn small-btn" data-perm="immo100.edit" onclick="immoRestore(${jsArg(x.agency.id)})">Remettre</button>` : ""}
         ${x.handled_at ? "" : `<button class="btn small-btn" data-perm="immo100.edit" onclick="immoReportDone(${jsArg(x.id)})">Marquer comme traité</button>`}
       </div>
     </div>`).join("") : '<p class="muted">Aucun signalement.</p>';
+}
+
+// Lot 169 — DSA, articles 16 et 17 : un contenu illicite se clôt par une décision motivée (auteur + agence prévenus).
+let immoDecisions = {};
+function immoIllegalRow(x) {
+  const decided = x.decision
+    ? `<div class="muted" style="margin-top: 8px; font-size: 13px;"><strong>${esc(x.decision_label)}</strong>${x.handled_by ? " · " + esc(x.handled_by) : ""} · Motif : ${esc(x.decision_reason)}${x.decision_basis ? " · Fondement : " + esc(x.decision_basis) : ""}${x.decision_target ? " · Contenu visé : " + esc(x.decision_target) : ""}${x.agency_notified ? " · Agence prévenue" : ""}</div>`
+    : `<div class="immo-decision" data-perm="immo100.edit" style="margin-top: 10px; display: grid; gap: 8px;">
+        <select id="dec-${esc(x.id)}">${Object.entries(immoDecisions).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("")}</select>
+        <textarea id="dec-reason-${esc(x.id)}" rows="2" maxlength="2000" placeholder="Motif de la décision (envoyé à l'auteur du signalement)"></textarea>
+        <input id="dec-target-${esc(x.id)}" maxlength="2000" placeholder="Contenu retiré ou corrigé (si retrait ou correction)">
+        <input id="dec-basis-${esc(x.id)}" maxlength="300" placeholder="Fondement : loi ou article des CGU d'Immo100 (si retrait ou correction)">
+        <div><button class="btn primary small-btn" onclick="immoDecide(${jsArg(x.id)})">Enregistrer la décision</button></div>
+      </div>`;
+  return `<div class="prereg-row">
+      <div class="prereg-row-head"><div><strong>${esc(x.kind_label)}</strong> · ${esc(x.reference || "")}${x.agency ? " · " + esc(x.agency.name) : ""}
+        <div class="muted">${esc(x.name || "")} · ${esc(x.email)} · ${new Date(x.created_at).toLocaleDateString("fr-FR")}</div></div>
+        ${x.decision ? '<span class="badge muted">Décision envoyée</span>' : '<span class="badge demo">À décider</span>'}</div>
+      ${x.message ? `<p class="muted" style="margin: 6px 0 0; font-size: 13px;">${esc(x.message)}</p>` : ""}
+      <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
+        ${x.page_url ? `<a class="btn small-btn" href="${esc(x.page_url)}" target="_blank" rel="noopener">Voir la page</a>` : ""}
+        ${x.agency && !x.agency.removed ? `<button class="btn small-btn" data-perm="immo100.edit" onclick="immoRemoveOnly(${jsArg(x.agency.id)})">Retirer la fiche</button>` : ""}
+      </div>${decided}
+    </div>`;
+}
+
+async function immoDecide(id) {
+  const value = (k) => (document.getElementById(`${k}-${id}`) || {}).value || "";
+  const body = { decision: value("dec"), reason: value("dec-reason"), target: value("dec-target"), basis: value("dec-basis") };
+  try {
+    const r = await api(`/api/v1/superadmin/immo100/reports/${id}/decision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    toast(r.agency_notified ? "Décision envoyée à l'auteur du signalement et à l'agence." : "Décision envoyée à l'auteur du signalement.");
+    loadImmoReports(); loadImmo100();
+  } catch (e) { toast(e.message, "error"); }
+}
+
+async function immoRemoveOnly(agencyId) {
+  if (!(await saConfirm("Retirer cette fiche de l'annuaire ?", "Elle disparaît du site. Enregistrez ensuite la décision motivée.", { confirmLabel: "Retirer", danger: true }))) return;
+  try { await api(`/api/v1/superadmin/immo100/agencies/${agencyId}/remove`, { method: "POST" }); toast("Fiche retirée."); loadImmoReports(); }
+  catch (e) { toast(e.message, "error"); }
 }
 
 async function immoRemove(agencyId, reportId) {

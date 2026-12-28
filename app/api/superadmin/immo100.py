@@ -245,13 +245,22 @@ async def set_phone(agency_id: UUID, payload: PhoneIn, db: AsyncSession = Depend
 
 @router.get("/reports")
 async def reports(db: AsyncSession = Depends(get_db), _: CurrentSuperAdmin = Depends(VIEW)) -> dict:
-    rows = (await db.execute(select(DirectoryReport, DirectoryAgency).join(
+    rows = (await db.execute(select(DirectoryReport, DirectoryAgency).outerjoin(  # lot 169 : page hors fiche
         DirectoryAgency, DirectoryAgency.id == DirectoryReport.agency_id).order_by(
         DirectoryReport.handled_at.is_not(None), DirectoryReport.created_at.desc()).limit(200))).all()
+    from app.services import immo100_notices as notices
+
     return {"rows": [{"id": str(r.id), "kind": r.kind, "kind_label": immo100.REPORT_KINDS[r.kind], "email": r.email,
                       "message": r.message, "created_at": r.created_at.isoformat() if r.created_at else None,
                       "handled_at": r.handled_at.isoformat() if r.handled_at else None, "handled_by": r.handled_by,
-                      "agency": _row(a)} for r, a in rows]}
+                      "agency": _row(a) if a is not None else None,
+                      # Lot 169 — DSA : référence, page, nom, décision motivée
+                      "reference": r.reference, "page_url": r.page_url, "name": r.name,
+                      "decision": r.decision, "decision_label": notices.DECISIONS.get(r.decision or ""),
+                      "decision_reason": r.decision_reason, "decision_basis": r.decision_basis,
+                      "decision_target": r.decision_target,
+                      "agency_notified": r.agency_notified_at is not None} for r, a in rows],
+            "decisions": notices.DECISIONS}
 
 
 @router.post("/reports/{report_id}/done")
@@ -259,10 +268,35 @@ async def report_done(report_id: UUID, db: AsyncSession = Depends(get_db), admin
     report = await db.get(DirectoryReport, report_id)
     if report is None:
         raise HTTPException(404, detail="Signalement introuvable")
+    if report.kind == "ILLEGAL":  # lot 169 : jamais sans décision motivée
+        raise HTTPException(409, detail="Un signalement de contenu illicite se clôt par une décision motivée.")
     if report.handled_at is None:
         report.handled_at, report.handled_by = datetime.now(timezone.utc), await _name(db, admin)
         await db.commit()
     return {"ok": True}
+
+
+class DecisionIn(BaseModel):
+    decision: str = Field("", max_length=10)
+    reason: str = Field("", max_length=2000)
+    basis: str = Field("", max_length=300)
+    target: str = Field("", max_length=2000)
+
+
+@router.post("/reports/{report_id}/decision")
+async def report_decision(report_id: UUID, payload: DecisionIn, db: AsyncSession = Depends(get_db),
+                          admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+    """Lot 169 — DSA, articles 16 et 17 : décision motivée, envoyée à l'auteur du signalement et à l'agence."""
+    from app.services import immo100_notices as notices
+
+    report = await db.get(DirectoryReport, report_id)
+    if report is None:
+        raise HTTPException(404, detail="Signalement introuvable")
+    try:
+        return await notices.decide(db, report, decision=payload.decision, reason=payload.reason, basis=payload.basis,
+                                    target=payload.target, who=await _name(db, admin))
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
 
 
 @router.post("/agencies/{agency_id}/remove")

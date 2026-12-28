@@ -41,7 +41,8 @@ MIN_SALES = 5
 CALC_MIN_SALES = 10  # lot 161 : fourchette du simulateur à partir de 10 ventes
 CALC_SURFACE = (9, 1000)
 PROJECTS = {"ACHAT": "Acheter", "LOCATION": "Louer", "VENTE": "Vendre (estimation)", "AUTRE": "Autre question"}
-REPORT_KINDS = {"ERROR": "Signaler une erreur", "REMOVAL": "Demander le retrait", "CLAIM": "C'est mon agence"}
+REPORT_KINDS = {"ERROR": "Signaler une erreur", "REMOVAL": "Demander le retrait", "CLAIM": "C'est mon agence",
+                "ILLEGAL": "Signaler un contenu illicite"}  # lot 169 : DSA, article 16
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}$")
 BOT_RE = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|curl|python|wget|headless", re.I)
 

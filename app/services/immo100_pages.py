@@ -320,6 +320,14 @@ def social_footer() -> str:
                    for label, link in immo100.social_links())
 
 
+def report_url(page: str | None = None) -> str:
+    """Lot 169 — « Signaler un contenu » (DSA, article 16), avec la page d'où l'on vient."""
+    from urllib.parse import quote
+
+    base = immo100.url("signaler/")
+    return f"{base}?page={quote(page, safe='')}" if page else base
+
+
 def layout(*, title: str, description: str, canonical: str, body: str, jsonld: list | None = None,
            robots: str = "index,follow", prev_url: str | None = None, next_url: str | None = None) -> str:
     ld = "".join(f'<script type="application/ld+json">{json.dumps(item, ensure_ascii=False)}</script>' for item in (jsonld or []))
@@ -348,7 +356,7 @@ def layout(*, title: str, description: str, canonical: str, body: str, jsonld: l
 <a class="skip" href="#contenu">Aller au contenu</a>
 {body}
 <footer class="end"><div class="wrap"><span>Immo100 est édité par AgenC'AI. Il ne vend pas de biens et ne touche aucune commission.</span>
-<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a>{social_footer()}</span></div></footer>
+<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a><a href="{e(report_url(canonical))}" rel="nofollow">Signaler un contenu</a>{social_footer()}</span></div></footer>
 </body>
 </html>"""
 
@@ -661,14 +669,19 @@ def _unreachable_panel(near: list) -> str:
             f'<p class="muted" style="margin:0 0 14px">Vous pouvez la contacter par ses moyens habituels.</p>{near_html}</aside>')
 
 
+GOOD_FAITH = "Je déclare de bonne foi que les informations de ce signalement sont exactes et complètes."
+
+
 def _claim_forms() -> str:
     kinds = "".join(f'<option value="{k}">{e(v)}</option>' for k, v in immo100.REPORT_KINDS.items() if k != "CLAIM")
     return f"""<div class="forms">
 <p style="margin:10px 0 0"><button type="button" class="linkbtn" data-open="report">Signaler une erreur ou demander le retrait</button></p>
 <form id="report" hidden novalidate>
 <label class="field">Votre demande<select name="kind">{kinds}</select></label>
+<div class="illegal" hidden><label class="field">Votre nom<input name="name" maxlength="120" autocomplete="name"></label></div>
 <label class="field">Votre e-mail<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
-<label class="field">Précisions<textarea name="message" maxlength="1000"></textarea></label>
+<label class="field"><span class="why-default">Précisions</span><span class="illegal" hidden>Pourquoi ce contenu est-il illicite ?</span><textarea name="message" maxlength="2000"></textarea></label>
+<div class="illegal" hidden><label class="check"><input type="checkbox" name="good_faith"><span>{e(GOOD_FAITH)}</span></label></div>
 <div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <button class="btn pine" type="submit">Envoyer</button><div class="msg" role="status" hidden></div></form></div>"""
 
@@ -678,7 +691,7 @@ SCRIPT = """<script>
   var API = %(api)s, SLUG = %(slug)s;
   function show(box, ok, text){ box.hidden = false; box.className = 'msg ' + (ok ? 'ok' : 'err'); box.textContent = text; }
   function data(form){ var o = {}; new FormData(form).forEach(function(v, k){ o[k] = v; });
-    var c = form.querySelector('[name=consent]'); if (c) o.consent = c.checked; return o; }
+    form.querySelectorAll('input[type=checkbox]').forEach(function(c){ o[c.name] = c.checked; }); return o; }
   function send(form, path, box, done){
     form.addEventListener('submit', function(ev){
       ev.preventDefault();
@@ -701,6 +714,12 @@ SCRIPT = """<script>
   });
   ['report'].forEach(function(id){
     var f = document.getElementById(id); if (!f) return;
+    var kind = f.querySelector('[name=kind]');
+    if (kind) kind.addEventListener('change', function(){  // lot 169 : contenu illicite (DSA) — nom et bonne foi
+      var on = kind.value === 'ILLEGAL';
+      f.querySelectorAll('.illegal').forEach(function(x){ x.hidden = !on; });
+      f.querySelectorAll('.why-default').forEach(function(x){ x.hidden = on; });
+    });
     send(f, 'signalements', f.querySelector('.msg'), function(){ f.querySelectorAll('input,textarea,select,button').forEach(function(x){ x.disabled = true; }); });
   });
   document.querySelectorAll('[data-open]').forEach(function(btn){
@@ -1121,6 +1140,29 @@ def agencies_page(agency: DirectoryAgency | None = None) -> str:
 
 FOCUS_FIND = """<script>document.querySelectorAll('a[href="#ma-fiche"]').forEach(function(a){a.addEventListener('click',function(ev){
 var q=document.getElementById('find-q');if(!q)return;ev.preventDefault();q.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){q.focus();},350);});});</script>"""
+
+
+def report_page(prefill: str = "") -> str:
+    """Lot 169 — DSA, article 16 : signaler un contenu illicite sur n'importe quelle page d'Immo100."""
+    crumb_html, _ = crumbs([("Immo100", immo100.url()), ("Signaler un contenu", None)])
+    body = f"""<div class="wrap">{header()}<main id="contenu" class="page">{crumb_html}
+<h1 class="d">Signaler un contenu illicite</h1><div class="prose" style="margin-top:18px;max-width:640px">
+<p>Une annonce, une photo ou un texte publié sur Immo100 vous semble contraire à la loi ? Décrivez-le ici. Une personne de l'équipe l'examine, sans outil automatique, et vous informe de sa décision par e-mail.</p>
+<p class="note">Pour une simple erreur sur une fiche (adresse, nom, agence fermée), utilisez plutôt le lien « Signaler une erreur ou demander le retrait » de la fiche. Les règles sont décrites dans les <a href="{e(immo100.url('cgu/'))}">conditions d'utilisation</a>, section « Signalement et modération des contenus ».</p></div>
+<form id="report" novalidate style="max-width:640px;margin-top:18px">
+<input type="hidden" name="kind" value="ILLEGAL">
+<label class="field">Page concernée<input name="page" type="url" maxlength="300" required value="{e(prefill)}" placeholder="{e(immo100.url('agence/…/'))}"></label>
+<label class="field">Pourquoi ce contenu est-il illicite ?<textarea name="message" maxlength="2000" required></textarea></label>
+<label class="field">Votre nom<input name="name" maxlength="120" required autocomplete="name"></label>
+<label class="field">Votre e-mail<input name="email" type="email" maxlength="255" required autocomplete="email"></label>
+<label class="check"><input type="checkbox" name="good_faith" required><span>{e(GOOD_FAITH)}</span></label>
+<div class="trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<button class="btn pine" type="submit">Envoyer le signalement</button><div class="msg" role="status" hidden></div></form>
+<p class="note" style="margin-top:18px;max-width:640px">Vos nom et e-mail servent seulement à traiter ce signalement ; ils sont effacés 12 mois après la décision (voir la <a href="{e(immo100.url('confidentialite/'))}">politique de confidentialité</a>).</p>
+</main></div>"""
+    script = SCRIPT % {"api": json.dumps(immo100.api_url()), "slug": json.dumps("")}
+    return layout(title="Signaler un contenu · Immo100", description="Signaler un contenu illicite publié sur Immo100.",
+                  canonical=immo100.url("signaler/"), body=body + script, robots="noindex,follow")
 
 
 def ranking_page() -> str:

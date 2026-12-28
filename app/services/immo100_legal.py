@@ -18,7 +18,7 @@ PUBLISHER = "EI-N.BAKOUBA KALJOP"
 def _links() -> dict:
     return {"{mentions}": immo100.url("mentions-legales/"), "{cgu}": immo100.url("cgu/"),
             "{confidentialite}": immo100.url("confidentialite/"), "{classement}": immo100.url("classement/"),
-            "{cgu_agencai}": "https://agenc-ai.com/legal/cgu.html"}
+            "{cgu_agencai}": "https://agenc-ai.com/legal/cgu.html", "{signaler}": immo100.url("signaler/")}
 
 
 MENTIONS = """### Éditeur
@@ -62,6 +62,9 @@ Les annonces sont publiées au nom et sous la responsabilité de chaque agence. 
 - Les logos, photos et textes des agences restent la propriété des agences.
 - Les autres marques citées appartiennent à leurs titulaires respectifs.
 
+### Point de contact (règlement européen sur les services numériques)
+Les autorités des États membres, la Commission européenne et les utilisateurs du site peuvent joindre Immo100 directement à l'adresse [contact@agenc-ai.com](mailto:contact@agenc-ai.com), en français ou en anglais. Pour signaler un contenu illicite, utilisez de préférence la page [« Signaler un contenu »]({signaler}).
+
 ### Données personnelles et cookies
 - Voir la [politique de confidentialité d'Immo100]({confidentialite}).
 - Le site n'utilise ni cookie publicitaire, ni outil de mesure d'audience, ni pixel de réseau social. Ses polices de caractères sont hébergées sur nos serveurs : aucune donnée n'est envoyée à Google ou à un autre tiers. Il garde seulement ce qui est nécessaire à son fonctionnement, par exemple la connexion à l'espace agence.
@@ -94,7 +97,7 @@ Immo100 ne garantit ni la réponse ni le délai de réponse de l'agence.
 
 **A4. Alertes « nouveaux biens ».** Elles sont envoyées par e-mail après confirmation de votre adresse, pendant 6 mois au plus. Chaque e-mail permet de les arrêter en un clic.
 
-**A5. Informations publiées.** Les annonces, les prix, les honoraires et les diagnostics sont fournis par les agences, sous leur responsabilité. Les fiches non revendiquées reprennent les données publiques de la base Sirene. Signalez une erreur avec le lien présent sur chaque fiche.
+**A5. Informations publiées.** Les annonces, les prix, les honoraires et les diagnostics sont fournis par les agences, sous leur responsabilité. Les fiches non revendiquées reprennent les données publiques de la base Sirene. Signalez une erreur avec le lien présent sur chaque fiche, et un contenu illicite avec la page [« Signaler un contenu »]({signaler}) (voir la section 3 bis).
 
 **A6. Ce qui est interdit :**
 - envoyer de fausses demandes ;
@@ -165,6 +168,15 @@ Une personne de l'équipe peut aussi l'appeler au numéro que l'agence publie, j
 - Immo100 n'est pas partie aux échanges ni aux contrats entre les particuliers et les agences.
 - Immo100 n'est pas responsable du contenu publié par les agences, mais retire promptement tout contenu manifestement illicite qui lui est signalé.
 
+### 3 bis. Signalement et modération des contenus
+- **Ce qui peut être signalé.** Tout contenu publié sur Immo100 que vous estimez illicite : annonce trompeuse ou discriminatoire, photo ou texte copié sans droit, information fausse sur une agence, etc. Le signalement se fait sur la page [« Signaler un contenu »]({signaler}), accessible en bas de chaque page, ou depuis le lien de la fiche concernée.
+- **Ce qu'il doit contenir.** L'adresse de la page, une explication de ce qui rend le contenu illicite, votre nom, votre adresse e-mail et une déclaration de bonne foi sur l'exactitude du signalement.
+- **Ce qui se passe ensuite.** Vous recevez un accusé de réception par e-mail, avec une référence. Une personne de l'équipe Immo100 examine le signalement avec soin et objectivité, sans outil automatique, dans les meilleurs délais.
+- **Les décisions possibles.** Le contenu peut être retiré, la fiche peut être corrigée, ou le signalement peut rester sans suite. L'auteur du signalement reçoit la décision et son motif par e-mail. Quand le contenu d'une agence vérifiée est retiré ou corrigé, l'agence reçoit un message qui précise le contenu visé, le motif, le fondement (la loi ou un article de ces conditions) et ses recours.
+- **Recours.** L'auteur du signalement comme l'agence peuvent contester une décision en répondant à l'e-mail reçu : une autre personne de l'équipe la réexamine. Ils peuvent aussi saisir le juge compétent.
+- **Abus.** Immo100 peut ne plus traiter les signalements d'une personne qui en envoie de manière répétée sans fondement.
+- Immo100 ne fait aucune modération automatique des contenus et n'utilise aucun outil de détection automatique.
+
 ### 4. Droit applicable
 Ces conditions sont soumises au droit français. En cas de litige, une solution amiable est recherchée en priorité, en écrivant à [contact@agenc-ai.com](mailto:contact@agenc-ai.com)."""
 
@@ -179,7 +191,7 @@ Responsable du traitement : AgenC'AI, éditeur d'Immo100 (identité dans les [me
 | **Simulateur de prix** : type de bien et surface | Afficher un ordre de grandeur | Aucune : le calcul se fait dans votre navigateur | Rien n'est transmis ni enregistré |
 | **Recherche « Que cherchez-vous ? »** : le texte que vous écrivez | En tirer vos critères, par une lecture de Mistral AI | Intérêt légitime (répondre à votre recherche) | Non conservé (1 heure au plus en mémoire) |
 | **Alerte « nouveaux biens »** : e-mail, critères, dates d'accord, de confirmation et d'envoi | Vous envoyer les nouveaux biens qui correspondent | Votre consentement (case cochée, puis lien de confirmation) | 6 mois au plus ; effacée tout de suite si vous l'arrêtez, après 7 jours si elle n'est pas confirmée |
-| **Signalement ou demande de retrait** : e-mail, message | Corriger ou retirer une fiche | Intérêt légitime | 12 mois après son traitement |
+| **Signalement, demande de retrait ou signalement de contenu illicite** : e-mail, message ; pour un contenu illicite, nom, page visée, déclaration de bonne foi et décision | Corriger ou retirer une fiche | Intérêt légitime | 12 mois après son traitement |
 | **Revendication d'une fiche** : prénom, nom, fonction, e-mail professionnel, téléphone (facultatif), date d'accord, code (seule son empreinte est gardée) ou justificatif | Vérifier que vous représentez l'agence, ouvrir son espace | Intérêt légitime, puis exécution du contrat | Justificatif : 30 jours après la décision. Demande non terminée : 7 jours. Demande refusée : 12 mois. Demande acceptée : le temps de l'espace |
 | **Fiches des agences** : données publiques Sirene ; puis informations ajoutées par l'agence vérifiée | Tenir l'annuaire | Intérêt légitime ; exécution du contrat pour la fiche vérifiée | Tant que l'agence figure dans Sirene ou garde sa fiche |
 | **Contact des agences** : adresse e-mail publiée sur le site de l'agence (jamais devinée, vérifiée par l'équipe), site, historique des invitations (dates d'envoi, visites de la page personnalisée, lettre, appel) | Transmettre les demandes ; inviter l'agence à revendiquer sa fiche (au plus 3 e-mails, une lettre, un appel par une personne) | Intérêt légitime, avec opposition en un clic | 3 ans après le dernier échange ; l'opposition est gardée tant que nécessaire |
