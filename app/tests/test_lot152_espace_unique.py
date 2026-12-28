@@ -195,7 +195,7 @@ async def test_espace_endpoint(client, db_session, site, monkeypatch):
 
 
 def test_dashboard_markup():
-    assert 'const IMMO_NAV_ORDER = ["overview", "immo100", "immokit", "leads", "conversations", "pige", "communication",' in HTML
+    assert 'const IMMO_NAV_ORDER = ["overview", "immo100", "immokit", "leads", "conversations", "pige", "telephone", "communication",' in HTML
     assert '<section id="tab-communication" class="hidden">' in HTML and 'if (name === "communication") loadCommunication();' in HTML
     assert 'comBtn.dataset.tab = "communication"' in HTML
     home = HTML[HTML.index("async function loadImmoHome()"):HTML.index("// Lot 60 — page Rapports")]

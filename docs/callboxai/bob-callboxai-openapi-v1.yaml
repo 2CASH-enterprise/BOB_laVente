@@ -1,0 +1,379 @@
+openapi: 3.1.0
+info:
+  title: Bob ↔ CallBoxAI, API v1 (agent téléphonique des agences immobilières)
+  version: 1.0.0
+  summary: Contrat entre Bob (assistant IA des agences, données et espace agence) et CallBoxAI (voix et ligne téléphonique).
+  description: |
+    Version 1.0 du 28/12/2026, décisions de Thérèse du 28/12 :
+    - CallBoxAI fait la VOIX et la LIGNE ; Bob garde les DONNÉES (biens, agenda, fiches projet, accords) et l'ESPACE
+      AGENCE (immo100.fr/espace). Pas de second CRM ni de second agenda pour une agence Bob : CallBoxAI interroge Bob
+      pendant l'appel et lui renvoie le résumé à la fin (même principe que Naomy, décision du 23/12 : un seul espace
+      agence, chaque agent fournit données et actions de serveur à serveur).
+    - Appels ENTRANTS seulement. Bob décroche en DÉBORDEMENT : l'agence garde son numéro et le renvoie (non-réponse,
+      occupé, hors horaires) vers le numéro que CallBoxAI lui attribue. Jamais d'appel sortant automatique.
+    - Voix : agent vocal de Mistral (Voxtral, API hébergée en Europe) ; ligne : SIP OVH. Option 2 retenue « dans un
+      premier temps », sous réserve d'un appel d'essai concluant ; sinon repli sur Retell (voix) + Mistral Small (cerveau,
+      « custom LLM »). Ce contrat ne dépend pas du fournisseur de voix.
+    - WhatsApp : l'agent DONNE le numéro WhatsApp de l'agence À VOIX HAUTE (choix « A »). Il n'envoie ni WhatsApp ni SMS.
+    - Inclus dans l'abonnement Bob, avec un plafond mensuel de minutes par agence (`plafond_minutes_mois`, valeur
+      provisoire 300, fixée avec les prix).
+
+    ## Signature « voix-v1 » (dans les deux sens)
+    Secret partagé `BOB_CALLBOX_SECRET` (64 caractères aléatoires, jamais dans un dépôt, un journal ou une conversation ;
+    ajouté au serveur avec `read -s`). Chaque requête porte :
+    - `X-Voix-Version: 1`
+    - `X-Voix-Horodatage` : secondes Unix ; refusé à plus de 5 minutes d'écart ;
+    - `X-Voix-Signature: sha256=<hex>` = HMAC-SHA256(secret, "<horodatage>.<corps brut>") ; corps vide pour un GET ;
+      comparaison à temps constant. 401 sinon.
+    Aucun autre secret ne transite. Les numéros de téléphone n'apparaissent jamais dans les journaux (masqués « •• 0099 »).
+
+    ## Délais
+    Les outils de Bob répondent en moins de 1,5 s (objectif 0,5 s) ; CallBoxAI abandonne à 3 s et l'agent dit
+    « Je n'arrive pas à le vérifier pour l'instant, je transmets votre demande à l'agence » puis appelle `message_agence`.
+    Les autres requêtes : 10 s.
+
+    ## Règles imposées à l'agent (x-regles), non négociables
+    1. Première phrase, mot pour mot (`accueil` de `/voix/contexte`) : « Bonjour, {nom_affiche}. Je suis Bob,
+       l'assistant IA de l'agence. Cet appel est transcrit par écrit pour préparer la suite avec l'agence. Que puis-je
+       faire pour vous ? » (AI Act, article 50 ; information RGPD). Jamais d'enregistrement audio.
+    2. Il ne prétend jamais être une personne. À « vous êtes un robot ? » : « Oui, je suis une intelligence
+       artificielle. Je peux vous passer un conseiller ou prendre un message. »
+    3. Prix, honoraires, loyers, DPE : SEULEMENT les textes renvoyés par les outils (`prix_texte`, `details`), lus tels
+       quels. Aucune estimation de bien, aucun taux, aucune mensualité, aucune capacité d'emprunt, aucune remise.
+    4. Location : ne demande jamais rien sur l'origine, la nationalité, la religion, la santé, la situation familiale ;
+       pièces du dossier = seulement la liste renvoyée par `/voix/contexte` (`pieces_location`).
+    5. Un conseiller : sur demande de l'appelant, ou si l'appel est urgent (sinistre, fuite, porte bloquée, colère) :
+       transfert vers `transfert.numero` dans les plages `transfert.plages` ; sinon, ou si personne ne décroche après
+       25 s, retour à l'appelant et `message_agence`.
+    6. WhatsApp : « Vous pouvez aussi écrire à l'agence sur WhatsApp au {whatsapp_texte} ; l'assistant vous y
+       répond à toute heure, avec les photos des biens. » Une fois par appel, vers la fin, si `whatsapp_texte` existe.
+    7. Rappel par l'agence : seulement après la question exacte `question_rappel` et un « oui » clair ; alors
+       `accord_rappel`. Numéro masqué : demander le numéro, le relire chiffre par chiffre.
+    8. Durée : 10 minutes au plus ; à 9 minutes, proposer un message ou un rendez-vous et conclure.
+    9. Plafond du mois atteint (`/voix/contexte` → `plafond_atteint`) ou Bob injoignable : message court sans IA
+       (`message_secours`), puis fin d'appel. Jamais de file d'attente.
+    10. Aucun appel sortant, aucun SMS, aucun WhatsApp, aucune « relance » depuis CallBoxAI pour une agence Bob.
+
+    ## Données
+    - CallBoxAI ne garde aucun audio. La transcription est gardée chez CallBoxAI 30 jours au plus après sa remise à Bob
+      (`/voix/fin-appel` → 200), puis effacée ; Bob la garde 12 mois dans l'espace de l'agence (à inscrire dans la
+      politique de confidentialité AVANT la mise en service).
+    - Mistral (voix et cerveau) traite l'audio et le texte en Europe, sans conservation ni entraînement (à confirmer dans
+      le contrat de traitement de Mistral) ; OVH porte la ligne.
+    - Aucune donnée d'une agence n'est visible d'une autre ; `agence_id` = identifiant Bob de l'agence, jamais deviné.
+  contact:
+    name: AgenC'AI
+    email: contact@agenc-ai.com
+
+servers:
+  - url: https://agenc-ai.com/bob/api/v1
+    description: Bob (outils pendant l'appel, contexte, fin d'appel) — appelé par CallBoxAI
+  - url: https://callbox-ai.com/api/bob
+    description: CallBoxAI (activation, consommation, essai) — appelé par Bob. Adresse à confirmer par CallBoxAI.
+
+tags:
+  - name: Chez CallBoxAI
+    description: Appelés par Bob quand l'agence active, modifie ou coupe l'agent téléphonique.
+  - name: Chez Bob
+    description: Appelés par CallBoxAI pendant et après un appel.
+
+components:
+  parameters:
+    Horodatage: {name: X-Voix-Horodatage, in: header, required: true, schema: {type: string, pattern: "^[0-9]{10}$"}}
+    Signature: {name: X-Voix-Signature, in: header, required: true, schema: {type: string, pattern: "^sha256=[0-9a-f]{64}$"}}
+    Version: {name: X-Voix-Version, in: header, required: true, schema: {type: string, const: "1"}}
+    AgenceId: {name: agence_id, in: path, required: true, schema: {type: string, format: uuid}}
+
+  schemas:
+    Plage:
+      type: object
+      required: [jour, debut, fin]
+      properties:
+        jour: {type: integer, minimum: 0, maximum: 6, description: "0 = lundi … 6 = dimanche"}
+        debut: {type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$", example: "09:00"}
+        fin: {type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$", example: "12:30"}
+
+    Activation:
+      type: object
+      required: [actif, nom_affiche, horaires, fuseau, url_bob, plafond_minutes_mois]
+      properties:
+        actif: {type: boolean, description: "false = l'agent ne décroche plus (message_secours seulement), le numéro est gardé 30 jours"}
+        nom_affiche: {type: string, maxLength: 80, example: "Agence du Parc", description: "Nom dit à l'accueil"}
+        ville: {type: string, maxLength: 80, example: "Lyon"}
+        horaires: {type: array, items: {$ref: "#/components/schemas/Plage"}, description: "Ouverture de l'agence (pour dire quand elle rouvre)"}
+        fuseau: {type: string, const: "Europe/Paris"}
+        transfert:
+          type: [object, "null"]
+          description: null = pas de transfert, message seulement
+          properties:
+            numero: {type: string, pattern: "^\\+33[1-9][0-9]{8}$", description: "Numéro du conseiller (E.164)"}
+            plages: {type: array, items: {$ref: "#/components/schemas/Plage"}}
+        url_bob: {type: string, const: "https://agenc-ai.com/bob/api/v1/voix"}
+        plafond_minutes_mois: {type: integer, minimum: 0, example: 300}
+        voix: {type: string, default: "fr_marie_neutral", description: "Identifiant de voix chez le fournisseur ; française de France"}
+
+    ActivationReponse:
+      type: object
+      required: [statut]
+      properties:
+        statut: {type: string, enum: [ACTIF, EN_PREPARATION, COUPE]}
+        numero_renvoi: {type: [string, "null"], pattern: "^\\+33[1-9][0-9]{8}$", description: "Numéro vers lequel l'agence renvoie ses appels (null tant qu'EN_PREPARATION)"}
+        numero_renvoi_texte: {type: [string, "null"], example: "04 81 00 00 00"}
+        message: {type: [string, "null"], description: "Texte simple pour l'agence (ex. délai d'attribution du numéro)"}
+
+    Consommation:
+      type: object
+      required: [mois, appels, minutes, plafond_minutes_mois]
+      properties:
+        mois: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$"}
+        appels: {type: integer}
+        minutes: {type: number, description: "Minutes arrondies à la seconde supérieure, /60"}
+        plafond_minutes_mois: {type: integer}
+
+    Outil:
+      type: object
+      required: [agence_id, appel_id, arguments]
+      properties:
+        agence_id: {type: string, format: uuid}
+        appel_id: {type: string, maxLength: 64, description: "Identifiant CallBoxAI de l'appel (le même dans fin-appel)"}
+        appelant: {type: [string, "null"], pattern: "^\\+[1-9][0-9]{6,14}$", description: "Numéro présenté (E.164), null si masqué"}
+        arguments: {type: object}
+
+    OutilReponse:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        a_dire: {type: [string, "null"], description: "Phrase prête à dire quand elle est fournie (à lire telle quelle)"}
+        donnees: {type: object}
+        erreur: {type: [string, "null"], description: "Cause lisible si ok = false (l'agent la reformule, sans détail technique)"}
+
+    FinAppel:
+      type: object
+      required: [agence_id, appel_id, debut, duree_s, issue, resume]
+      properties:
+        agence_id: {type: string, format: uuid}
+        appel_id: {type: string, maxLength: 64}
+        appelant: {type: [string, "null"], pattern: "^\\+[1-9][0-9]{6,14}$"}
+        debut: {type: string, format: date-time}
+        duree_s: {type: integer, minimum: 0}
+        issue:
+          type: string
+          enum: [RDV_PRIS, RDV_DEMANDE, RAPPEL_DEMANDE, MESSAGE, RENSEIGNE, TRANSFERE, TRANSFERT_ECHOUE, RACCROCHE, HORS_SUJET, PLAFOND, ERREUR]
+        resume: {type: string, maxLength: 600, description: "3 phrases au plus, français simple, sans donnée sensible"}
+        projet: {type: [string, "null"], enum: [ACHAT, LOCATION, VENTE, GESTION, AUTRE, null]}
+        transcription:
+          type: array
+          maxItems: 400
+          items:
+            type: object
+            required: [role, texte]
+            properties:
+              role: {type: string, enum: [agent, appelant]}
+              texte: {type: string, maxLength: 2000}
+              t: {type: number, description: "Secondes depuis le début"}
+        outils: {type: array, items: {type: string}, description: "Noms des outils appelés, dans l'ordre"}
+        minutes_comptees: {type: number}
+
+paths:
+  # ---------------------------------------------------------------- Chez CallBoxAI (appelés par Bob)
+  /agences/{agence_id}:
+    put:
+      tags: [Chez CallBoxAI]
+      summary: Créer ou mettre à jour l'agent téléphonique d'une agence (idempotent)
+      description: |
+        Appelé quand l'agence active l'agent dans son espace, puis à chaque changement (horaires, transfert, nom).
+        CallBoxAI crée l'agent chez le fournisseur de voix et attribue un numéro OVH (SIP) à l'agence s'il n'en a pas.
+        Le numéro reste le même tant que l'agence ne coupe pas l'agent plus de 30 jours.
+      parameters: [{$ref: "#/components/parameters/AgenceId"}, {$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Activation"}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/ActivationReponse"}}}}
+        "401": {description: Signature invalide}
+        "422": {description: Champ invalide (detail = champ et message lisible)}
+    delete:
+      tags: [Chez CallBoxAI]
+      summary: Couper définitivement (fin d'abonnement, demande de l'agence)
+      description: L'agent ne décroche plus ; numéro libéré après 30 jours ; transcriptions effacées chez CallBoxAI sous 30 jours.
+      parameters: [{$ref: "#/components/parameters/AgenceId"}, {$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      responses:
+        "200": {description: Coupé}
+        "404": {description: Agence inconnue}
+
+  /agences/{agence_id}/consommation:
+    get:
+      tags: [Chez CallBoxAI]
+      summary: Minutes et appels du mois
+      parameters:
+        - {$ref: "#/components/parameters/AgenceId"}
+        - {name: mois, in: query, required: true, schema: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$"}}
+        - {$ref: "#/components/parameters/Version"}
+        - {$ref: "#/components/parameters/Horodatage"}
+        - {$ref: "#/components/parameters/Signature"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Consommation"}}}}
+
+  /agences/{agence_id}/essai:
+    post:
+      tags: [Chez CallBoxAI]
+      summary: Lien d'essai dans le navigateur (l'agence parle à son agent sans téléphone)
+      description: Lien à usage unique, valable 10 minutes, ouvert depuis l'espace agence. Minutes non comptées dans le plafond (5 essais par jour au plus).
+      parameters: [{$ref: "#/components/parameters/AgenceId"}, {$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, required: [url, expire_le], properties: {url: {type: string, format: uri}, expire_le: {type: string, format: date-time}}}}}
+        "429": {description: Trop d'essais aujourd'hui}
+
+  # ---------------------------------------------------------------- Chez Bob (appelés par CallBoxAI)
+  /voix/contexte:
+    post:
+      tags: [Chez Bob]
+      summary: Au décroché — accueil, règles du jour, état du plafond
+      description: |
+        Appelé au début de CHAQUE appel, avant la première phrase. Pas de donnée personnelle de l'appelant en retour.
+        Bob y applique l'abonnement : agence en pause ou plafond atteint → `plafond_atteint: true` (règle 9).
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [agence_id, appel_id], properties: {agence_id: {type: string, format: uuid}, appel_id: {type: string}, appelant: {type: [string, "null"]}}}}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accueil, ouvert_maintenant, plafond_atteint, message_secours, question_rappel, pieces_location]
+                properties:
+                  accueil: {type: string, description: "Première phrase, mot pour mot (règle 1)"}
+                  ouvert_maintenant: {type: boolean}
+                  reouverture_texte: {type: [string, "null"], example: "demain à 9 h"}
+                  adresse_texte: {type: [string, "null"]}
+                  whatsapp_texte: {type: [string, "null"], example: "04 78 12 34 56, le même numéro que celui que vous venez d'appeler"}
+                  transfert_possible: {type: boolean, description: "Transfert permis maintenant (numéro et plage)"}
+                  plafond_atteint: {type: boolean}
+                  message_secours: {type: string, description: "Règle 9 : texte complet, sans IA"}
+                  question_rappel: {type: string, example: "Acceptez-vous qu'un conseiller de l'agence vous rappelle à ce sujet ?"}
+                  pieces_location: {type: array, items: {type: string}}
+                  instructions: {type: string, description: "Consignes propres à l'agence (texte court, sans prix)"}
+        "404": {description: Agence inconnue ou agent coupé → message_secours générique}
+
+  /voix/outils/rechercher_biens:
+    post:
+      tags: [Chez Bob]
+      summary: Biens disponibles qui correspondent (5 au plus)
+      description: |
+        `arguments` : `transaction` (VENTE|LOCATION), `type_bien` (APPARTEMENT|MAISON|TERRAIN|LOCAL|PARKING), `lieu` (ville
+        ou quartier, avec les mots de l'appelant), `budget_max` (nombre, €), `pieces_min`, `surface_min`.
+        Jamais un logement classé G à louer (non décent depuis le 01/01/2025), jamais un bien vendu ou loué.
+        `donnees.biens[]` : `bien_id`, `titre_court` (« T3 de 68 m² rue Garibaldi »), `prix_texte` (« 320 000 €
+        honoraires inclus » ou « 1 150 € par mois charges comprises »), `quartier`.
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Outil"}}}}
+      responses: {"200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/OutilReponse"}}}}}
+
+  /voix/outils/fiche_bien:
+    post:
+      tags: [Chez Bob]
+      summary: Détail d'un bien, prêt à dire
+      description: |
+        `arguments.bien_id`. `donnees` : `titre_court`, `prix_texte`, `honoraires_texte`, `details` (surface, pièces,
+        étage, extérieur…), `dpe_texte` (« classe énergie D, classe climat C »), `charges_texte`, `disponible`.
+        `a_dire` résume en 2 phrases. Rien d'autre n'est dit sur le bien (règle 3).
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Outil"}}}}
+      responses: {"200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/OutilReponse"}}}}}
+
+  /voix/outils/creneaux:
+    post:
+      tags: [Chez Bob]
+      summary: Créneaux réellement libres (7 jours)
+      description: |
+        `arguments` : `type_rdv` (VISITE|ESTIMATION|AGENCE|APPEL), `jour` (AAAA-MM-JJ, facultatif), `moment`
+        (MATIN|APRES_MIDI|SOIR, facultatif). `donnees.creneaux[]` : `creneau` (« 2027-01-12T10:00 »), `libelle` (« mardi
+        12 janvier à 10 h »), 3 au plus. `donnees.en_ligne: false` = l'agence ne prend pas de rendez-vous en ligne :
+        prendre_rdv sans créneau (demande transmise). Ne jamais proposer un créneau qui ne vient pas de cet outil.
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Outil"}}}}
+      responses: {"200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/OutilReponse"}}}}}
+
+  /voix/outils/prendre_rdv:
+    post:
+      tags: [Chez Bob]
+      summary: Rendez-vous confirmé (avec créneau) ou demande transmise (sans)
+      description: |
+        `arguments` : `type_rdv`, `creneau` (valeur exacte de `creneaux`) OU `disponibilites` (mots de l'appelant),
+        `bien_id` (facultatif), `nom` (obligatoire), `telephone` (E.164 ; par défaut `appelant`), `email` (facultatif),
+        `notes`. `donnees.statut` : CONFIRME | DEMANDE_TRANSMISE ; `a_dire` = la phrase de confirmation exacte.
+        L'agence est prévenue comme pour un rendez-vous WhatsApp. Aucune confirmation SMS ni WhatsApp n'est envoyée.
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Outil"}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/OutilReponse"}}}}
+
+  /voix/outils/fiche_projet:
+    post:
+      tags: [Chez Bob]
+      summary: Ce que l'appelant dit de son projet (mêmes champs que sur WhatsApp)
+      description: |
+        `arguments` : `projet` (ACHAT|LOCATION|VENTE|GESTION, obligatoire) et seulement les champs réellement dits :
+        `type_bien`, `lieu`, `budget`, `delai` (MOINS_1_MOIS|UN_A_3_MOIS|PLUS_3_MOIS|NE_SAIT_PAS), `pieces_min`,
+        `surface_min`, `financement` (ACCORD_BANCAIRE|EN_COURS|COMPTANT|A_DEFINIR), `doit_vendre`, `meuble`
+        (MEUBLE|VIDE|INDIFFERENT), `garant` (GARANT|VISALE|AUCUN), `entree`, `adresse_bien`, `surface`, `pieces`,
+        `occupation` (LIBRE|LOUE|OCCUPE_PROPRIETAIRE), `dpe`, `motivation`, `criteres`, `nom`.
+        La fiche est rattachée au numéro `appelant` (ou au numéro donné). `a_dire` : la prochaine question utile, s'il y en a une.
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Outil"}}}}
+      responses: {"200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/OutilReponse"}}}}}
+
+  /voix/outils/accord_rappel:
+    post:
+      tags: [Chez Bob]
+      summary: Accord (ou refus, ou retrait) pour être rappelé par l'agence
+      description: |
+        `arguments` : `reponse` (OUI|NON|NE_PLUS_APPELER), `question` (texte exact posé = `question_rappel`),
+        `telephone` (E.164 ; par défaut `appelant`). Bob l'enregistre comme preuve (source INBOUND_CALL, valable un an,
+        preuve gardée 3 ans, lot 165) ; NE_PLUS_APPELER retire tout accord en cours. Refusé (ok=false) sans numéro.
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Outil"}}}}
+      responses: {"200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/OutilReponse"}}}}}
+
+  /voix/outils/message_agence:
+    post:
+      tags: [Chez Bob]
+      summary: Message laissé pour l'agence
+      description: |
+        `arguments` : `nom`, `telephone` (par défaut `appelant`), `objet` (30 caractères), `message` (500), `urgent`
+        (booléen : sinistre, fuite, porte bloquée…). Bob l'affiche dans l'espace agence et prévient par e-mail (tout de
+        suite si urgent).
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Outil"}}}}
+      responses: {"200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/OutilReponse"}}}}}
+
+  /voix/fin-appel:
+    post:
+      tags: [Chez Bob]
+      summary: Résumé de l'appel (idempotent par appel_id)
+      description: |
+        Envoyé dans la minute qui suit la fin de chaque appel, y compris PLAFOND et ERREUR. Nouvelle tentative 3 fois
+        (1, 5, 30 minutes) si Bob ne répond pas 200. Bob affiche l'appel dans l'espace agence (« Appels »), l'ajoute à la
+        conversation du client quand le numéro est connu, et prévient l'agence par e-mail (récapitulatif, jamais la
+        transcription complète dans l'e-mail).
+      parameters: [{$ref: "#/components/parameters/Version"}, {$ref: "#/components/parameters/Horodatage"}, {$ref: "#/components/parameters/Signature"}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/FinAppel"}}}}
+      responses:
+        "200": {description: Reçu (ou déjà reçu)}
+        "401": {description: Signature invalide}
+        "422": {description: Corps invalide}
+
+x-essai-avant-mise-en-service:
+  description: |
+    Avant la première agence, CallBoxAI fait un appel réel en français : ligne SIP OVH → agent vocal Mistral, sur
+    l'agence de test de Bob (contact+agencetest@agenc-ai.com). Critères :
+    - réponse de l'agent en moins de 1,2 s après la fin de la phrase de l'appelant (médiane sur 20 tours) ;
+    - l'appelant peut couper la parole à l'agent ;
+    - voix française naturelle, nombres et prix bien dits (« 320 000 euros », « T3 », « 68 mètres carrés ») ;
+    - transfert vers un mobile qui sonne et décroche (REFER OVH ou pont), et retour à l'agent si personne ne décroche ;
+    - coût réel mesuré par minute (voix + ligne).
+    Si un critère échoue : repli sur Retell (voix et ligne) + Mistral Small (cerveau, custom LLM), même contrat.
