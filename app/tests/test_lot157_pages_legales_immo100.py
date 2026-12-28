@@ -46,6 +46,6 @@ async def test_links_everywhere(client):
     claim = (ROOT / "services" / "immo100_pages.py").read_text(encoding="utf-8")
     assert "conditions d'utilisation d'Immo100</a> (partie « Agences »)" in claim
     privacy = (ROOT / "static" / "legal" / "privacy.html").read_text(encoding="utf-8")
-    assert privacy.count('href="https://immo100.fr/confidentialite/"') == 4 and "Dernière mise à jour : 25 décembre 2026" in privacy
+    assert privacy.count('href="https://immo100.fr/confidentialite/"') == 4 and "Dernière mise à jour : 28 décembre 2026" in privacy
     mentions = (ROOT / "static" / "legal" / "mentions-legales.html").read_text(encoding="utf-8")
     assert "EI-N.BAKOUBA KALJOP" in mentions and "entrepreneur individuel (EI)" not in mentions

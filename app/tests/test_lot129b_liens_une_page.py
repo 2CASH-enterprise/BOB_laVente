@@ -129,7 +129,7 @@ async def test_link_buttons_follow_contract_1_7_1_and_tokens_are_not_kept(client
 
 
 def test_the_page_itself():
-    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in PAGE and "Plus+Jakarta+Sans" in PAGE
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in PAGE and '<link href="../fonts/polices.css" rel="stylesheet">' in PAGE
     assert not re.search(r"\son[a-z]+=", PAGE)  # lot 70 : aucun attribut on…
     assert 'fetch(API + "/auth/magic"' in PAGE and "history.replaceState" in PAGE and "sessionStorage" in PAGE
     assert "localStorage" not in PAGE

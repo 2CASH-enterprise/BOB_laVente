@@ -12,10 +12,9 @@ from app.models.immo100 import DirectoryAgency
 from app.services import immo100
 from app.services.immo100_sirene import CITIES, all_zones
 
-FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
-         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-         '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;'
-         '12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">')
+def fonts() -> str:
+    """Lot 167 — polices hébergées par Immo100 (licence OFL) : aucune requête vers Google."""
+    return f'<link href="{immo100.asset_url("polices.css")}" rel="stylesheet">'
 
 CSS = """
 :root{--pine:#0A4F45;--pine-2:#0F6357;--leaf:#2FD16B;--leaf-ink:#0A2E28;--paper:#F5F8F6;--mist:#E7F0EB;--ink:#10221D;--text:#3F514B;--stone:#586A64;--line:#D5E0DA;--mint:#CBEBDA}
@@ -342,7 +341,7 @@ def layout(*, title: str, description: str, canonical: str, body: str, jsonld: l
 <link rel="icon" href="{e(immo100.asset_url('icone.svg'))}" type="image/svg+xml">
 <link rel="icon" href="{e(immo100.asset_url('icone-32.png'))}" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="{e(immo100.asset_url('apple-touch-icon.png'))}">
-{FONTS}
+{fonts()}
 <style>{CSS}</style>{ld}
 </head>
 <body>

@@ -64,11 +64,6 @@ def _og_tags(sector: str | None, url: str) -> str:
             f'<meta property="og:url" content="{escape(url)}">\n<meta name="twitter:card" content="summary_large_image">\n')
 
 
-def _set_cookie(response: Response, prospect: Prospect) -> None:
-    response.set_cookie(pros.COOKIE, prospect.code, max_age=pros.COOKIE_DAYS * 86400, httponly=True, samesite="lax",
-                        secure=get_settings().public_base_url.startswith("https"), path="/")
-
-
 _DEMO_PAGE = Path(__file__).resolve().parents[2] / "static" / "instant-demo" / "index.html"
 
 
@@ -77,7 +72,9 @@ async def demo_page(request: Request, secteur: str | None = None, p: str | None 
                     db: AsyncSession = Depends(get_db)) -> Response:
     """
     Lot 63 — la démo (avant le dossier statique /demo) : ouverte sur le secteur de l'adresse (?secteur=concession).
-    Avec ?p=CODE, c'est le lien personnel d'un prospect : clic noté (vrai navigateur seulement), code gardé 30 jours.
+    Avec ?p=CODE, c'est le lien personnel d'un prospect : clic noté (vrai navigateur seulement). Lot 167 : plus aucun
+    cookie de suivi ; la page garde ?p= et ?src= dans son adresse et les renvoie en en-têtes pendant la visite.
+    Elle ajoute « vu=1 » à son adresse : un rechargement ne compte pas un second clic sur un lien de publication.
     Un robot d'aperçu reçoit la même page avec le titre et le visuel du secteur.
     """
     from app.services import ad_links
@@ -87,20 +84,14 @@ async def demo_page(request: Request, secteur: str | None = None, p: str | None 
     facebook = ad_links.facebook_page_url()
     html = html.replace("__FACEBOOK_PAGE_URL__", escape(facebook) if facebook else "")
     prospect = await pros.record_click(db, p, request.headers.get("user-agent")) if p else None
-    ad_link = await ad_links.record_click(db, src, request.headers.get("user-agent"),
-                                          request.cookies.get(ad_links.COOKIE)) if src else None
+    seen = src if request.query_params.get("vu") == "1" else None
+    ad_link = await ad_links.record_click(db, src, request.headers.get("user-agent"), seen) if src else None
     sector = pros.sector_from_slug(secteur) or (prospect.sector if prospect is not None else None) or (
         ad_link.sector if ad_link is not None else None)
     if sector:
         url = pros.link(prospect.code, sector) if prospect is not None else pros.demo_url(sector)
         html = html.replace("</head>", _og_tags(sector, url) + "</head>", 1)
-    response = HTMLResponse(html, headers={"Cache-Control": "no-store"})
-    if prospect is not None and not pros.is_bot(request.headers.get("user-agent")):
-        _set_cookie(response, prospect)
-    if ad_link is not None:  # lot 82 : déjà filtré (robots, lien archivé)
-        response.set_cookie(ad_links.COOKIE, ad_link.code, max_age=ad_links.COOKIE_DAYS * 86400, httponly=True,
-                            samesite="lax", secure=get_settings().public_base_url.startswith("https"), path="/")
-    return response
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
 def contact_url(country: str | None = None) -> str | None:
@@ -161,7 +152,7 @@ async def software_trial_link(token: str, request: Request, db: AsyncSession = D
 @public_router.get("/audit/{code}", include_in_schema=False)
 async def prospect_audit_link(code: str, request: Request, db: AsyncSession = Depends(get_db)) -> Response:
     """
-    Lot 130 — lien personnel d'un restaurant : clic noté (vrai navigateur seulement), code gardé 30 jours, aperçu
+    Lot 130 — lien personnel d'un restaurant : clic noté (vrai navigateur seulement), sans cookie (lot 167), aperçu
     du visuel restaurant, puis WhatsApp chez Naomy avec « audit P-CODE » déjà écrit. Sans numéro Naomy : la démo.
     """
     prospect = await pros.record_click(db, code, request.headers.get("user-agent"))
@@ -187,10 +178,7 @@ async def prospect_audit_link(code: str, request: Request, db: AsyncSession = De
 <p style="color:#CFEDE2;margin:0 0 24px;">WhatsApp s'ouvre chez Naomy, d'AgenC'AI.</p>
 <a href="{escape(target)}" style="display:inline-block;background:#25D366;color:#111F18;font-weight:800;padding:14px 26px;border-radius:999px;text-decoration:none;">Ouvrir WhatsApp</a>
 </div></body></html>"""
-    response = HTMLResponse(page, headers={"Cache-Control": "no-store"})
-    if prospect is not None and not pros.is_bot(request.headers.get("user-agent")):
-        _set_cookie(response, prospect)
-    return response
+    return HTMLResponse(page, headers={"Cache-Control": "no-store"})  # lot 167 : sans cookie
 
 
 @public_router.get("/p/{code}", include_in_schema=False)

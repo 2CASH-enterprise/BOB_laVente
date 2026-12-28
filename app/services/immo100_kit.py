@@ -252,9 +252,9 @@ BADGE_HTML = ('<span style="display:inline-flex;align-items:center;gap:7px;font-
 
 
 def _page(title: str, size: str, body: str, background: str = "#F5F8F6") -> str:
-    from app.services.immo100_pages import FONTS
+    from app.services.immo100_pages import fonts
 
-    return (f'<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>{e(title)}</title>{FONTS}<style>'
+    return (f'<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>{e(title)}</title>{fonts()}<style>'
             f'@page{{size:{size};margin:0}}*{{box-sizing:border-box}}html,body{{margin:0;padding:0}}'
             f'body{{font-family:"Instrument Sans",system-ui,sans-serif;color:{INK};-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
             f'.d{{font-family:"Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.02em}}.sheet{{width:{size.split()[0]};height:{size.split()[1]};'

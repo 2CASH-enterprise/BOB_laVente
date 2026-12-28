@@ -11,8 +11,8 @@ CSP_REPORT_PATH = "/api/v1/monitoring/csp-report"
 CSP_DIRECTIVES = (
     ("default-src", "'self'"),
     ("script-src", "'self' 'unsafe-inline' https://connect.facebook.net"),
-    ("style-src", "'self' 'unsafe-inline' https://fonts.googleapis.com"),
-    ("font-src", "'self' data: https://fonts.gstatic.com"),
+    ("style-src", "'self' 'unsafe-inline'"),  # lot 167 : polices hébergées chez nous
+    ("font-src", "'self' data:"),
     ("img-src", "'self' data: blob: https:"),
     ("media-src", "'self' data: blob: https:"),
     ("connect-src", "'self' https://connect.facebook.net https://graph.facebook.com https://*.facebook.com"),

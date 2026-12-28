@@ -10,7 +10,7 @@ import re
 
 from app.services import immo100
 
-VERSION = "27 décembre 2026"
+VERSION = "28 décembre 2026"
 DRAFT = "Projet en cours de relecture juridique."
 PUBLISHER = "EI-N.BAKOUBA KALJOP"
 
@@ -64,7 +64,7 @@ Les annonces sont publiées au nom et sous la responsabilité de chaque agence. 
 
 ### Données personnelles et cookies
 - Voir la [politique de confidentialité d'Immo100]({confidentialite}).
-- Le site n'utilise ni cookie publicitaire ni outil de mesure d'audience. Il garde seulement ce qui est nécessaire à son fonctionnement, par exemple la connexion à l'espace agence.
+- Le site n'utilise ni cookie publicitaire, ni outil de mesure d'audience, ni pixel de réseau social. Ses polices de caractères sont hébergées sur nos serveurs : aucune donnée n'est envoyée à Google ou à un autre tiers. Il garde seulement ce qui est nécessaire à son fonctionnement, par exemple la connexion à l'espace agence.
 
 ### Droit applicable
 Ce site et ses mentions légales sont soumis au droit français. Pour toute question : [contact@agenc-ai.com](mailto:contact@agenc-ai.com)."""
@@ -201,8 +201,12 @@ Les e-mails d'Immo100 ne contiennent aucun pixel de suivi.
 
 Les transferts hors de l'Union européenne sont encadrés par les garanties du RGPD. Nous ne vendons aucune donnée et ne faisons pas de publicité ciblée.
 
-### Cookies
-Aucun cookie publicitaire ni outil de mesure d'audience. Seul ce qui est nécessaire est conservé, par exemple la connexion à l'espace agence.
+### Cookies et stockage dans le navigateur
+Immo100 n'utilise ni cookie publicitaire, ni outil de mesure d'audience, ni pixel de réseau social. Ses polices de caractères sont hébergées sur nos serveurs : aucune donnée n'est envoyée à Google ou à un autre tiers quand vous consultez le site. Nous gardons seulement ce qui est nécessaire au service ou que vous avez choisi :
+- la connexion à l'espace agence (et, si vous cochez « Rester connecté », un cookie protégé valable 15 jours après votre dernière visite) ;
+- vos préférences d'affichage dans l'espace agence, enregistrées dans votre navigateur.
+
+Ces éléments ne demandent pas votre accord. Vous pouvez les effacer à tout moment dans les réglages de votre navigateur.
 
 ### Vos droits
 Vous pouvez à tout moment, en écrivant à [contact@agenc-ai.com](mailto:contact@agenc-ai.com) :

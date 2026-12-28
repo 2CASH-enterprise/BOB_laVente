@@ -109,9 +109,9 @@ async def active_invitation(db, token: str | None, now: datetime | None = None):
 
 async def _invited_prospect(db, request):
     from app.models.prospect import Prospect
-    from app.services.prospection import COOKIE
+    from app.services.prospection import visit_code
 
-    code = (request.cookies.get(COOKIE) or "").strip().lower() if request is not None else ""
+    code = visit_code(request)  # lot 167 : code du lien de la visite (en-tête), plus de cookie
     if not code or len(code) > 32:
         return None
     prospect = (await db.execute(select(Prospect).where(Prospect.code == code))).scalar_one_or_none()

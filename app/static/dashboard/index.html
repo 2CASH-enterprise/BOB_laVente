@@ -39,9 +39,7 @@
 <meta name="apple-mobile-web-app-title" content="Bob">
 <link rel="icon" href="../brand/bob-favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="../brand/bob-32.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="../fonts/polices.css" rel="stylesheet">
 <script>
   // Thème appliqué AVANT l'affichage (pas de flash blanc en mode sombre) : choix mémorisé sur
   // cet appareil, sinon le réglage du téléphone ou de l'ordinateur.
@@ -2569,9 +2567,22 @@ var signupState = { step: 1, businessType: null, team: null, options: null };
 const SIGNUP_STEPS = ["Votre activité", "Votre équipe", "Votre entreprise", "Vous", "Vérification de votre email"];
 function signupSteps() { return signupState.options && signupState.options.team_available ? [1, 2, 3, 4, 5] : [1, 3, 4, 5]; }
 
+// Lot 167 — plus de cookie de suivi : un lien d'inscription peut porter ?p= (prospect) ou ?src= (publication) ;
+// le code part en en-tête avec l'inscription, rien n'est gardé dans le navigateur.
+function visitHeaders() {
+  const out = {};
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const p = (params.get("p") || "").trim(), src = (params.get("src") || "").trim();
+    if (/^[a-z0-9-]{1,48}$/i.test(p)) out["X-Bob-Prospect"] = p;
+    if (/^[a-z0-9-]{1,48}$/i.test(src)) out["X-Bob-Source"] = src;
+  } catch (e) { /* adresse illisible */ }
+  return out;
+}
+
 async function loadSignupOptions() {
   if (signupState.options) return;
-  const o = await fetch(API_BASE + "/api/v1/auth/signup-options").then((r) => r.json());
+  const o = await fetch(API_BASE + "/api/v1/auth/signup-options", { headers: visitHeaders() }).then((r) => r.json());
   signupState.options = o;
   // Lot 138 — seulement les secteurs ouverts (ou celui d'une invitation) ; aucun : « Bob arrive bientôt ».
   document.getElementById("signup-activity").innerHTML = o.business_types.length ? o.business_types
@@ -2695,7 +2706,7 @@ async function signup() {
   try {
     const res = await fetch(API_BASE + "/api/v1/auth/register-tenant", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...visitHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -4440,12 +4451,7 @@ function applyBrand(t) {
   }
   if (!on) return;
   const site = (t.brand_url || "").replace(/\/espace\/dashboard\/?$/, "");
-  if (!document.getElementById("immo-fonts")) {
-    const link = document.createElement("link");
-    link.id = "immo-fonts"; link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap";
-    document.head.appendChild(link);
-  }
+  // Lot 167 : Bricolage Grotesque et Instrument Sans sont dans ../fonts/polices.css (hébergées par AgenC'AI).
   document.querySelectorAll("img[data-immo-icon]").forEach((img) => { img.src = (onImmoHost() ? "" : site) + "/static/icone.svg"; });
   document.title = "Immo100 · Espace agence";
   const nav = document.querySelector(".sidebar nav");

@@ -84,7 +84,7 @@ async def test_the_audit_link_counts_the_click_and_opens_naomy(client, db_sessio
     bot = await client.get("/audit/k7p2qx", headers={"user-agent": "WhatsApp/2.23"})
     assert bot.status_code == 200 and "prospection-restaurant.jpg" in bot.text and "Diagnostic gratuit" in bot.text
     r = await client.get("/audit/K7P2QX", headers=BROWSER)
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-store" and "bob_p" in r.headers.get("set-cookie", "")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store" and "set-cookie" not in r.headers  # lot 167
     assert 'content="0;url=https://wa.me/33780841269?text=audit%20P-K7P2QX"' in r.text and "noindex" in r.text
     p = (await db_session.execute(select(Prospect).where(Prospect.code == "k7p2qx")
                                   .execution_options(populate_existing=True))).scalar_one()

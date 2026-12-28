@@ -28,8 +28,8 @@ async def test_html_pages_carry_a_report_only_policy(client):
     assert page.status_code == 200
     policy = page.headers["content-security-policy-report-only"]
     assert "content-security-policy" not in page.headers
-    for needed in ["default-src 'self'", "https://connect.facebook.net", "https://fonts.googleapis.com",
-                   "https://fonts.gstatic.com", "img-src 'self' data: blob: https:", "object-src 'none'",
+    for needed in ["default-src 'self'", "https://connect.facebook.net", "font-src 'self' data:",
+                   "img-src 'self' data: blob: https:", "object-src 'none'",
                    "frame-ancestors 'none'", f"report-uri {CSP_REPORT_PATH}"]:
         assert needed in policy, needed
     api = await client.get("/api/v1/integrations/meta-catalog/login-config")

@@ -42,12 +42,12 @@ def _prospect(code, sector, **over):
     return Prospect(**values)
 
 
-async def _signup(client, email_code, sector, cookies=None, email=None):
+async def _signup(client, email_code, sector, cookies=None, email=None, headers=None):
     email = email or f"s{uuid.uuid4().hex[:8]}@l138.ci"
     client.cookies.clear()
     for k, v in (cookies or {}).items():
         client.cookies.set(k, v)
-    r = await client.post("/api/v1/auth/register-tenant", json={**SIGNUP, "owner_email": email, "business_type": sector,
+    r = await client.post("/api/v1/auth/register-tenant", headers=headers or {}, json={**SIGNUP, "owner_email": email, "business_type": sector,
                                                                "verification_code": await email_code(email)})
     client.cookies.clear()
     return r
@@ -138,8 +138,8 @@ async def test_an_invited_prospect_can_sign_up_in_its_closed_sector(client, db_s
     db_session.add_all([_prospect("inv001", "REAL_ESTATE", invited_at=datetime.now(timezone.utc)),
                         _prospect("not001", "REAL_ESTATE")])
     await db_session.commit()
-    assert (await _signup(client, email_code, "REAL_ESTATE", {pros.COOKIE: "not001"})).status_code == 403
-    assert (await _signup(client, email_code, "REAL_ESTATE", {pros.COOKIE: "inv001"})).status_code == 201
+    assert (await _signup(client, email_code, "REAL_ESTATE", headers={pros.HEADER: "not001"})).status_code == 403
+    assert (await _signup(client, email_code, "REAL_ESTATE", headers={pros.HEADER: "inv001"})).status_code == 201
 
 
 @pytest.mark.asyncio

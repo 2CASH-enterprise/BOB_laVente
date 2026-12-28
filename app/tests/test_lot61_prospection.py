@@ -137,8 +137,7 @@ async def test_personal_link_counts_people_not_previews(client, db_session):
     assert stored.click_count == 0 and stored.first_click_at is None  # l'aperçu de WhatsApp n'est pas un clic
     for url in (path, f"/demo/?p={p['code'].upper()}"):
         r = await client.get(url, headers={"User-Agent": BROWSER})
-        assert r.status_code == 200 and f"{pros.COOKIE}={p['code']}" in r.headers["set-cookie"]
-        assert "HttpOnly" in r.headers["set-cookie"] and "Max-Age=2592000" in r.headers["set-cookie"]
+        assert r.status_code == 200 and "set-cookie" not in r.headers  # lot 167 : plus de cookie de suivi
         assert "Testez votre propre vendeur IA WhatsApp" in r.text  # la page de démo elle-même
     await db_session.refresh(stored)
     assert stored.click_count == 2 and stored.first_click_at is not None
@@ -160,14 +159,13 @@ async def test_personal_link_counts_people_not_previews(client, db_session):
 async def test_demo_and_signup_are_attached(client, db_session, unique_email, email_code):
     headers = await _admin(client, db_session)
     p = await _prospect(client, headers, sector="INSURANCE_BROKER", email="cabinet@exemple.ci")
-    client.cookies.set(pros.COOKIE, p["code"])
-    demo = await client.post("/api/v1/demo/create", data={"company_name": "Cabinet K", "business_type": "INSURANCE_BROKER", "country": "CI"})
+    demo = await client.post("/api/v1/demo/create", headers={pros.HEADER: p["code"]},
+                             data={"company_name": "Cabinet K", "business_type": "INSURANCE_BROKER", "country": "CI"})
     assert demo.status_code == 200, demo.text
     stored = (await db_session.execute(select(Prospect).where(Prospect.code == p["code"]))).scalar_one()
     await db_session.refresh(stored)
     assert stored.demo_at is not None and str(stored.demo_tenant_id) == demo.json()["tenant_id"]
-    # Le compte créé depuis la démo, même sans le code (autre navigateur) : rattaché par la démo.
-    client.cookies.clear()
+    # Le compte créé depuis la démo, même sans le code : rattaché par la démo.
     demo_headers = {"Authorization": f"Bearer {demo.json()['demo_token']}"}
     promoted = await client.post("/api/v1/demo/promote", headers=demo_headers, json={
         "email": unique_email, "password": "supersecret123", "full_name": "Kouassi", "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11-2"})
@@ -178,12 +176,11 @@ async def test_demo_and_signup_are_attached(client, db_session, unique_email, em
     assert detail["stage"] == "SIGNED_UP" and [e["kind"] for e in detail["events"]][:3] == ["SIGNUP", "DEMO", "ADDED"]
     # Une deuxième démo, un deuxième compte avec le même lien : la première fois reste.
     first_demo, first_account = stored.demo_tenant_id, stored.tenant_id
-    client.cookies.set(pros.COOKIE, p["code"])
-    again = await client.post("/api/v1/demo/create", data={"company_name": "Cabinet K2", "business_type": "INSURANCE_BROKER", "country": "CI"})
-    await pros.attach(db_session, type("R", (), {"cookies": {pros.COOKIE: p["code"]}})(), uuid.UUID(again.json()["tenant_id"]), "SIGNUP")
+    again = await client.post("/api/v1/demo/create", headers={pros.HEADER: p["code"]},
+                              data={"company_name": "Cabinet K2", "business_type": "INSURANCE_BROKER", "country": "CI"})
+    await pros.attach(db_session, type("R", (), {"headers": {pros.HEADER: p["code"]}})(), uuid.UUID(again.json()["tenant_id"]), "SIGNUP")
     await db_session.refresh(stored)
     assert stored.demo_tenant_id == first_demo and stored.tenant_id == first_account
-    client.cookies.clear()
 
 
 @pytest.mark.asyncio
@@ -193,14 +190,12 @@ async def test_signup_attached_by_link_or_by_email(client, db_session, email_cod
     by_email = await _prospect(client, headers, company="Par l'email", phone="0707000003", email="Gerant@Boutique.ci")
     other = await _prospect(client, headers, company="Autre", phone="0707000004")
 
-    async def register(email):
-        return await client.post("/api/v1/auth/register-tenant", json={
+    async def register(email, code=None):
+        return await client.post("/api/v1/auth/register-tenant", headers={pros.HEADER: code} if code else {}, json={
             "company_name": "X", "country": "CI", "currency": "XOF", "owner_email": email,
             "verification_code": await email_code(email), "cgu_version": "2026-12-11-2", "owner_full_name": "A B", "owner_password": "supersecret123"})
 
-    client.cookies.set(pros.COOKIE, by_link["code"])
-    assert (await register(f"x{uuid.uuid4().hex[:6]}@l61.ci")).status_code == 201
-    client.cookies.clear()
+    assert (await register(f"x{uuid.uuid4().hex[:6]}@l61.ci", by_link["code"])).status_code == 201
     assert (await register("gerant@boutique.ci")).status_code == 201
     assert (await register(f"y{uuid.uuid4().hex[:6]}@l61.ci")).status_code == 201  # personne : rien n'est rattaché
     stages = {r["company"]: r["stage"] for r in (await client.get(API, headers=headers)).json()["prospects"]}
@@ -211,8 +206,8 @@ async def test_signup_attached_by_link_or_by_email(client, db_session, email_cod
 async def test_attach_never_breaks_a_signup(db_session):
     class Broken:
         @property
-        def cookies(self):
-            raise RuntimeError("cookies illisibles")
+        def headers(self):
+            raise RuntimeError("en-têtes illisibles")
 
     await pros.attach(db_session, Broken(), uuid.uuid4(), "SIGNUP")  # aucune exception
 

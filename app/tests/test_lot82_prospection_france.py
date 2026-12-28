@@ -108,19 +108,20 @@ async def test_visitors_counted_once_never_previews_then_demo_and_account(client
     code = (await client.post(LINKS, headers=headers, json={"name": "Groupe e-commerçants", "channel": "GROUP",
                                                              "sector": "ONLINE_STORE"})).json()["code"]
     preview = await client.get(f"/demo/?src={code}", headers={"User-Agent": "facebookexternalhit/1.1"})
-    assert preview.status_code == 200 and ad_links.COOKIE not in preview.cookies
+    assert preview.status_code == 200 and "set-cookie" not in preview.headers
     first = await client.get(f"/demo/?src={code}", headers={"User-Agent": BROWSER})
-    assert first.cookies.get(ad_links.COOKIE) == code and "commerce" in first.text.lower()
-    client.cookies.set(ad_links.COOKIE, code)
-    await client.get(f"/demo/?src={code}", headers={"User-Agent": BROWSER})  # même navigateur : pas recompté
+    # Lot 167 : plus aucun cookie ; la page garde le code dans son adresse et ajoute « vu=1 » (rechargement)
+    assert "set-cookie" not in first.headers and "commerce" in first.text.lower() and "X-Bob-Source" in first.text
+    await client.get(f"/demo/?src={code}&vu=1", headers={"User-Agent": BROWSER})  # rechargement : pas recompté
     await client.get(f"/demo/?src={code.upper()}x", headers={"User-Agent": BROWSER})  # code inconnu : rien
     link = (await db_session.execute(select(AdLink).where(AdLink.code == code))).scalar_one()
     await db_session.refresh(link)
     assert link.clicks == 1 and link.last_click_at is not None
 
-    demo = await client.post("/api/v1/demo/create", data={"company_name": "Cabinet K", "business_type": "INSURANCE_BROKER", "country": "CI"})
+    demo = await client.post("/api/v1/demo/create", headers={ad_links.HEADER: code},
+                             data={"company_name": "Cabinet K", "business_type": "INSURANCE_BROKER", "country": "CI"})
     assert demo.status_code == 200, demo.text
-    client.cookies.clear()  # compte créé ailleurs : rattaché par la démo
+    # compte créé sans le code : rattaché par la démo
     promoted = await client.post("/api/v1/demo/promote", headers={"Authorization": f"Bearer {demo.json()['demo_token']}"}, json={
         "email": unique_email, "password": "supersecret123", "full_name": "Awa", "verification_code": await email_code(unique_email), "cgu_version": "2026-12-11-2"})
     assert promoted.status_code == 200, promoted.text
@@ -129,7 +130,7 @@ async def test_visitors_counted_once_never_previews_then_demo_and_account(client
     row = (await client.get(LINKS, headers=headers)).json()["links"][0]
     assert (row["clicks"], row["demos"], row["signups"]) == (1, 1, 1)
     # Deux fois la même démo : comptée une fois
-    await ad_links.attach(db_session, type("R", (), {"cookies": {ad_links.COOKIE: code}})(), uuid.UUID(demo.json()["tenant_id"]), "DEMO")
+    await ad_links.attach(db_session, type("R", (), {"headers": {ad_links.HEADER: code}})(), uuid.UUID(demo.json()["tenant_id"]), "DEMO")
     assert (await client.get(LINKS, headers=headers)).json()["links"][0]["demos"] == 1
 
 
@@ -140,7 +141,7 @@ async def test_archived_link_counts_nothing(client, db_session):
     assert created["url"].endswith(f"/demo/?src={created['code']}")
     assert (await client.post(f"{LINKS}/{created['id']}/archive", headers=headers)).json() == {"archived": True}
     page = await client.get(f"/demo/?src={created['code']}", headers={"User-Agent": BROWSER})
-    assert page.status_code == 200 and ad_links.COOKIE not in page.cookies
+    assert page.status_code == 200 and "set-cookie" not in page.headers
     assert (await client.get(LINKS, headers=headers)).json()["links"][0]["clicks"] == 0
     assert (await client.post(f"{LINKS}/{created['id']}/archive", headers=headers)).json() == {"archived": False}
 
@@ -155,7 +156,7 @@ def test_tracking_never_breaks_a_signup():
         async def rollback(self):
             pass
 
-    asyncio.run(ad_links.attach(Broken(), type("R", (), {"cookies": {ad_links.COOKIE: "abc-1234"}})(), uuid.uuid4(), "SIGNUP"))
+    asyncio.run(ad_links.attach(Broken(), type("R", (), {"headers": {ad_links.HEADER: "abc-1234"}})(), uuid.uuid4(), "SIGNUP"))
 
 
 def test_super_admin_card():

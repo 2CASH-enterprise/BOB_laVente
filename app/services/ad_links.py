@@ -17,8 +17,7 @@ from app.services import prospection as pros
 
 logger = logging.getLogger(__name__)
 
-COOKIE = "bob_src"
-COOKIE_DAYS = 30
+HEADER = "x-bob-source"  # lot 167 : plus de cookie « bob_src » ; la page de démo envoie le code de son adresse
 CHANNELS = {
     "FACEBOOK_POST": "Publication Facebook",
     "FACEBOOK_AD": "Publicité Facebook",
@@ -74,7 +73,7 @@ async def attach(db, request, tenant_id, kind: str) -> None:
     from app.models.ad_link import AdLink, AdLinkEvent
 
     try:
-        code = (request.cookies.get(COOKIE) or "").strip().lower() if request is not None else ""
+        code = pros.visit_code(request, HEADER)  # lot 167
         link_id = None
         if _CODE.match(code):
             link_id = (await db.execute(select(AdLink.id).where(AdLink.code == code))).scalar_one_or_none()

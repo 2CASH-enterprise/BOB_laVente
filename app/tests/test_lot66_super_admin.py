@@ -106,7 +106,7 @@ def test_shell_sections_theme_and_startup():
     for section in ("overview", "shops", "prospects", "prereg", "aicosts"):
         assert f'id="{section}-section"' in HTML and f'data-section="{section}"' in HTML
     assert ':root[data-theme="dark"]' in HTML and "@media (prefers-color-scheme: dark)" in HTML
-    assert 'localStorage.setItem("bob_sa_theme", theme)' in HTML and "family=Manrope" in HTML
+    assert 'localStorage.setItem("bob_sa_theme", theme)' in HTML and '<link href="/fonts/polices.css" rel="stylesheet">' in HTML
     assert 'class="topbar"' in HTML and "function openMenu()" in HTML and "@media (max-width: 900px)" in HTML
     assert HTML.rstrip().endswith("if (token && !inviteToken && !consoleToken) enterApp();\n</script>\n</body>\n</html>".strip())  # démarrage en dernier (lot 119 : pas pendant une invitation)
     assert "function extendShop()" in HTML and "Prolonger d'un mois" in HTML and "/history`" in HTML

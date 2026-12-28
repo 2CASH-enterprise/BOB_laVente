@@ -25,7 +25,11 @@ HTML_HEADERS = {"Cache-Control": "public, max-age=300"}
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static" / "immo100"
 ASSETS = {"espace-agence.jpg": "image/jpeg", "icone.svg": "image/svg+xml", "icone-32.png": "image/png", "icone-512.png": "image/png",
           "apple-touch-icon.png": "image/png", "immo100-logo.jpg": "image/jpeg",
-          "mail-espace.jpg": "image/jpeg"}  # lot 162 : image des e-mails de prospection
+          "mail-espace.jpg": "image/jpeg",  # lot 162 : image des e-mails de prospection
+          # Lot 167 : polices hébergées par Immo100 (licence OFL), plus aucune requête vers Google.
+          "polices.css": "text/css", "bricolage-grotesque-latin-standard-normal.woff2": "font/woff2",
+          "bricolage-grotesque-latin-ext-standard-normal.woff2": "font/woff2",
+          "instrument-sans-latin-wght-normal.woff2": "font/woff2", "instrument-sans-latin-ext-wght-normal.woff2": "font/woff2"}
 
 
 def _moved(request: Request) -> RedirectResponse | None:

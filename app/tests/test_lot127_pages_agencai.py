@@ -21,7 +21,7 @@ PAGES = {"bob": BOB, "home": HOME, "mentions": MENTIONS, "privacy": PRIVACY, "cg
 def test_charte_agencai_mobile_first_and_no_inline_handlers(name):
     page = PAGES[name]
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page
-    assert "family=Plus+Jakarta+Sans" in page
+    assert '<link href="/fonts/polices.css" rel="stylesheet">' in page  # lot 167 : polices hébergées chez nous
     assert not re.search(r"\son[a-z]+=", page)  # lot 70 : rien dans les attributs on…
     assert "{{" not in page and "sc-if" not in page and ".dc.html" not in page and "/_blob/" not in page
 

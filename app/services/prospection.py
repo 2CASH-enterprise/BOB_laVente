@@ -22,8 +22,17 @@ from sqlalchemy import func, select
 
 logger = logging.getLogger(__name__)
 
-COOKIE = "bob_p"
-COOKIE_DAYS = 30
+# Lot 167 — plus de cookie « bob_p » (non nécessaire au sens de la CNIL) : la page de démo lit le code dans son adresse
+# et l'envoie dans cet en-tête à chaque appel de la visite. Rien n'est gardé dans le navigateur.
+HEADER = "x-bob-prospect"
+
+
+def visit_code(request, header: str = HEADER) -> str:
+    """Code envoyé par la page pendant la visite (en-tête), en minuscules ; vide sinon."""
+    if request is None:
+        return ""
+    return (request.headers.get(header) or "").strip().lower()[:48]
+
 CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # sans 0/o, 1/l/i : lisible à voix haute
 CODE_LENGTH = 6
 FOLLOW_UP_DAYS = 4        # contacté sans clic depuis 4 jours : à relancer
@@ -356,7 +365,7 @@ async def attach(db, request, tenant_id, kind: str, email: str | None = None, co
     await ad_links.attach(db, request, tenant_id, kind)  # lot 82 : lien de publication (Facebook…)
 
     try:
-        code = code or ((request.cookies.get(COOKIE) or "").strip().lower() if request is not None else "")
+        code = code or visit_code(request)  # lot 167 : en-tête de la visite, plus de cookie
         prospect = None
         if code:
             prospect = (await db.execute(select(Prospect).where(Prospect.code == code))).scalar_one_or_none()

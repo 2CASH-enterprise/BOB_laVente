@@ -419,7 +419,23 @@ function showSectorClosed() {
   document.getElementById("company-step").classList.add("hidden");
   document.getElementById("sector-closed").classList.remove("hidden");
 }
-const sectorsReady = fetch(API_BASE + "/api/v1/demo/sectors").then((r) => r.ok ? r.json() : null).then((d) => {
+// Lot 167 — plus de cookie de suivi : le code du lien personnel (?p=) ou de la publication (?src=) reste dans l'adresse
+// et part en en-tête avec les appels de la visite. « vu=1 » : un rechargement ne recompte pas le clic.
+const VISIT_HEADERS = (() => {
+  const out = {};
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const p = (params.get("p") || "").trim(), src = (params.get("src") || "").trim();
+    if (/^[a-z0-9-]{1,48}$/i.test(p)) out["X-Bob-Prospect"] = p;
+    if (/^[a-z0-9-]{1,48}$/i.test(src)) out["X-Bob-Source"] = src;
+    if ((p || src) && params.get("vu") !== "1") {
+      params.set("vu", "1");
+      history.replaceState(null, "", window.location.pathname + "?" + params.toString() + window.location.hash);
+    }
+  } catch (e) { /* adresse illisible : visite sans code */ }
+  return out;
+})();
+const sectorsReady = fetch(API_BASE + "/api/v1/demo/sectors", { headers: VISIT_HEADERS }).then((r) => r.ok ? r.json() : null).then((d) => {
   if (!d) return;
   allowedSectors = d.sectors;
   document.querySelectorAll(".sector-option[data-sector]").forEach((b) => b.classList.toggle("hidden", !d.sectors.includes(b.dataset.sector)));
@@ -503,7 +519,7 @@ async function createDemo() {
   else if (!noCatalog) formData.append("file", selectedFile);
 
   try {
-    const res = await fetch(API_BASE + "/api/v1/demo/create", { method: "POST", body: formData });
+    const res = await fetch(API_BASE + "/api/v1/demo/create", { method: "POST", body: formData, headers: VISIT_HEADERS });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || "Échec de la création");
@@ -603,7 +619,7 @@ async function promoteAccount() {
   try {
     const res = await fetch(API_BASE + "/api/v1/demo/promote", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + demoToken },
+      headers: { ...VISIT_HEADERS, "Content-Type": "application/json", "Authorization": "Bearer " + demoToken },
       body: JSON.stringify({ full_name: fullName, email, password, verification_code: code, cgu_version: f.cguVersion }),
     });
     if (!res.ok) {
