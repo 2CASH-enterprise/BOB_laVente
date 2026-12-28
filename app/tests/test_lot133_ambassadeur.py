@@ -88,4 +88,4 @@ def test_roles_and_naomy():
 def test_screen_gives_the_ambassador_his_prospection():
     page = (Path(__file__).resolve().parents[1] / "static" / "superadmin" / "index.html").read_text(encoding="utf-8")
     assert 'data-perm="prospects.act" onclick="openProspectForm()"' in page and 'data-perm="prospects.edit" onclick="exportProspects()"' in page
-    assert 'showSection(can("overview") ? "overview" : "prospects")' in page
+    assert '["overview", "prospects", "immo100", "calls", "waves", "journal"].find((name) => can(SECTION_PERMS[name]))' in page

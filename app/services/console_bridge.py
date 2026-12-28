@@ -52,7 +52,11 @@ def member_view(member) -> dict:
 
     # Lot 133 — l'ambassadeur n'a rien à faire chez Naomy : rôle retiré ; s'il n'a que celui-là, il y est inactif.
     roles = [r for r in sa_roles.clean(member.roles) if r != sa_roles.AMBASSADOR]
-    active = bool(member.active and member.invite_token_hash is None and roles)
+    # Lot 164 — un membre du seul périmètre Immo100 (ou un commercial indépendant) n'a pas accès à Naomy.
+    scopes = getattr(member, "scopes", None)
+    agencai = sa_roles.AGENCAI in (scopes if scopes is not None else [sa_roles.AGENCAI])
+    active = bool(member.active and member.invite_token_hash is None and roles and agencai
+                  and not getattr(member, "independent", False))
     return {"id": str(member.id), "email": member.email, "nom": member.full_name, "roles": roles or [sa_roles.READONLY],
             "actif": active}
 

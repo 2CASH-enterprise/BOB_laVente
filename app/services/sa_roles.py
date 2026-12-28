@@ -44,7 +44,47 @@ PERMS = {
     "plans.edit": frozenset({OWNER, BILLING}),
     "team.manage": frozenset({OWNER}),
     "sectors.manage": frozenset({OWNER}),  # lot 138 : ouvrir / fermer un secteur, inviter malgré un secteur fermé
+    # Lot 164 — Immo100 (périmètre « Immo100 ») : annuaire, campagnes, appels, journal.
+    "immo100.view": frozenset({OWNER, SALES, MARKETING, TECH, SUPPORT, READONLY}),
+    "immo100.edit": frozenset({OWNER, SALES, TECH, SUPPORT}),     # adresses, numéros, sites, signalements, imports
+    "immo100.campaigns": frozenset({OWNER, SALES, MARKETING}),    # vagues d'invitations
+    "immo100.journal": frozenset({OWNER, SALES, MARKETING}),      # articles du journal
+    "immo100.calls": frozenset({OWNER, SALES}),                   # file d'appels
 }
+
+# Lot 164 — périmètre de chaque membre : une seule équipe, une seule connexion ; chacun voit AgenC'AI, Immo100 ou les deux.
+AGENCAI, IMMO100 = "AGENCAI", "IMMO100"
+SCOPES = {AGENCAI: "AgenC'AI", IMMO100: "Immo100"}
+COMMON = frozenset({"self", "team.manage"})                       # hors périmètre
+INDEPENDENT_PERMS = frozenset({"self", "immo100.calls"})          # commercial indépendant : sa file d'appels seulement
+CHARTER_VERSION = "2026-12-28"
+CHARTER = (
+    "Charte de confidentialité et de protection des données — commerciaux indépendants d'Immo100",
+    [
+        "J'utilise les informations des agences (noms, numéros, adresses e-mail, notes) uniquement pour les appeler au "
+        "nom d'Immo100 et leur envoyer le lien de leur fiche. Je ne les copie, ne les exporte et ne les réutilise jamais "
+        "pour moi ni pour un tiers, pendant et après ma mission.",
+        "J'appelle seulement des agences immobilières, jamais un particulier, toujours moi-même (aucun appel automatique), "
+        "et je dis dès le début qui je suis et d'où vient le numéro.",
+        "Si une agence ne souhaite plus être contactée, je clique « Ne plus appeler » tout de suite.",
+        "Je ne promets aucun prix, aucun chiffre, aucun résultat, et je ne présente jamais Immo100 ou Bob comme un agent "
+        "immobilier ou un agent commercial.",
+        "Mes notes restent factuelles et professionnelles, sans information sensible sur les personnes.",
+        "Je garde mon accès pour moi seul. Je préviens Immo100 tout de suite en cas de perte, de vol ou de doute.",
+        "À la fin de ma mission, mon accès est fermé ; je supprime tout ce que j'aurais pu noter ailleurs.",
+    ],
+)
+
+
+def scopes_of(scopes) -> list[str]:
+    wanted = set(scopes or [])
+    return [s for s in SCOPES if s in wanted]
+
+
+def scope_of(perm: str) -> str | None:
+    if perm in COMMON:
+        return None
+    return IMMO100 if perm.startswith("immo100.") else AGENCAI
 
 
 def clean(roles) -> list[str]:
@@ -53,13 +93,18 @@ def clean(roles) -> list[str]:
     return [r for r in ROLES if r in wanted]
 
 
-def perms_for(roles) -> list[str]:
-    mine = set(clean(roles))
-    return sorted(p for p, allowed in PERMS.items() if mine & allowed)
+def perms_for(roles, scopes=None, independent: bool = False) -> list[str]:
+    return sorted(p for p in PERMS if can(roles, p, scopes, independent))
 
 
-def can(roles, perm: str) -> bool:
-    return bool(set(roles or []) & PERMS[perm])
+def can(roles, perm: str, scopes=None, independent: bool = False) -> bool:
+    """Le rôle donne le droit ; le périmètre le limite (lot 164). `scopes` None = les deux périmètres (avant le lot 164)."""
+    if not set(roles or []) & PERMS[perm]:
+        return False
+    if independent and perm not in INDEPENDENT_PERMS:
+        return False
+    scope = scope_of(perm)
+    return scope is None or scopes is None or scope in set(scopes)
 
 
 def only_own_prospects(roles) -> bool:

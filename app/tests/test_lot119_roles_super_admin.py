@@ -304,7 +304,7 @@ async def test_bootstrap_makes_an_owner_and_old_colleague_route_is_read_only(cli
 
 def test_the_console_hides_what_the_role_cannot_do():
     perms = re.search(r"const ALL_PERMS = \[(.*?)\];", HTML, re.S).group(1)
-    assert sorted(re.findall(r'"([a-z.]+)"', perms)) == sorted(set(sa_roles.PERMS) | {"prospects.work", "prospects.act"})  # lot 133
+    assert sorted(re.findall(r'"([a-z0-9.]+)"', perms)) == sorted(set(sa_roles.PERMS) | {"prospects.work", "prospects.act"})  # lot 133
     for section, perm in (("shops", "shops.basic"), ("prospects", "prospects.work"), ("prereg", "prereg.view"),
                           ("aicosts", "aicosts.view"), ("monitoring", "tech.view"), ("team", "team.manage")):
         assert f'data-section="{section}" data-perm="{perm}"' in HTML

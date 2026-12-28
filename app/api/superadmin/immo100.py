@@ -22,7 +22,8 @@ from app.services.audit import log_audit_event
 from app.services.immo100_sirene import CITIES, all_zones
 
 router = APIRouter(prefix="/api/v1/superadmin/immo100", tags=["superadmin"])
-VIEW, EDIT = need("prospects.view"), need("prospects.edit")
+VIEW, EDIT = need("immo100.view"), need("immo100.edit")  # lot 164 : périmètre Immo100
+CAMPAIGNS = need("immo100.campaigns")
 STATUSES = ("PROPOSED", "NO_EMAIL", "VALIDATED", "REFUSED", "POSTAL", "IGNORED", "TODO", "PHONES")  # lot 163 : PHONES
 PAGE = 50
 
@@ -485,7 +486,7 @@ async def wave_preview(payload: WaveIn, db: AsyncSession = Depends(get_db), _: C
 
 
 @router.post("/waves")
-async def wave_create(payload: WaveIn, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+async def wave_create(payload: WaveIn, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(CAMPAIGNS)) -> dict:
     from app.services import immo100_campaigns as camp
 
     who = await _name(db, admin)
@@ -509,7 +510,7 @@ async def wave_detail(wave_id: UUID, db: AsyncSession = Depends(get_db), _: Curr
 
 @router.post("/waves/{wave_id}/{action}")
 async def wave_action(wave_id: UUID, action: str, db: AsyncSession = Depends(get_db),
-                      admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+                      admin: CurrentSuperAdmin = Depends(CAMPAIGNS)) -> dict:
     from app.services import immo100_campaigns as camp
 
     wave = await _wave(db, wave_id)
@@ -565,7 +566,7 @@ async def _wave_test(db, wave, admin) -> dict:
 
 
 @router.get("/waves/{wave_id}/letters", response_class=HTMLResponse)
-async def wave_letters(wave_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(EDIT)):
+async def wave_letters(wave_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(CAMPAIGNS)):
     """Les lettres de la vague à imprimer (sans adresse, adresse en erreur, sans réaction après les 3 e-mails) ; notées envoyées."""
     from app.services import immo100_campaigns as camp
 
@@ -584,7 +585,7 @@ async def wave_letters(wave_id: UUID, db: AsyncSession = Depends(get_db), admin:
 
 @router.post("/waves/{wave_id}/members/{member_id}/{action}")
 async def member_action(wave_id: UUID, member_id: UUID, action: str, db: AsyncSession = Depends(get_db),
-                        admin: CurrentSuperAdmin = Depends(EDIT)) -> dict:
+                        admin: CurrentSuperAdmin = Depends(CAMPAIGNS)) -> dict:
     """replied (a répondu : séquence arrêtée), bounced (adresse en erreur : lettre), called (appel fait), remove."""
     from app.models.immo100 import ProspectWaveMember
     from app.services import immo100_campaigns as camp

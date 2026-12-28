@@ -537,7 +537,7 @@ async def test_import_button_needs_the_insee_key(client, db_session, monkeypatch
 def test_superadmin_screen_and_privacy():
     html = Path("app/static/superadmin/index.html").read_text(encoding="utf-8")
     assert 'id="immo100-section"' in html and "showSection('immo100')" in html and "prompt(" not in html
-    assert 'immo100: "prospects.view"' in html and "Rien n'est utilisé avant votre validation" in html
+    assert 'immo100: "immo100.view"' in html and "Rien n'est utilisé avant votre validation" in html
     privacy = Path("app/static/legal/privacy.html").read_text(encoding="utf-8")  # lot 157 : renvoi vers la page d'Immo100
     assert "Immo100, l'annuaire des agences immobilières" in privacy and "immo100.fr/confidentialite" in privacy
     assert "Immo100, the real estate agency directory" in privacy

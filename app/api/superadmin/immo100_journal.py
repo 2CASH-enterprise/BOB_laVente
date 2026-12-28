@@ -20,7 +20,7 @@ from app.services import immo100, immo100_journal as journal
 from app.services.audit import log_audit_event
 
 router = APIRouter(prefix="/api/v1/superadmin/immo100/journal", tags=["superadmin"])
-VIEW, EDIT = need("prospects.view"), need("prospects.edit")
+VIEW, EDIT = need("immo100.view"), need("immo100.journal")  # lot 164 : Marketing aussi
 
 
 class ArticleIn(BaseModel):

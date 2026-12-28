@@ -65,6 +65,8 @@ async def console_enter(payload: Enter, request: Request, db: AsyncSession = Dep
         member = (await db.execute(select(SuperAdminUser).where(func.lower(SuperAdminUser.email) == email))).scalar_one_or_none()
         if member is None or not member.active or member.invite_token_hash is not None or not email:
             raise cb.ConsoleError("membre inconnu ou désactivé")
+        if not cb.member_view(member)["actif"]:  # lot 164 : périmètre Immo100 seul ou indépendant
+            raise cb.ConsoleError("membre hors périmètre AgenC'AI")
         await cb.spend(db, data)
     except cb.ConsoleError:
         await db.rollback()

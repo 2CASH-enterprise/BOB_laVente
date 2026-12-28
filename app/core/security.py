@@ -217,11 +217,16 @@ def decode_superadmin_mfa_pending_token(token: str) -> UUID:
 class CurrentSuperAdmin(BaseModel):
     superadmin_user_id: UUID
     roles: list[str] = []  # lot 119
+    scopes: list[str] | None = None  # lot 164 : None = les deux périmètres
+    independent: bool = False        # lot 164
+    charter_pending: bool = False    # lot 164 : indépendant qui n'a pas encore accepté la charte
 
     def can(self, perm: str) -> bool:
         from app.services.sa_roles import can
 
-        return can(self.roles, perm)
+        if self.charter_pending and perm != "self":
+            return False
+        return can(self.roles, perm, self.scopes, self.independent)
 
 
 async def get_current_superadmin(token: str | None = Depends(superadmin_oauth2_scheme), db=Depends(get_db)) -> CurrentSuperAdmin:
@@ -239,11 +244,17 @@ async def get_current_superadmin(token: str | None = Depends(superadmin_oauth2_s
 
     from app.models.superadmin_user import SuperAdminUser
 
-    row = (await db.execute(select(SuperAdminUser.active, SuperAdminUser.roles).where(
+    from app.services.sa_roles import CHARTER_VERSION
+
+    row = (await db.execute(select(SuperAdminUser.active, SuperAdminUser.roles, SuperAdminUser.scopes,
+                                   SuperAdminUser.independent, SuperAdminUser.charter_version).where(
         SuperAdminUser.id == UUID(parsed.sub)))).one_or_none()
     if row is None or not row.active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Compte désactivé ou introuvable")
-    return CurrentSuperAdmin(superadmin_user_id=UUID(parsed.sub), roles=list(row.roles or []))
+    independent = bool(row.independent)
+    return CurrentSuperAdmin(superadmin_user_id=UUID(parsed.sub), roles=list(row.roles or []),
+                             scopes=list(row.scopes) if row.scopes is not None else None, independent=independent,
+                             charter_pending=independent and row.charter_version != CHARTER_VERSION)
 
 
 def need_any(*perms: str):
@@ -275,6 +286,8 @@ def need(perm: str):
 
     async def dependency(current: CurrentSuperAdmin = Depends(get_current_superadmin)) -> CurrentSuperAdmin:
         if not current.can(perm):
+            if current.charter_pending:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceptez d'abord la charte de confidentialité.")
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Votre rôle ne permet pas cette action.")
         return current
 

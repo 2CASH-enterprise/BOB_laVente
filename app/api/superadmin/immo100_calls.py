@@ -20,7 +20,7 @@ from app.services.audit import log_audit_event
 from app.services.immo100_sirene import CITIES, all_zones
 
 router = APIRouter(prefix="/api/v1/superadmin/immo100/calls", tags=["superadmin"])
-ACT = need("prospects.edit")
+ACT = need("immo100.calls")  # lot 164
 VIEWS, FILTERS = ("mine", "team", "free"), ("all", "today", "new")
 
 
@@ -35,11 +35,18 @@ def _who(me: SuperAdminUser) -> str:
     return me.full_name or me.email
 
 
-async def _agency(db, agency_id: UUID) -> DirectoryAgency:
+async def _agency(db, agency_id: UUID, admin: CurrentSuperAdmin | None = None) -> DirectoryAgency:
     agency = await db.get(DirectoryAgency, agency_id)
     if agency is None or agency.removed_at or agency.closed_at:
         raise HTTPException(404, detail="Agence introuvable")
+    # Lot 164 — un commercial indépendant ne voit que les agences qui lui sont confiées.
+    if admin is not None and admin.independent and agency.call_owner_id != admin.superadmin_user_id:
+        raise HTTPException(404, detail="Agence introuvable")
     return agency
+
+
+def _caller(u: SuperAdminUser) -> bool:
+    return bool(u.active and sa_roles.can(u.roles, "immo100.calls", u.scopes, u.independent))
 
 
 async def _names(db) -> dict:
@@ -65,16 +72,19 @@ async def call_queue(view: str = "mine", filter: str = "all", city: str = "", pa
                      db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(ACT)) -> dict:
     if view not in VIEWS or filter not in FILTERS or (city and city not in CITIES):
         raise HTTPException(404, detail="Filtre inconnu")
+    if admin.independent and view != "mine":
+        raise HTTPException(403, detail="Vous voyez seulement votre file d'appels.")
     me = await _me(db, admin)
     q = await calls.queue(db, owner_id=me.id, view=view, filt=filter, city=city or None, page=page)
     names = await _names(db)
     manager = sa_roles.can(me.roles, "team.manage")
-    members = [{"id": str(u.id), "name": u.full_name or u.email} for u in (await db.execute(
-        select(SuperAdminUser).where(SuperAdminUser.active.is_(True)))).scalars() if sa_roles.can(u.roles, "prospects.edit")]
+    members = [{"id": str(u.id), "name": u.full_name or u.email, "independent": bool(u.independent)}
+               for u in (await db.execute(select(SuperAdminUser))).scalars() if _caller(u)]
     return {"total": q["total"], "page": q["page"], "pages": q["pages"],
             "rows": [_row(a, names, await calls.context_of(db, a)) for a in q["rows"]],
             "stats": await calls.stats(db, user_id=None if view == "team" else me.id),
             "hours": calls.ADVISED_HOURS, "outcomes": calls.OUTCOMES, "me": str(me.id), "manager": manager,
+            "independent": admin.independent,
             "members": members if manager else [], "cities": [{"code": c, "label": v["label"]} for c, v in CITIES.items()],
             "zones": [{"slug": z["slug"], "label": z["label"], "city": z["city"]} for z in all_zones().values()]}
 
@@ -92,7 +102,7 @@ async def assign(payload: AssignIn, db: AsyncSession = Depends(get_db),
     if payload.city not in CITIES or any(z not in all_zones() for z in payload.zones):
         raise HTTPException(404, detail="Ville ou quartier inconnu")
     target = await db.get(SuperAdminUser, payload.user_id)
-    if target is None or not target.active or not sa_roles.can(target.roles, "prospects.edit"):
+    if target is None or not _caller(target):
         raise HTTPException(409, detail="Ce membre ne peut pas appeler (rôle Commercial ou Propriétaire nécessaire).")
     agencies = await calls.pick(db, city=payload.city, zones=payload.zones, count=payload.count)
     done = await calls.assign(db, agencies, target.id)
@@ -102,7 +112,7 @@ async def assign(payload: AssignIn, db: AsyncSession = Depends(get_db),
 @router.get("/{agency_id}")
 async def call_sheet(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(ACT)) -> dict:
     me = await _me(db, admin)
-    agency = await _agency(db, agency_id)
+    agency = await _agency(db, agency_id, admin)
     names = await _names(db)
     history = await calls.history(db, agency)
     last = await calls.last_call(db, agency, me.id)
@@ -126,7 +136,7 @@ class CallIn(BaseModel):
 async def record_call(agency_id: UUID, payload: CallIn, db: AsyncSession = Depends(get_db),
                       admin: CurrentSuperAdmin = Depends(ACT)) -> dict:
     me = await _me(db, admin)
-    agency = await _agency(db, agency_id)
+    agency = await _agency(db, agency_id, admin)
     if agency.phone_status != "VALIDATED" or agency.verified_at or agency.tenant_id:
         raise HTTPException(409, detail="Cette agence n'est pas à appeler.")
     try:
@@ -151,7 +161,7 @@ class EmailIn(BaseModel):
 async def email_after_call(agency_id: UUID, payload: EmailIn, db: AsyncSession = Depends(get_db),
                            admin: CurrentSuperAdmin = Depends(ACT)) -> dict:
     me = await _me(db, admin)
-    agency = await _agency(db, agency_id)
+    agency = await _agency(db, agency_id, admin)
     try:
         await calls.send_email(db, agency, user_id=me.id, user_name=_who(me), user_email=me.email, email=payload.email,
                                consent=payload.consent, first_name=payload.first_name, line=payload.line)
@@ -168,7 +178,7 @@ async def email_after_call(agency_id: UUID, payload: EmailIn, db: AsyncSession =
 async def email_preview(agency_id: UUID, payload: EmailIn, db: AsyncSession = Depends(get_db),
                         admin: CurrentSuperAdmin = Depends(ACT)) -> dict:
     me = await _me(db, admin)
-    agency = await _agency(db, agency_id)
+    agency = await _agency(db, agency_id, admin)
     subject, _, html = calls.email_parts(agency, first_name=" ".join(payload.first_name.split())[:calls.FIRST_NAME_MAX],
                                          line=" ".join(payload.line.split())[:calls.LINE_MAX], sender=_who(me),
                                          called_at=immo100.now_utc())
@@ -178,7 +188,9 @@ async def email_preview(agency_id: UUID, payload: EmailIn, db: AsyncSession = De
 @router.post("/{agency_id}/take")
 async def take(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(ACT)) -> dict:
     me = await _me(db, admin)
-    agency = await _agency(db, agency_id)
+    agency = await _agency(db, agency_id, admin)
+    if admin.independent:
+        raise HTTPException(403, detail="Les agences de votre file vous sont confiées par l'équipe.")
     if agency.call_owner_id not in (None, me.id):
         raise HTTPException(409, detail="Cette agence est déjà dans la file d'un autre membre.")
     await calls.assign(db, [agency], me.id)
@@ -188,7 +200,7 @@ async def take(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: Curre
 @router.post("/{agency_id}/release")
 async def release(agency_id: UUID, db: AsyncSession = Depends(get_db), admin: CurrentSuperAdmin = Depends(ACT)) -> dict:
     me = await _me(db, admin)
-    agency = await _agency(db, agency_id)
+    agency = await _agency(db, agency_id, admin)
     if agency.call_owner_id not in (None, me.id) and not sa_roles.can(me.roles, "team.manage"):
         raise HTTPException(403, detail="Seul le Propriétaire peut retirer une agence de la file d'un autre membre.")
     agency.call_owner_id = None

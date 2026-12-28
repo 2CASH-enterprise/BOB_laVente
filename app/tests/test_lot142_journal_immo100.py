@@ -361,7 +361,7 @@ async def test_late_validation_publishes_at_once(client, db_session, mails):
 def test_screens_are_wired():
     sa = (ROOT / "static" / "superadmin" / "index.html").read_text()
     assert 'data-section="journal"' in sa and 'id="journal-section"' in sa and 'journal: "Immo100 · Journal"' in sa
-    assert 'journal: "prospects.view"' in sa and 'if (name === "journal") loadJournal();' in sa
+    assert 'journal: "immo100.view"' in sa and 'if (name === "journal") loadJournal();' in sa
     assert "openJournal(${jsArg(a.id)})" in sa and "/image/${n}" in sa and 'id="j-instruction"' in sa
     worker = (ROOT / "workers" / "celery_app.py").read_text()
     assert '"app.workers.immo100.journal_task"' in worker and "crontab(minute=2)" in worker
