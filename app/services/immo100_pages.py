@@ -997,24 +997,37 @@ PRO_CSS = """<style>
 .pro-yours b{font-size:20px}.pro-yours p{margin:6px 0 14px}.pro-yours .btn{background:var(--pine);color:#fff;padding:0 22px}
 .pro-sec{padding-top:72px}.pro-sec>h2{font-size:clamp(30px,3.4vw,42px);margin:0 0 8px;font-weight:800;line-height:1.05}
 .pro-sec>p.sub{color:var(--stone);font-size:17px;margin:0 0 26px;max-width:70ch}
-.pro-benefits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}@media(max-width:820px){.pro-benefits{grid-template-columns:1fr}}
-.pro-benefits article{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px}
-.pro-benefits i{width:46px;height:46px;border-radius:12px;background:var(--mist);display:flex;align-items:center;justify-content:center}
-.pro-benefits h3{font-size:24px;margin:16px 0 6px}.pro-benefits p{margin:0 0 10px;color:var(--stone)}
-.pro-benefits ul{margin:0;padding-left:18px}.pro-benefits li{margin:6px 0}
-.pro-bob{margin-top:72px;background:var(--pine);color:#fff;border-radius:24px;padding:clamp(24px,4vw,44px);display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:40px}
-@media(max-width:900px){.pro-bob{grid-template-columns:1fr}}
-.pro-bob h2{font-size:clamp(28px,3vw,36px);line-height:1.08;margin:8px 0 12px;font-weight:800}.pro-bob p{color:var(--mint)}
-.pro-bob .kick{color:#9FD9B8;font-weight:600;font-size:14px}
-.pro-bob .tag{display:inline-block;background:var(--leaf);color:var(--leaf-ink);border-radius:12px;padding:12px 18px;font-weight:700}
-.pro-missions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:620px){.pro-missions{grid-template-columns:1fr}}
-.pro-missions div{background:#14473A;border-radius:14px;padding:20px}.pro-missions b{font-size:19px}
-.pro-missions p{margin:8px 0 12px;font-size:14.5px}.pro-missions span{display:inline-block;background:var(--leaf);color:var(--leaf-ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700}
-.pro-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:15.5px}
-.pro-table th,.pro-table td{text-align:left;padding:14px 18px;border-top:1px solid var(--line);vertical-align:top}.pro-table thead th{background:var(--mist);border-top:0}
-.pro-table td:nth-child(2){color:var(--stone)}.pro-table td:nth-child(3){font-weight:600}
-.pro-table .no{color:#A33}.pro-table .yes{color:var(--pine)}
-@media(max-width:700px){.pro-table{font-size:14px}.pro-table th,.pro-table td{padding:10px}}
+.pro-stepsgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+@media(max-width:900px){.pro-stepsgrid{grid-template-columns:1fr}}
+.pro-step{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px 26px 18px;display:flex;flex-direction:column}
+.pro-step.star{background:var(--pine);color:#fff;border-color:var(--pine)}
+.pro-step .phead{display:flex;justify-content:space-between;align-items:center}
+.pro-step i{width:48px;height:48px;border-radius:13px;background:var(--mist);display:flex;align-items:center;justify-content:center}
+.pro-step.star i{background:#14473A}
+.pro-step .who{background:var(--mist);color:var(--pine);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}
+.pro-step.star .who{background:#14473A;color:#9FD9B8}
+.pro-step .n{font-size:13.5px;color:var(--stone);margin:18px 0 2px;font-weight:600}.pro-step.star .n{color:var(--mint)}
+.pro-step h3{font-size:28px;margin:0 0 16px;line-height:1.1}
+.pro-step ul{list-style:none;margin:0 0 16px;padding:0;flex:1}.pro-step li{display:flex;gap:10px;margin:0 0 10px;line-height:1.45}
+.pro-step li:before{content:"✓";color:var(--pine);font-weight:700}.pro-step.star li:before{color:var(--leaf)}
+.pro-step .foot{border-top:1px solid var(--line);padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pro-step.star .foot{border-color:#2A6B5E}
+.pro-step .more{font:inherit;font-size:14.5px;font-weight:700;background:none;border:0;padding:6px 0;color:var(--pine);cursor:pointer}
+.pro-step.star .more{color:var(--leaf)}.pro-step .more:after{content:" ▾"}.pro-step .more[aria-expanded="true"]:after{content:" ▴"}
+.pro-step .offer{font-size:14px;color:var(--mint)}
+.pro-detail{background:#fff;border:1px solid var(--line);border-top:3px solid var(--pine);border-radius:0 0 18px 18px;padding:24px 28px;margin-top:-4px}
+.pro-detail h3{font-size:20px;margin:0 0 4px}.pro-detail .sub{color:var(--stone);font-size:14px;margin:0 0 14px}
+.pro-detail .cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}@media(max-width:900px){.pro-detail .cols{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.pro-detail .cols{grid-template-columns:1fr}}
+.pro-detail ul{margin:8px 0 0;padding-left:18px;color:var(--stone);font-size:14.5px;line-height:1.55}
+.pro-detail .note{margin:16px 0 0;font-size:14px;color:var(--stone)}
+.pro-moment{padding-top:72px;display:grid;grid-template-columns:minmax(0,330px) 1fr;gap:40px;align-items:center}
+@media(max-width:900px){.pro-moment{grid-template-columns:1fr;gap:20px}}
+.pro-moment .k{color:var(--pine);font-weight:700;font-size:14px}.pro-moment h2{font-size:clamp(28px,3vw,34px);line-height:1.1;margin:6px 0 10px;font-weight:800}
+.pro-moment p.ex{margin:0;color:var(--stone)}
+.pro-moment .t{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}@media(max-width:700px){.pro-moment .t{grid-template-columns:1fr}}
+.pro-moment .t div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px}.pro-moment .t b{font-size:22px;color:var(--pine)}
+.pro-moment .t p{margin:8px 0 0;font-size:15px}
 .pro-two{display:grid;grid-template-columns:1fr 1fr;gap:56px}@media(max-width:900px){.pro-two{grid-template-columns:1fr;gap:40px}}
 .pro-steps div{display:flex;gap:16px;margin:0 0 18px}.pro-steps b.n{flex:none;width:40px;height:40px;border-radius:12px;background:var(--pine);color:var(--leaf);display:flex;align-items:center;justify-content:center;font-size:20px}
 .pro-steps p{margin:4px 0 0;color:var(--stone)}
@@ -1025,71 +1038,89 @@ PRO_CSS = """<style>
 </style>"""
 
 _PRO_ICONS = {
-    "eye": '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-    "mail": '<path d="M4 5h16v14H4z"/><path d="M4 6l8 7 8-7"/>',
-    "chart": '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-    "tool": '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/>',
+    "pin": '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    "bob": '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    "meg": '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
 }
-PRO_BENEFITS = [
-    ("eye", "La visibilité", "Les particuliers cherchent une agence par quartier. Soyez celle qu'ils voient en premier.",
-     ["Fiche vérifiée en tête des listes de votre quartier et de votre ville",
-      "Badge « Agence vérifiée », logo, photo, présentation, horaires",
-      "Vos biens disponibles affichés sur votre fiche et dans la recherche",
-      "Des pages pensées pour Google : quartiers, prix, journal"]),
-    ("mail", "Des contacts qualifiés", "Chaque demande arrive avec le projet du client : acheter, louer, vendre, faire estimer.",
-     ["Toutes les demandes d'acheteurs et de locataires, sans limite",
-      "Les vendeurs qui demandent une estimation : réservés aux agences vérifiées",
-      "Le bouton « Demander une visite » sur chacun de vos biens",
-      "Le client vous écrit directement : pas d'intermédiaire, pas de commission"]),
-    ("chart", "L'information du marché", "Des chiffres officiels pour argumenter face à vos clients vendeurs.",
-     ["Prix au m² par quartier, à partir des ventes réelles (DVF)",
-      "Le journal Immo100 : guides et portraits de quartier",
-      "D'où viennent vos visiteurs, chaque mois, par e-mail",
-      "Vos chiffres mois par mois : vues de la fiche, demandes reçues"]),
-    ("tool", "Des outils prêts à l'emploi", "Tout ce qu'il faut pour transformer chaque passant en contact.",
-     ["Kit QR : affiche vitrine A4 et A3, autocollant, carte de visite",
-      "Affiche de chaque bien avec ses mentions obligatoires",
-      "Bouton WhatsApp pour votre site, badge, signature e-mail",
-      "Chaque scan et chaque clic comptés, sans donnée personnelle"]),
+# Lot 172 (28/12, maquette « Lot S » validée par Thérèse) — les outils d'Immo100 en trois étapes, chacune seule possible.
+# (clé, étiquette, icône, titre, 3 bénéfices, offre, mise en avant, titre du détail, sous-titre, colonnes, note)
+PRO_STEPS = [
+    ("trouvee", "Gratuit", "pin", "Être trouvée",
+     ["Une fiche vérifiée, en tête de votre quartier, sans payer", "Les demandes des acheteurs, des locataires et des vendeurs",
+      "Un kit QR pour votre vitrine et vos cartes de visite"], "", False,
+     "Avec votre fiche vérifiée : ce qui est inclus", "Gratuit, sans engagement, sans commission sur vos ventes ou vos locations.",
+     [("Visibilité", ["En tête des listes de votre quartier et de votre ville", "Badge « Agence vérifiée », logo, photo, horaires",
+                      "Vos biens sur votre fiche et dans la recherche"]),
+      ("Demandes", ["Toutes les demandes d'acheteurs et de locataires, sans limite", "Les vendeurs qui demandent une estimation",
+                    "Le client vous écrit directement, sans intermédiaire"]),
+      ("Outils", ["Kit QR : affiches A4 et A3, autocollant, carte de visite", "Affiche de chaque bien avec ses mentions obligatoires",
+                  "Bouton WhatsApp pour votre site, badge, signature e-mail"]),
+      ("Vos chiffres", ["Vues de la fiche et demandes, mois par mois", "D'où viennent vos visiteurs, chaque mois par e-mail",
+                        "Prix au m² de votre quartier, à partir des ventes réelles"])],
+     "Sans revendication, une fiche passe après les agences vérifiées, reçoit une demande par mois au plus, et jamais les vendeurs."),
+    ("bob", "Avec Bob", "bob", "Ne plus rater un client",
+     ["Bob répond sur WhatsApp, à toute heure", "Bob décroche quand vous êtes en visite",
+      "Chaque matin : qui rappeler, quel mandat relancer"], "10 conversations offertes", True,
+     "Avec Bob : ce qui est inclus", "Bob multicanal : WhatsApp et téléphone ensemble, ou un seul canal.",
+     [("Sur WhatsApp", ["Répond à toute heure sur votre numéro", "Envoie les photos de vos biens", "Fixe les visites dans votre agenda",
+                        "Passe la main à un conseiller"]),
+      ("Au téléphone", ["Décroche quand vous êtes occupé", "Renseigne et prend les rendez-vous", "Prend les messages, urgents compris",
+                        "Récapitulatif à 12 h et à 19 h"]),
+      ("Chaque matin", ["Les vendeurs à recontacter", "Les estimations sans mandat", "Les mandats qui arrivent à échéance",
+                        "Les baisses de prix repérées"]),
+      ("Toujours", ["Une seule fiche par client, tous canaux", "Bob se présente comme assistant IA", "Aucun appel sortant automatique",
+                    "Vous gardez la main sur tout"])], ""),
+    ("naomy", "Avec Naomy", "meg", "Se faire connaître",
+     ["Vos biens publiés sur Facebook et Instagram", "Les mentions obligatoires toujours présentes", "Rien ne part sans votre accord"],
+     "", False,
+     "Avec Naomy : ce qui est inclus", "Naomy, l'assistante community manager de votre agence.",
+     [("Les publications", ["Préparées à partir de vos biens", "Prix, honoraires et DPE repris de votre annonce",
+                            "Sur votre Page Facebook et votre compte Instagram"]),
+      ("Votre accord", ["Chaque post attend votre validation", "Vous changez le texte ou la date", "Vous annulez tant qu'il n'est pas parti"]),
+      ("Toujours à jour", ["Un bien vendu ou loué n'est pas publié", "Une annonce incomplète n'est pas publiée",
+                           "Un prix changé est relu avant l'envoi"]),
+      ("Les résultats", ["Réactions et commentaires par post", "Les clics vers vos biens, comptés par Bob", "Dans votre espace agence"])], ""),
 ]
-PRO_MISSIONS = [
-    ("Répond 24 h/24", "Le soir, le dimanche, pendant vos visites : chaque message reçoit une réponse en quelques secondes.", "Aucun contact perdu"),
-    ("Chasse aux mandats", "Repère les baisses de prix et les biens qui ne se vendent pas, et prépare vos appels.", "Plus de mandats"),
-    ("Qualification", "Pose les bonnes questions et classe chaque contact : chaud, tiède, froid.", "Vos appels au bon moment"),
-    ("Relances et avis de valeur", "Rappelle qui relancer et quand ; prépare l'avis de valeur avec les ventes réelles du quartier.", "Du temps gagné chaque semaine"),
-]
-PRO_COMPARE = [
-    ("Place dans les listes", "Après les agences vérifiées", "En tête de votre quartier"),
-    ("Demandes des particuliers", "1 par mois au plus, et seulement si votre e-mail est connu", "Toutes, sans limite"),
-    ("Vendeurs qui demandent une estimation", "Jamais transmis", "Transmis à votre agence"),
-    ("Logo, photo, présentation, horaires", "Données du registre seulement", "Votre fiche, à votre image"),
-    ("Vos biens sur Immo100", "", "Affichés sur votre fiche et dans la recherche"),
-    ("Kit QR, bouton WhatsApp, rapport mensuel", "", "Inclus"),
-    ("Bob, l'assistant commercial", "", "À essayer : 10 conversations offertes"),
-]
+PRO_MOMENT = [("19 h 40", "Bob décroche, présente le T3 de la Croix-Rousse et propose un créneau."),
+              ("19 h 44", "La visite de jeudi 10 h est dans votre agenda. Le client reçoit les photos sur WhatsApp."),
+              ("Mercredi 8 h", "Vous trouvez le résumé de l'appel et le projet du client dans votre espace.")]
 PRO_FAQ = [
-    ("Combien ça coûte ?", "La fiche vérifiée, les demandes et les outils sont gratuits. Immo100 ne touche aucune commission sur vos ventes ou vos locations."),
+    ("Combien ça coûte ?", "La fiche vérifiée, les demandes et le kit QR sont gratuits. Bob et Naomy sont des abonnements. Immo100 ne touche aucune commission sur vos ventes ou vos locations."),
     ("Pourquoi mon agence est-elle déjà là ?", "Immo100 recense toutes les agences de Lyon et de Rennes à partir du registre public Sirene de l'Insee."),
     ("Est-ce qu'une agence peut payer pour passer devant moi ?", "Non. Aucune agence ne paie pour être mieux classée. Nos critères sont publiés."),
+    ("Bob remplace-t-il mes conseillers ?", "Non. Bob répond quand vous ne pouvez pas, se présente comme un assistant IA et vous passe la main."),
     ("Je peux corriger ou retirer ma fiche ?", "Oui, à tout moment, depuis votre fiche."),
 ]
+
+STEPS_SCRIPT = """<script>(function(){var bs=document.querySelectorAll('.pro-step .more');bs.forEach(function(b){b.addEventListener('click',function(){
+var open=b.getAttribute('aria-expanded')!=='true';bs.forEach(function(o){o.setAttribute('aria-expanded','false');var p=document.getElementById(o.getAttribute('aria-controls'));if(p)p.hidden=true;});
+if(open){b.setAttribute('aria-expanded','true');var p=document.getElementById(b.getAttribute('aria-controls'));if(p){p.hidden=false;}}});});})();</script>"""
 
 
 def agencies_page(agency: DirectoryAgency | None = None) -> str:
     """Lot 150 (23/12, validé par Thérèse) — « Vous êtes une agence » : ce que l'agence gagne à revendiquer sa fiche.
     Ouverte aussi depuis les e-mails et les lettres (?fiche=<adresse de la fiche>) : la page s'adresse alors à l'agence."""
-    icon = lambda k: (f'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0A4F45" stroke-width="2" '  # noqa: E731
-                      f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_PRO_ICONS[k]}</svg>')
-    benefits = "".join(f'<article><i>{icon(k)}</i><h3 class="d">{e(t)}</h3><p>{e(lead)}</p><ul>'
-                       + "".join(f"<li>{e(x)}</li>" for x in items) + "</ul></article>" for k, t, lead, items in PRO_BENEFITS)
-    missions = "".join(f'<div><b class="d">{e(t)}</b><p>{e(txt)}</p><span>{e(g)}</span></div>' for t, txt, g in PRO_MISSIONS)
-    rows = "".join(f'<tr><td>{e(a)}</td><td><span class="no" aria-label="non">✕</span> {e(b)}</td>'
-                   f'<td><span class="yes" aria-label="oui">✓</span> {e(c)}</td></tr>' for a, b, c in PRO_COMPARE)
+    def icon(k, star):
+        return (f'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{"#FFFFFF" if star else "#0A4F45"}" '
+                f'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_PRO_ICONS[k]}</svg>')
+
+    cards, details = [], []
+    for n, (key, who, ico, title, lines, offer, star, dtitle, dsub, cols, note) in enumerate(PRO_STEPS, 1):
+        cards.append(f'<article class="pro-step{" star" if star else ""}"><div class="phead"><i>{icon(ico, star)}</i>'
+                     f'<span class="who">{e(who)}</span></div><div class="n">Étape {n}</div><h3 class="d">{e(title)}</h3><ul>'
+                     + "".join(f"<li>{e(x)}</li>" for x in lines)
+                     + f'</ul><div class="foot"><button type="button" class="more" aria-expanded="false" aria-controls="inclus-{key}">'
+                     f'Voir ce qui est inclus</button>{f"<span class=offer>{e(offer)}</span>" if offer else ""}</div></article>')
+        details.append(f'<div class="pro-detail" id="inclus-{key}" hidden><h3 class="d">{e(dtitle)}</h3><p class="sub">{e(dsub)}</p>'
+                       '<div class="cols">' + "".join(f'<div><b>{e(c)}</b><ul>' + "".join(f"<li>{e(x)}</li>" for x in items)
+                                                     + "</ul></div>" for c, items in cols)
+                       + "</div>" + (f'<p class="note">{e(note)}</p>' if note else "") + "</div>")
+    moment = "".join(f"<div><b class=\"d\">{e(h)}</b><p>{e(t)}</p></div>" for h, t in PRO_MOMENT)
     faq = "".join(f'<div><b>{e(a)}</b><p>{e(b)}</p></div>' for a, b in PRO_FAQ)
     find = (f'<div class="pro-find" id="ma-fiche"><form id="find-agency" class="find" action="{e(immo100.url("recherche/"))}" method="get" role="search">'
             f'<label for="find-q" class="skip">Nom de votre agence</label><input id="find-q" name="q" maxlength="80" autocomplete="off" '
             f'placeholder="Nom de votre agence ou quartier" aria-controls="find-list" aria-expanded="false">'
-            f'<button type="submit">Trouver ma fiche</button></form><ul class="suggest" id="find-list" hidden></ul></div>')
+            f'<button type="submit">C\'est mon agence</button></form><ul class="suggest" id="find-list" hidden></ul></div>')
     claim_href = "#ma-fiche"  # page générique : remonte à la recherche « Trouver ma fiche » (curseur dans le champ)
     if agency is not None and immo100.verified(agency):
         yours = (f'<div class="pro-yours"><b class="d">{e(agency.name)} : votre fiche est déjà vérifiée.</b>'
@@ -1109,28 +1140,25 @@ def agencies_page(agency: DirectoryAgency | None = None) -> str:
     body = f"""{PRO_CSS}<div class="dark hero"><div class="wrap">{header(dark=True)}<main id="contenu" class="pro-hero">
 <div><span class="pro-kicker">Pour les agences de Lyon et de Rennes</span>
 <h1 class="d">Votre agence est déjà sur Immo100. Prenez-en les commandes.</h1>
-<p class="lead">Revendiquez votre fiche gratuitement en 3 minutes : passez devant dans votre quartier, recevez les demandes des acheteurs, des locataires et des vendeurs, et gagnez un assistant qui ne laisse filer aucun contact.</p>
+<p class="lead">Commencez gratuitement avec votre fiche. Ajoutez Bob, puis Naomy, quand vous le voulez.</p>
 {yours}</div>{example}</main></div></div>
 <div class="wrap">
-<section class="pro-sec" aria-labelledby="gains"><h2 class="d" id="gains">Ce que votre agence y gagne</h2>
-<p class="sub">Quatre raisons de prendre la main sur votre fiche aujourd'hui, avant vos concurrents du quartier.</p>
-<div class="pro-benefits">{benefits}</div></section>
-<section class="pro-bob" aria-labelledby="bob"><div><div class="kick">Quand vous voulez aller plus loin</div>
-<h2 class="d" id="bob">Bob, l'assistant commercial de votre agence</h2>
-<p>Bob répond à vos clients sur WhatsApp, jour et nuit, propose vos biens et note les visites dans votre agenda. Vous gardez la main sur chaque appel, chaque avis de valeur et chaque message.</p>
-<span class="tag">Vos 10 premières conversations offertes</span></div><div class="pro-missions">{missions}</div></section>
-<section class="pro-sec" aria-labelledby="compare"><h2 class="d" id="compare">Fiche non revendiquée ou fiche vérifiée ?</h2>
-<table class="pro-table"><thead><tr><th scope="col"><span class="skip">Ce qui change</span></th><th scope="col">Non revendiquée</th><th scope="col">Vérifiée (gratuit)</th></tr></thead><tbody>{rows}</tbody></table></section>
-<section class="pro-sec pro-two" id="trouver"><div class="pro-steps"><h2 class="d" style="font-size:clamp(28px,3vw,34px);margin:0 0 16px">Trois minutes, trois étapes</h2>
+<section class="pro-sec" aria-labelledby="etapes"><h2 class="d" id="etapes">Trois étapes, à votre rythme</h2>
+<p class="sub">Chaque étape marche seule. La première est gratuite et le reste.</p>
+<div class="pro-stepsgrid">{"".join(cards)}</div>{"".join(details)}</section>
+<section class="pro-moment" aria-labelledby="moment"><div><div class="k">Un mardi, 19 h 40</div>
+<h2 class="d" id="moment">Vous êtes en visite. Un acheteur appelle.</h2><p class="ex">Exemple avec Bob, données fictives.</p></div>
+<div class="t">{moment}</div></section>
+<section class="pro-sec pro-two" id="trouver"><div class="pro-steps"><h2 class="d" style="font-size:clamp(28px,3vw,34px);margin:0 0 16px">Trois minutes pour commencer</h2>
 <div><b class="n d">1</b><span><b>Retrouvez votre fiche</b><p>Par le nom de l'agence ou le quartier.</p></span></div>
 <div><b class="n d">2</b><span><b>Cliquez sur « C'est mon agence »</b><p>Un code à l'adresse de l'agence, ou votre carte professionnelle.</p></span></div>
 <div><b class="n d">3</b><span><b>Votre espace s'ouvre</b><p>Logo, horaires, annonces : votre fiche affiche « Agence vérifiée ».</p></span></div>
-{('<a class="btn" href="' + e(claim_href) + '">C&#39;est mon agence</a>') if agency is not None and not immo100.verified(agency) else ('<a class="btn" href="#ma-fiche">Trouver ma fiche</a>' if agency is None else "")}</div>
+{('<a class="btn" href="' + e(claim_href) + '">C&#39;est mon agence</a>') if agency is not None and not immo100.verified(agency) else ('<a class="btn" href="#ma-fiche">C&#39;est mon agence</a>' if agency is None else "")}</div>
 <div class="pro-faq"><h2 class="d" style="font-size:clamp(28px,3vw,34px);margin:0 0 6px">Vos questions</h2>{faq}
 <p class="note" style="margin-top:10px"><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a></p></div></section>
 <section class="pro-end"><div style="flex:1 1 320px"><h2 class="d">Vos concurrents du quartier sont aussi sur Immo100.</h2>
 <p>Celle qui revendique sa fiche passe devant. C'est gratuit, et ça prend 3 minutes.</p></div>
-<a class="btn" href="{e(claim_href)}">Revendiquer ma fiche</a></section></div>""" + (AGENCY_SCRIPT % {"api": json.dumps(immo100.api_url())} if agency is None else "")
+<a class="btn" href="{e(claim_href)}">C'est mon agence</a></section></div>""" + STEPS_SCRIPT + (AGENCY_SCRIPT % {"api": json.dumps(immo100.api_url())} if agency is None else "")
     return layout(title="Vous êtes une agence immobilière ? · Immo100",
                   description="Votre agence est déjà dans l'annuaire Immo100 : revendiquez votre fiche gratuitement, passez en tête "
                               "de votre quartier et recevez toutes les demandes de vos clients.",

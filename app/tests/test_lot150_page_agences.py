@@ -19,10 +19,9 @@ NOW = datetime(2027, 2, 3, 10, 0, tzinfo=timezone.utc)
 @pytest.mark.asyncio
 async def test_page_sells_the_claim(client):
     html = (await client.get("/immo100/agences/")).text
-    for text in ("Prenez-en les commandes.", "Ce que votre agence y gagne", "La visibilité", "Des contacts qualifiés",
-                 "L&#x27;information du marché", "Des outils prêts à l&#x27;emploi", "Bob, l'assistant commercial de votre agence",
-                 "Fiche non revendiquée ou fiche vérifiée ?", "Toutes, sans limite", "Vos questions", 'id="find-q"',
-                 "Vos 10 premières conversations offertes", 'content="index,follow"'):
+    for text in ("Prenez-en les commandes.", "Trois étapes, à votre rythme", "Être trouvée", "Ne plus rater un client",  # lot 172
+                 "Se faire connaître", "Toutes les demandes d&#x27;acheteurs et de locataires, sans limite", "Vos questions",
+                 'id="find-q"', "10 conversations offertes", 'content="index,follow"'):
         assert text in html, text
     assert "agent commercial" not in html.replace("assistant commercial", "")  # jamais « agent commercial » (loi Hoguet)
 
@@ -109,7 +108,7 @@ async def test_menu_and_claim_button(client, db_session):
     assert "Comment nous classons" not in top and 'class="menu-btn"' in top and 'aria-controls="menu-nav"' in top
     assert "Comment nous classons les agences</a>" in html  # pied de page (L111-7)
     page = (await client.get("/immo100/agences/")).text
-    assert 'href="#ma-fiche">Revendiquer ma fiche</a>' in page and 'id="ma-fiche"' in page and "q.focus()" in page
+    assert 'href="#ma-fiche">C\'est mon agence</a>' in page and 'id="ma-fiche"' in page and "q.focus()" in page  # lot 172
     a = await agency(db_session, status="VALIDATED", email="contact@lumiere.fr")
     mine = (await client.get(f"/immo100/agences/?fiche={a.slug}")).text
-    assert f'href="{immo100.claim_url(a)}">Revendiquer ma fiche</a>' in mine
+    assert f'href="{immo100.claim_url(a)}">C\'est mon agence</a>' in mine  # lot 172
