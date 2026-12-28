@@ -10,6 +10,7 @@ JAMAIS lus pour l'annonce : ils servent seulement à PRÉREMPLIR le formulaire (
 """
 import re
 import unicodedata
+from datetime import date
 from types import SimpleNamespace
 
 from app.services import product_sheets
@@ -166,6 +167,42 @@ def _is(sheet, key, value) -> bool:
     return _plain(sheet.get(key)) == _plain(value)
 
 
+# Lot 166 — loi Climat et résilience : un logement trop énergivore est non décent et ne peut plus être loué
+# (nouveau bail, renouvellement ou reconduction) : classe G depuis 2025, F à partir de 2028, E à partir de 2034.
+RENTAL_BAN = {"G": date(2025, 1, 1), "F": date(2028, 1, 1), "E": date(2034, 1, 1)}
+
+
+def rental_warning(product, today: date | None = None) -> dict | None:
+    """Logement à louer classé E, F ou G : {"texte", "bloquant"} ; None sinon. Bloquant = la date est passée."""
+    if getattr(product, "bob_category", None) not in HOUSING:
+        return None
+    sheet = getattr(product, "sheet", None) or {}
+    if not _is(sheet, "transaction", "Location"):
+        return None
+    grade = (sheet.get("dpe") or "").strip().upper()
+    start = RENTAL_BAN.get(grade)
+    if start is None:
+        return None
+    today = today or date.today()
+    if today >= start:
+        return {"texte": f"Logement classé {grade} : il ne peut plus être loué depuis le {_day(start)} "
+                         "(logement non décent).", "bloquant": True}
+    if (start - today).days > 4 * 366:
+        return None
+    return {"texte": f"Classé {grade} : ce logement ne pourra plus être loué à partir du {_day(start)}.", "bloquant": False}
+
+
+def rental_banned(product, today: date | None = None) -> bool:
+    warning = rental_warning(product, today)
+    return bool(warning and warning["bloquant"])
+
+
+def _day(d: date) -> str:
+    months = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+              "novembre", "décembre")
+    return f"{'1er' if d.day == 1 else d.day} {months[d.month - 1]} {d.year}"
+
+
 def build(product, currency: str | None = None) -> dict | None:
     """L'objet `annonce` du contrat 1.11 pour un bien immobilier (None pour tout autre produit)."""
     code = getattr(product, "bob_category", None)
@@ -259,6 +296,10 @@ def build(product, currency: str | None = None) -> dict | None:
                "depenses_min": money(sheet.get("energy_min"), cur) if graded else None,
                "depenses_max": money(sheet.get("energy_max"), cur) if graded else None,
                "annee_reference": sheet.get("energy_year") if graded else None}
+
+    warning = rental_warning(product)
+    if warning and warning["bloquant"]:
+        missing.append(warning["texte"])  # lot 166 : Naomy ne publie pas un logement qui ne peut plus être loué
 
     condo = None
     if transaction == "VENTE" and code in HOUSING:

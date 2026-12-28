@@ -954,6 +954,7 @@
   .ad-tag { font-size: 10.5px; font-weight: 700; color: #0A4F45; background: #E6F4EC; border-radius: 999px; padding: 1px 7px; }
   .ad-status { border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; font-size: 13px; }
   .ad-status.ok { background: #E6F4EC; color: #0A4F45; }
+  .ad-status.banned { background: #FDECEC; color: #8A1C1C; border: 1px solid #F3C2C2; }
   .ad-status.missing { background: #FFF8E6; color: #6B5A1E; border: 1px solid #F2DFA8; }
   .ad-status ul { margin: 6px 0; padding-left: 18px; }
   .ad-preview { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; font-size: 12.5px; }
@@ -3224,8 +3225,10 @@ function renderAdPanel(productId) {
     ? `<div class="ad-status ok"><strong>Annonce complète</strong><div>Toutes les mentions obligatoires sont là. Naomy peut vous proposer un post.</div></div>`
     : `<div class="ad-status missing"><strong>Il manque ${ad.manquants.length} mention${ad.manquants.length > 1 ? "s" : ""}</strong><ul>${ad.manquants.map((m) => `<li>${esc(m)}</li>`).join("")}</ul><div>Sans elles, Naomy ne publie pas ce bien.</div></div>`;
   const identity = state.identite.complete ? "" : `<div class="ad-note">Au bas de chaque annonce : ${esc(state.identite.manquants.join(", ").toLowerCase())}. Complétez-les dans Réglages, « Votre agence ».</div>`;
+  const warn = state.alerte_location;
+  const rentWarning = warn ? `<div class="ad-status ${warn.bloquant ? "banned" : "missing"}"><strong>${esc(warn.texte)}</strong>${warn.bloquant ? "<div>Bob ne le propose plus aux personnes qui cherchent une location, et Naomy ne le publie pas. Des travaux de rénovation énergétique et un nouveau DPE lèvent l'interdiction.</div>" : ""}</div>` : "";
   box.innerHTML = `<div class="ad-grid"><div><div class="label" style="margin: 6px 0; font-size: 12px;">Annonce : mentions obligatoires pour les posts de Naomy</div>${html}</div>
-    <div>${status}${identity}<div class="ad-preview"><strong>Bloc de mentions sous le post</strong><div class="ad-note">Construit par le programme, jamais par l'IA (version enregistrée).</div>
+    <div>${rentWarning}${status}${identity}<div class="ad-preview"><strong>Bloc de mentions sous le post</strong><div class="ad-note">Construit par le programme, jamais par l'IA (version enregistrée).</div>
       <div class="ad-lines">${state.apercu.map((l) => `<div>${esc(l)}</div>`).join("")}</div></div></div></div>`;
   const tx = document.getElementById(`${prefix}-sheet-transaction`);
   if (tx) tx.onchange = () => renderAdPanel(productId);

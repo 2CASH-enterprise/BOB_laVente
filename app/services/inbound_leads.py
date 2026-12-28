@@ -351,7 +351,7 @@ def facts(product) -> str:
 def system_prompt(tenant) -> str:
     from app.agents.prompts import _agency_identity
 
-    return f"""Tu es Bob, l'assistant de {tenant.name}, {_agency_identity(tenant)}.
+    return f"""Tu es Bob, l'assistant IA de {tenant.name}, {_agency_identity(tenant)}.
 Tu réponds PAR EMAIL à une personne qui vient de contacter l'agence (depuis un portail d'annonces ou le site de l'agence).
 
 RÈGLES
@@ -438,7 +438,8 @@ def compose(tenant, lead, product, body: str, digits: str | None) -> tuple[str, 
             about += f" (réf. {lead.reference})"
         lines += ["", "Pour aller plus vite, continuons sur WhatsApp :", "",
                   f"Écrire sur WhatsApp : https://wa.me/{digits}?text={quote(about)}"]
-    signature = [f"L'équipe {tenant.name}"]
+    # Lot 166 — AI Act, article 50 : la réponse dit qu'elle vient de l'assistant IA.
+    signature = ["Bob, l'assistant IA de l'agence", f"pour l'équipe {tenant.name}"]
     if tenant.phone:
         signature.append(f"Tél. {tenant.phone}")
     lines += ["", "\n".join(signature)]

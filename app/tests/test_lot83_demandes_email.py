@@ -178,7 +178,7 @@ async def test_draft_waits_for_validation_by_default(db_session):
     assert text.split("https://")[0].count("Bonjour") == 1
     assert "Écrire sur WhatsApp : https://wa.me/33600000099?text=Bonjour%2C%20je%20vous%20%C3%A9cris%20au%20sujet%20de%20T3" in text
     assert "Bien : T3 lumineux rue Garibaldi\nEn bref : À louer · 3 pièces · 68 m² · Lyon 3e\nLoyer charges comprises : 1\u202f150 € / mois" in text
-    assert "Référence : MAND-1234" in text and "L'équipe Agence du Parc\nTél. 04 78 00 00 00" in text
+    assert "Référence : MAND-1234" in text and "Bob, l'assistant IA de l'agence\npour l'équipe Agence du Parc\nTél. 04 78 00 00 00" in text
     assert "r%C3%A9f.%20MAND-1234" in text and "en réponse à votre demande (SeLoger)" in text
     assert "FICHE" in llm.received_messages[0][0]["content"] and "Loyer mensuel charges comprises : 1 150 EUR" in llm.received_messages[0][0]["content"]
     assert "jamais d'estimation" in llm.received_systems[0].lower() or "Jamais d'estimation" in llm.received_systems[0]

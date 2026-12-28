@@ -108,7 +108,7 @@ async def welcome(db, tenant, tu):
     rows = [(f"{PREFIX}qd", "Demander un devis", None), (f"{PREFIX}mc", "Mon contrat", _you(tu, "Échéance, renouvellement", "Échéance, renouvellement")),
             (f"{PREFIX}rc", "Faire une réclamation", _you(tu, "Ou déclarer un sinistre", "Ou déclarer un sinistre")),
             (f"{PREFIX}human", "Parler à un conseiller", None)]
-    body = (f"Bonjour et bienvenue au *{tenant.name}* ! Je suis Bob, l'assistant du cabinet. "
+    body = (f"Bonjour et bienvenue au *{tenant.name}* ! Je suis Bob, l'assistant IA du cabinet. "
             + _you(tu, "Que souhaitez-vous ?", "Que souhaites-tu ?"))
     return _turn([{"type": "list", "body": body, "button": "Choisir", "rows": rows}])
 

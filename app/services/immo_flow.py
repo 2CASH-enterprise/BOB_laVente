@@ -100,7 +100,10 @@ async def _properties(db, tenant) -> list:
     from app.services.guided_flow import _products
     from app.services.product_sheets import is_property
 
-    return [p for p in await _products(db, tenant) if is_property(p.bob_category)]
+    from app.services.property_ad import rental_banned
+
+    # Lot 166 : un logement classé G (puis F en 2028) ne peut plus être loué — il n'est pas proposé.
+    return [p for p in await _products(db, tenant) if is_property(p.bob_category) and not rental_banned(p)]
 
 
 def _keep(product, filters: dict, skip: str = "") -> bool:
@@ -192,7 +195,7 @@ async def welcome(db, tenant, tu):
     if "GESTION" in activities:
         rows.append((f"{PREFIX}pg", "Mettre en location", _you(tu, "Confier votre bien à l'agence", "Confier ton bien à l'agence")))
     rows.append((f"{PREFIX}human", "Parler à un conseiller", None))
-    body = (f"Bonjour et bienvenue à *{tenant.name}* ! Je suis Bob, l'assistant de l'agence. "
+    body = (f"Bonjour et bienvenue à *{tenant.name}* ! Je suis Bob, l'assistant IA de l'agence. "
             + _you(tu, "Quel est votre projet ?", "Quel est ton projet ?"))
     return _turn([{"type": "list", "body": body, "button": "Choisir", "rows": rows}])
 

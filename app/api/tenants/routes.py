@@ -625,7 +625,7 @@ def _insurance_profile_response(tenant: Tenant) -> dict:
         "privacy_policy_url": tenant.privacy_policy_url,
         "options": [{"code": code, "label": label} for code, label in STRUCTURES.items()],
         # Ce que Bob dira de lui-même, pour que le cabinet le voie avant ses clients.
-        "preview": f"Je suis Bob, l'assistant virtuel de {tenant.name}, {insurance_identity(tenant)}.",
+        "preview": f"Je suis Bob, l'assistant IA de {tenant.name}, {insurance_identity(tenant)}.",
     }
 
 
@@ -717,7 +717,7 @@ def _real_estate_profile_response(tenant: Tenant) -> dict:
         "privacy_policy_url": tenant.privacy_policy_url,
         "status_options": [{"code": c, "label": lab} for c, lab in real_estate.STATUSES.items()],
         "activity_options": [{"code": c, "label": lab} for c, lab in real_estate.ACTIVITIES.items()],
-        "preview": f"Je suis Bob, l'assistant virtuel de {tenant.name}, {_agency_identity(tenant)}.",
+        "preview": f"Je suis Bob, l'assistant IA de {tenant.name}, {_agency_identity(tenant)}.",
     }
 
 

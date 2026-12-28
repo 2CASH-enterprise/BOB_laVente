@@ -110,7 +110,7 @@ def test_prompt_of_the_cabinet():
     tenant = Tenant(name="Cabinet Kouassi", country="CI", currency="XOF", email="x@y.ci", business_type=INSURANCE_BROKER)
     prompt = build_system_prompt(tenant, now=datetime(2026, 10, 9, 10, tzinfo=timezone.utc))
     # Lot 54 : sans statut renseigné, « intermédiaire en assurance » (plus jamais « courtage / agence » à la fois).
-    assert "assistant virtuel de Cabinet Kouassi, intermédiaire en assurance." in prompt
+    assert "assistant IA de Cabinet Kouassi, intermédiaire en assurance." in prompt
     assert "Ne donne JAMAIS de montant" in prompt and "update_insurance_request" in prompt and "kind APPEL ou CABINET" in prompt
     assert "Vouvoie TOUJOURS" in prompt and "CALENDRIER (heure du cabinet)" in prompt
     assert "concession" not in prompt.lower() and "Devise" not in prompt

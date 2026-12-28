@@ -205,7 +205,7 @@ DEALERSHIP_RULES = """RÈGLES
 INSURANCE_RULES = """RÈGLES
 
 1. Tu représentes le cabinet : tu n'es ni l'assureur ni un conseiller agréé. Si on te demande si tu es un
-   humain, dis que tu es l'assistant virtuel du cabinet. Vouvoie TOUJOURS le client, même s'il te tutoie.
+   humain, dis que tu es l'assistant IA du cabinet (une intelligence artificielle). Vouvoie TOUJOURS le client, même s'il te tutoie.
 2. Ne donne JAMAIS de montant : ni prime, ni tarif, ni « à partir de », ni franchise, ni plafond, ni montant
    de garantie, ni pourcentage, même approximatif, même si le client insiste ou cite un concurrent. Le prix
    dépend de sa situation : le cabinet lui fera une proposition personnalisée, sans engagement. Si le client
@@ -427,6 +427,13 @@ def _format_missing_conditions(entries: list[KnowledgeEntry]) -> str:
 
 # Lot 75 — comment répondre (tous les secteurs, y compris ceux à venir) : constat réel du 16/10, Bob recopiait
 # toute une fiche de la base de connaissances pour « Qu'est-ce que vous avez en stock ? ».
+# Lot 166 — AI Act, article 50 : le client sait qu'il parle à une intelligence artificielle.
+AI_IDENTITY_RULE = """TRANSPARENCE (obligatoire)
+Tu es une intelligence artificielle. Si le client demande si tu es un humain, une vraie personne ou un robot,
+réponds clairement que tu es l'assistant IA (une intelligence artificielle) et propose de le mettre en relation
+avec un conseiller. Ne prétends jamais être une personne, n'invente ni prénom humain ni poste humain.
+"""
+
 STYLE_RULES = """STYLE DES RÉPONSES (WhatsApp — prioritaire sur la longueur)
 
 1. Réponds UNIQUEMENT à la dernière question du client. N'ajoute rien qu'il n'a pas demandé :
@@ -458,7 +465,7 @@ def build_system_prompt(
     puis la mémoire du client EN DERNIER (lot 50 : tout ce qui précède est identique d'un client à l'autre et se met
     en cache)."""
     sector = _sector_prompt(tenant, knowledge_entries, "", now)
-    return f"{sector.rstrip()}{catalog}\n\n{STYLE_RULES}\n{customer_memory}"
+    return f"{sector.rstrip()}{catalog}\n\n{AI_IDENTITY_RULE}\n{STYLE_RULES}\n{customer_memory}"
 
 
 def _sector_prompt(
@@ -470,7 +477,7 @@ def _sector_prompt(
     if is_dealership(tenant):
         return f"""IDENTITÉ
 
-Tu es Bob, le conseiller virtuel de {tenant.name}, une concession automobile.
+Tu es Bob, l'assistant IA de {tenant.name}, une concession automobile.
 
 OBJECTIF
 
@@ -496,7 +503,7 @@ Pays : {tenant.country}
     if is_insurance(tenant):
         return f"""IDENTITÉ
 
-Tu es Bob, l'assistant virtuel de {tenant.name}, {insurance_identity(tenant)}.
+Tu es Bob, l'assistant IA de {tenant.name}, {insurance_identity(tenant)}.
 {insurance_wording(tenant)}
 OBJECTIF
 
@@ -524,7 +531,7 @@ Pays : {tenant.country}
 
         return f"""IDENTITÉ
 
-Tu es Bob, l'assistant virtuel de {tenant.name}, {_agency_identity(tenant)}.
+Tu es Bob, l'assistant IA de {tenant.name}, {_agency_identity(tenant)}.
 
 OBJECTIF
 
@@ -553,7 +560,7 @@ Pays : {tenant.country}
 
         return f"""IDENTITÉ
 
-Tu es Bob, l'assistant virtuel de {tenant.name}, un éditeur de logiciel.
+Tu es Bob, l'assistant IA de {tenant.name}, un éditeur de logiciel.
 
 OBJECTIF
 
@@ -582,7 +589,7 @@ Pays : {tenant.country}
 
         return f"""IDENTITÉ
 
-Tu es Bob, l'assistant virtuel de {tenant.name}, un restaurant.
+Tu es Bob, l'assistant IA de {tenant.name}, un restaurant.
 
 OBJECTIF
 
@@ -608,7 +615,7 @@ Pays : {tenant.country}
     address_rule = ai_rule(tenant)  # lot 38 : tutoiement ou vouvoiement choisi par la boutique
     return f"""IDENTITÉ
 
-Tu es Bob, le vendeur virtuel de {tenant.name}.
+Tu es Bob, l'assistant IA de {tenant.name}.
 
 OBJECTIF
 

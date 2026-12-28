@@ -77,3 +77,12 @@ def _guided_flow_off_by_default(monkeypatch):
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "guided_flow_enabled", False)
+
+
+@pytest.fixture(autouse=True)
+def _ai_disclosure_off_by_default(monkeypatch):
+    """Lot 166 — les anciens tests vérifient le texte exact de Bob : la ligne « Je suis Bob, l'assistant IA de … » en tête
+    de la première réponse n'y est ajoutée que si elle est testée (test_lot166_assistant_ia.py)."""
+    from app.services import ai_disclosure
+
+    monkeypatch.setattr(ai_disclosure, "ENABLED", False)

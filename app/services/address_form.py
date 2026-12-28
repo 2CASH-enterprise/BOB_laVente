@@ -31,7 +31,7 @@ def ai_rule(tenant) -> str:
 def preview(form: str) -> list[str]:
     """Exemples affichés sous le réglage, avant d'enregistrer."""
     if form == TU:
-        return ["Bonjour ! Je suis Bob 😊 Tu cherches quelque chose en particulier ?",
+        return ["Bonjour ! Je suis Bob, l'assistant IA 😊 Tu cherches quelque chose en particulier ?",
                 "Je transmets ta demande à un conseiller, qui te répondra au plus vite."]
-    return ["Bonjour ! Je suis Bob 😊 Vous cherchez quelque chose en particulier ?",
+    return ["Bonjour ! Je suis Bob, l'assistant IA 😊 Vous cherchez quelque chose en particulier ?",
             "Je transmets votre demande à un conseiller, qui vous répondra au plus vite."]

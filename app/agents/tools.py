@@ -71,6 +71,17 @@ def asks_explicit_cancellation(text: str | None) -> bool:
     return bool(_EXPLICIT_CANCEL.search(text or ""))
 
 
+def _rental_alert(product) -> dict:
+    """Lot 166 — logement classé G à louer : Bob ne le propose pas, et le dit si le client le demande par son nom."""
+    from app.services.property_ad import rental_warning
+
+    warning = rental_warning(product)
+    if not warning or not warning["bloquant"]:
+        return {}
+    return {"location_interdite": warning["texte"] + " Ne le propose pas à la location ; si le client le demande, "
+            "dis-lui simplement qu'il n'est pas disponible à la location et propose d'autres biens."}
+
+
 class ToolExecutor:
     appointment_checked = False  # lot 44
 
@@ -160,6 +171,7 @@ class ToolExecutor:
             "photo": "disponible : send_product_images le montre en carte" if has_photo else "aucune",
             **({"vehicle": for_ai(product.vehicle)} if getattr(product, "vehicle", None) else {}),
             **({"fiche": fiche} if (fiche := sheet_for_ai(product)) else {}),  # lot 78 : fiche et variantes
+            **_rental_alert(product),  # lot 166
         }
 
     async def _search_properties(self, tool_input: dict) -> dict:
@@ -182,6 +194,9 @@ class ToolExecutor:
         if not found and words:
             # Des mots (« lumineux », « calme ») absents des fiches ne doivent pas cacher les biens qui correspondent.
             found = [p for p in products if real_estate.matches(p, **criteria)]
+        from app.services.property_ad import rental_banned
+
+        found = [p for p in found if not rental_banned(p)]  # lot 166 : un logement non décent n'est pas proposé
         found = [p for p in found if p.stock_quantity > 0][:10] or found[:10]
         if not found:
             return {"results": [], "message": "Aucun bien ne correspond à cette recherche dans l'agence."}

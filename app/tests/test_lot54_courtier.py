@@ -492,7 +492,7 @@ def test_identity_follows_the_structure():
                                 "Numéro d'agrément : A-12 34", "Contact pour les réclamations : reclamations@assur.ci"]
 
     prompt = build_system_prompt(tenant("AGENT", "NSIA"), now=NOW)
-    assert "Tu es Bob, l'assistant virtuel de Assur Plus, agent d'assurance mandataire de NSIA." in prompt
+    assert "Tu es Bob, l'assistant IA de Assur Plus, agent d'assurance mandataire de NSIA." in prompt
     assert "parle de « l'agence »" in prompt and "INFORMATIONS DU CABINET\nStatut : Agent d'assurance" in prompt
     for rule in ("15. Si le client demande qui vous êtes", "16. Réclamation ou mécontentement",
                  "17. Paiement de la prime : ne propose JAMAIS de crédit", "ne transmets\n   JAMAIS sans cet accord",
@@ -510,7 +510,7 @@ async def test_insurance_profile_settings(client, db_session):
     headers = await _headers(client, cabinet)
     empty = (await client.get("/api/v1/tenants/me/insurance-profile", headers=headers)).json()
     assert empty["insurance_structure"] is None and [o["code"] for o in empty["options"]] == ["COURTIER", "AGENCE_GENERALE", "AGENT"]
-    assert empty["preview"] == "Je suis Bob, l'assistant virtuel de Cabinet Kouassi, intermédiaire en assurance."
+    assert empty["preview"] == "Je suis Bob, l'assistant IA de Cabinet Kouassi, intermédiaire en assurance."
 
     r = await client.put("/api/v1/tenants/me/insurance-profile", headers=headers, json={
         "insurance_structure": "AGENT", "insurer_name": "  NSIA   Assurances ", "insurance_license": " ",

@@ -269,7 +269,8 @@ async def product_ad(
     identity = await property_ad.agency_identity(db, await db.get(Tenant, current_user.tenant_id))
     return {"annonce": ad, "suggestions": property_ad.suggestions(product),
             "apercu": property_ad.preview(ad, identity["ligne"]),
-            "identite": {"complete": identity["complete"], "manquants": identity["manquants"]}}
+            "identite": {"complete": identity["complete"], "manquants": identity["manquants"]},
+            "alerte_location": property_ad.rental_warning(product)}  # lot 166 : logement non décent (DPE)
 
 
 @router.get("/{product_id}", response_model=ProductResponse)

@@ -421,7 +421,9 @@ async def generate_ai_reply_detailed(
                         text = photo_mentions_fixed(text, bool(executor.pending_images),
                                                     bool(shown_photos) or bool(executor.products_with_photo))
                         image_outbox.extend(executor.pending_images)  # lot 26c : seulement si Bob a répondu
-                    return text, None
+                    from app.services.ai_disclosure import with_disclosure
+
+                    return with_disclosure(text, tenant, history), None  # lot 166 : AI Act, article 50
                 # Lot 22 — réponse vide (cas réel du 27/09 : un client répond « 1 » à un choix,
                 # Mistral ne renvoie rien, le client était transféré). Un seul nouvel essai, avec
                 # une consigne explicite ; transfert seulement si le second est vide aussi.

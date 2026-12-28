@@ -377,7 +377,7 @@ def test_prompt_for_an_agency():
                                          "card": "RSAC Lyon 123", "fees_url": "https://parc.fr/honoraires"},
                     privacy_policy_url="https://parc.fr/rgpd")
     prompt = build_system_prompt(tenant, [], "")
-    assert "l'assistant virtuel de Agence du Parc, un conseiller immobilier indépendant du réseau iad France" in prompt
+    assert "l'assistant IA de Agence du Parc, un conseiller immobilier indépendant du réseau iad France" in prompt
     assert "Activités : vente" in prompt and "Barème des honoraires : https://parc.fr/honoraires" in prompt
     assert "Politique de confidentialité : https://parc.fr/rgpd" in prompt
     for marker in ("update_property_project", "kind ESTIMATION", "dis TOUJOURS les honoraires", "3 derniers bulletins",

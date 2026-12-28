@@ -181,7 +181,7 @@ async def welcome(db, tenant, tu, customer=None):
     if await _has_items(db, tenant, customer):
         rows.append((f"{PREFIX}fk", "Mon panier", None))
     rows.append((HUMAN[0], HUMAN[1], None))
-    body = f"Bonjour et bienvenue chez *{tenant.name}* ! " + _you(tu, "Que souhaitez-vous faire ?", "Que veux-tu faire ?")
+    body = f"Bonjour et bienvenue chez *{tenant.name}* ! Je suis Bob, l'assistant IA du restaurant. " + _you(tu, "Que souhaitez-vous faire ?", "Que veux-tu faire ?")
     return _turn([{"type": "list", "body": body, "button": "Choisir", "rows": rows}])
 
 

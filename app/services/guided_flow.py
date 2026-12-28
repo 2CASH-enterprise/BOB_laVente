@@ -167,7 +167,7 @@ async def welcome(db, tenant, tu: bool, basket: bool = False) -> GuidedTurn:
     elif any(_offer(p) for p in products):
         buttons.append((f"{PREFIX}off:0", "Voir les offres"))
     buttons.append(HUMAN_BUTTON)
-    body = (f"Bonjour et bienvenue chez *{tenant.name}* ! Je suis Bob, le vendeur de la boutique. "
+    body = (f"Bonjour et bienvenue chez *{tenant.name}* ! Je suis Bob, l'assistant IA de la boutique. "
             + _you(tu, "Que souhaitez-vous faire ?", "Que veux-tu faire ?"))
     return GuidedTurn([{"type": "buttons", "body": body, "buttons": buttons}])
 
