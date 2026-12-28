@@ -306,6 +306,9 @@ async def receive_webhook(
     is_opt_out = is_opt_out_message(incoming_text)
     if is_opt_out:
         withdraw_marketing_consent(customer, source=WITHDRAWN_VIA_WHATSAPP_KEYWORD)
+        from app.services import call_consent  # lot 165 : STOP retire aussi l'accord d'appel
+
+        await call_consent.withdraw(db, tenant_id, customer.whatsapp_number, "STOP")
 
     # Lot 34 — le client écrit lui-même son email alors que sa fiche n'en a pas : enregistré par le
     # code, sans dépendre de l'IA. Jamais d'écrasement d'un email déjà connu.

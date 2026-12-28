@@ -97,8 +97,11 @@ async def today(user: CurrentUser = Depends(get_current_user), db: AsyncSession 
         PigeListing.tenant_id == tenant.id, PigeListing.status.in_(open_statuses)))).scalars().all()
     end_of_day = now.replace(hour=23, minute=59)
     callable_ = [l for l in listings if (l.analysis or {}).get("priority") != "NE_PAS_APPELER"]
-    to_call = [l for l in callable_ if (l.status == "A_APPELER" and l.next_call_at is None)
-               or (l.next_call_at is not None and _aware(l.next_call_at) <= end_of_day)]
+    from app.services import call_consent  # lot 165 : « à appeler » = seulement les vendeurs qui ont donné leur accord
+
+    agreed = {l.id for l in callable_ if await call_consent.active(db, tenant.id, l.owner_phone, now) is not None}
+    to_call = [l for l in callable_ if l.id in agreed and ((l.status == "A_APPELER" and l.next_call_at is None)
+               or (l.next_call_at is not None and _aware(l.next_call_at) <= end_of_day))]
     drops = [l for l in callable_ if (l.changes or {}).get("price_drop")
              and (now.date() - datetime.fromisoformat(l.changes["price_drop"]["on"]).date()).days <= 30]
     recheck = [l for l in callable_ if l.recheck_on is not None and l.recheck_on <= now.date()]
@@ -110,7 +113,7 @@ async def today(user: CurrentUser = Depends(get_current_user), db: AsyncSession 
     todo = []
     for l in drops[:3]:
         d = l.changes["price_drop"]
-        todo.append({"action": "Appeler", "mission": "PIGE", "tone": "CHAUD",
+        todo.append({"action": "Appeler" if l.id in agreed else "Voir", "mission": "PIGE", "tone": "CHAUD",
                      "text": f"{l.title or 'Annonce'} : prix baissé de {pige._euros(d['amount'])} le {pige._short_date(d['on'])}"})
     for r in rel[:4]:
         todo.append({"action": "Valider" if r["channel"] != "CALL" else "Appeler", "mission": "RELANCES",
@@ -164,6 +167,74 @@ async def mark_relance(item_id: UUID, action: str, user: CurrentUser = Depends(g
     except relances.RelanceError as exc:
         raise HTTPException(status_code=404 if str(exc) == "introuvable" else 409, detail=str(exc)) from None
     return {"ok": True}
+
+
+# --- Lot 165 : accord d'appel d'un client (fiche contact, relances) -----------------------------------------------
+
+async def _customer(db, tenant, customer_id: UUID):
+    from app.models.customer import Customer
+
+    customer = await db.get(Customer, customer_id)
+    if customer is None or customer.tenant_id != tenant.id:
+        raise HTTPException(status_code=404, detail="Client introuvable")
+    return customer
+
+
+@router.get("/call-consent/{customer_id}")
+async def get_call_consent(customer_id: UUID, user: CurrentUser = Depends(get_current_user),
+                           db: AsyncSession = Depends(get_db)) -> dict:
+    from app.services import call_consent
+
+    tenant = await _tenant(db, user)
+    customer = await _customer(db, tenant, customer_id)
+    return {"consent": call_consent.view(await call_consent.active(db, tenant.id, customer.whatsapp_number)),
+            "sources": {k: call_consent.SOURCES[k] for k in call_consent.MANUAL_SOURCES}}
+
+
+class CallConsentIn(BaseModel):
+    source: str = Field(..., max_length=16)
+    given_on: datetime | None = None
+    detail: str = Field("", max_length=300)
+    confirm: bool = False
+
+
+@router.post("/call-consent/{customer_id}", dependencies=[Depends(require_role("MANAGER"))])
+async def add_call_consent(customer_id: UUID, payload: CallConsentIn, user: CurrentUser = Depends(get_current_user),
+                           db: AsyncSession = Depends(get_db)) -> dict:
+    from app.services import call_consent
+    from app.services.audit import log_audit_event
+
+    tenant = await _tenant(db, user)
+    customer = await _customer(db, tenant, customer_id)
+    if not payload.confirm:
+        raise HTTPException(status_code=422, detail="Cochez : le client a accepté que votre agence l'appelle.")
+    if payload.source not in call_consent.MANUAL_SOURCES:
+        raise HTTPException(status_code=422, detail="Indiquez comment le client a donné son accord.")
+    try:
+        await call_consent.record(db, tenant.id, customer.whatsapp_number, accepted=True, source=payload.source,
+                                  recorded_by=str(user.user_id), customer_id=customer.id, detail=payload.detail,
+                                  given_at=payload.given_on)
+    except call_consent.ConsentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    await log_audit_event(db, actor=str(user.user_id), action="CALL_CONSENT_RECORDED", tenant_id=tenant.id,
+                          details={"customer_id": str(customer.id), "source": payload.source})
+    await db.commit()
+    return await get_call_consent(customer_id, user, db)
+
+
+@router.delete("/call-consent/{customer_id}", dependencies=[Depends(require_role("MANAGER"))])
+async def remove_call_consent(customer_id: UUID, user: CurrentUser = Depends(get_current_user),
+                              db: AsyncSession = Depends(get_db)) -> dict:
+    from app.services import call_consent
+    from app.services.audit import log_audit_event
+
+    tenant = await _tenant(db, user)
+    customer = await _customer(db, tenant, customer_id)
+    await call_consent.withdraw(db, tenant.id, customer.whatsapp_number, "AGENT")
+    await log_audit_event(db, actor=str(user.user_id), action="CALL_CONSENT_WITHDRAWN", tenant_id=tenant.id,
+                          details={"customer_id": str(customer.id)})
+    await db.commit()
+    return await get_call_consent(customer_id, user, db)
 
 
 # --- Avis de valeur ------------------------------------------------------------------------------------------------

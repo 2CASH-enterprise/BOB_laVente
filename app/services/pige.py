@@ -2,11 +2,12 @@
 Lot 81 — assistant de pige (agence immobilière ; décisions du 17/10).
 
 L'agent colle une annonce de particulier (texte et lien). Bob en tire une fiche, un prix de comparaison (ventes DVF),
-un score de priorité, un argumentaire d'appel et un rappel. Bob ne contacte JAMAIS le particulier lui-même.
+un score de priorité et le suivi de l'annonce (veille). Bob ne contacte JAMAIS le particulier lui-même.
 
 Règles légales (CNIL, démarchage) rappelées et appliquées :
-  - appel manuel seulement : jamais de SMS, d'email ni de WhatsApp au particulier sans son accord ;
-  - vérifier la liste Bloctel avant d'appeler (rappel affiché ; la consultation est l'obligation de l'agence) ;
+  - lot 165 : depuis le 11/08/2026, pas d'appel sans l'accord préalable du vendeur (services/call_consent) ; Bloctel
+    n'existe plus. L'argumentaire et le bouton d'appel n'apparaissent qu'avec un accord noté ;
+  - jamais de SMS, d'email ni de WhatsApp au particulier sans son accord ;
   - dire la source du numéro dès le début de l'appel, et noter toute opposition (« Ne plus contacter ») : ses
     données sont effacées, seule une empreinte du numéro reste pour ne jamais le rappeler ;
   - « agences s'abstenir » est respecté : l'annonce est marquée « Ne pas appeler » ;
@@ -36,7 +37,7 @@ TEXT_MAX = 6000
 PURGE_AFTER = timedelta(days=180)
 NOT_AVAILABLE = "La pige est disponible à partir du plan Indépendant."
 STATUSES = {
-    "A_APPELER": "À appeler", "PAS_JOINT": "Pas joint", "A_RAPPELER": "À rappeler",
+    "A_APPELER": "À suivre", "PAS_JOINT": "Pas joint", "A_RAPPELER": "À rappeler",  # lot 165 : « À suivre » (veille)
     "RDV": "Rendez-vous d'estimation", "MANDAT": "Mandat signé", "PAS_INTERESSE": "Pas intéressé",
     "OPPOSITION": "Ne plus contacter",
 }
@@ -407,8 +408,9 @@ def script(tenant, listing, agent_name: str | None = None) -> dict:
     who = agent_name or "[votre prénom]"
     what = listing.title or "votre bien"
     where = f" sur {listing.site}" if listing.site and listing.site != "Autre site" else ""
-    before = ["Appel manuel seulement : pas de SMS, d'email ni de WhatsApp sans l'accord de la personne.",
-              "Vérifiez que ce numéro n'est pas inscrit sur Bloctel avant d'appeler."]
+    before = ["Le vendeur a accepté d'être appelé par votre agence (accord noté dans Bob) : rappelez-le-lui dès le début.",
+              "Appels permis du lundi au vendredi, de 10 h à 13 h et de 14 h à 20 h, jamais un jour férié.",
+              "Pas de SMS, d'e-mail ni de WhatsApp sans son accord."]
     if analysis.get("priority") == "NE_PAS_APPELER":
         return {"before": before, "blocked": analysis["reasons"][0], "steps": []}
     hooks = []
@@ -431,9 +433,8 @@ def script(tenant, listing, agent_name: str | None = None) -> dict:
         hooks.append("Je connais bien le secteur et je peux vous donner un avis de valeur sans engagement.")
     steps = [
         {"title": "Présentation (obligatoire)",
-         "text": f"Bonjour, {who}, de {tenant.name}. Je vous appelle au sujet de votre annonce{where} pour {what}. "
-                 "J'ai trouvé votre numéro sur cette annonce ; si vous préférez ne pas être recontacté, dites-le-moi et je "
-                 "le note tout de suite."},
+         "text": f"Bonjour, {who}, de {tenant.name}. Je vous appelle comme convenu, au sujet de votre annonce{where} pour "
+                 f"{what}. Si vous préférez ne plus être appelé, dites-le-moi et je le note tout de suite."},
         {"title": "Accroche", "text": " ".join(hooks)},
         {"title": "Proposition",
          "text": "Je vous propose de passer voir votre bien pour vous donner un avis de valeur, sans engagement. "
@@ -494,5 +495,8 @@ async def purge(db, now: datetime | None = None) -> int:
     now = now or datetime.now(timezone.utc)
     result = await db.execute(delete(PigeListing).where(
         PigeListing.last_activity_at < now - PURGE_AFTER, PigeListing.status.notin_(("MANDAT", "OPPOSITION"))))
+    from app.services import call_consent
+
+    await call_consent.purge(db, now)  # lot 165 : preuves d'accord d'appel, 3 ans après la fin de l'accord
     await db.commit()
     return result.rowcount or 0

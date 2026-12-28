@@ -415,11 +415,33 @@ async def owner_summary(db, tenant, customer) -> str | None:
     return " · ".join(p for p in parts if p)[:300]
 
 
+async def call_answer(db, tenant, tu, customer, yes: bool):
+    """Lot 165 — le client répond par bouton ; la réponse (oui ou non), la date et le texte de la question sont gardés."""
+    from app.services import call_consent
+
+    if not await call_consent.answered_recently(db, tenant.id, customer.whatsapp_number):
+        await call_consent.record(db, tenant.id, customer.whatsapp_number, accepted=yes, source="WHATSAPP",
+                                  recorded_by="BOB", customer_id=customer.id, question_text=call_consent.question(tenant.name))
+        await db.commit()
+    body = (_you(tu, "Merci, c'est noté. Vous pourrez écrire « Ne plus m'appeler » à tout moment.",
+                 "Merci, c'est noté. Tu pourras écrire « Ne plus m'appeler » à tout moment.") if yes else
+            _you(tu, "C'est noté : nous ne vous appellerons pas. Nous restons disponibles ici.",
+                 "C'est noté : nous ne t'appellerons pas. Nous restons disponibles ici."))
+    return _turn([{"type": "text", "body": body}])
+
+
 # --- Aiguillage -----------------------------------------------------------------------------------------------------
 
 async def handle(db, tenant, text, reply_id, referral=None, tu=False, customer=None, conversation=None):
     from app.services.guided_flow import wants_welcome
 
+    from app.services import call_consent
+
+    if not reply_id and customer is not None and call_consent.WITHDRAW_RE.match(text or ""):  # lot 165
+        await call_consent.withdraw(db, tenant.id, customer.whatsapp_number, "WHATSAPP")
+        await db.commit()
+        return _turn([{"type": "text", "body": _you(tu, "C'est noté : nous ne vous appellerons plus. Vous pouvez toujours nous écrire ici.",
+                                                   "C'est noté : nous ne t'appellerons plus. Tu peux toujours nous écrire ici.")}])
     if reply_id and reply_id.startswith(PREFIX):
         parts = reply_id[len(PREFIX):].split(":")
         turn = await _tap(db, tenant, tu, customer, conversation, parts[0], parts)
@@ -473,6 +495,8 @@ async def _tap(db, tenant, tu, customer, conversation, action, parts):
         return await details(db, tenant, tu, product) if product is not None else await welcome(db, tenant, tu)
     if customer is None or conversation is None:
         return None
+    if action == "cc" and len(parts) == 2 and parts[1] in ("y", "n"):  # lot 165 : réponse à la question d'accord d'appel
+        return await call_answer(db, tenant, tu, customer, parts[1] == "y")
     if action == "vi" and len(parts) == 2:
         product = await auto_flow._vehicle(db, tenant, parts[1])
         return await auto_flow.slots(db, tenant, tu, customer, "V", product) if product is not None else await welcome(db, tenant, tu)

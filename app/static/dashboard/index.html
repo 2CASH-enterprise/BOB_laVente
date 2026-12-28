@@ -1536,7 +1536,7 @@
       <div id="as-relances" class="as-pane hidden"></div>
       <div id="as-avis" class="as-pane hidden"></div>
       <div id="as-pige" class="as-pane hidden">
-      <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px; max-width: 80ch;">Collez une annonce de particulier que vous avez consultée : Bob en tire la fiche, la compare aux ventes réelles du secteur, lui donne une priorité et vous prépare l'argumentaire d'appel. Si vous la recollez plus tard, Bob compare avec la fois précédente : baisse de prix, durée de mise en vente, texte changé. Bob ne contacte jamais le vendeur lui-même : c'est vous qui appelez.</p>
+      <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px; max-width: 80ch;">Collez une annonce de particulier que vous avez consultée : Bob en tire la fiche, la compare aux ventes réelles du secteur et suit son évolution (si vous la recollez : baisse de prix, durée de mise en vente, texte changé). Vous suivez votre marché ; vous n'appelez que les vendeurs qui ont donné leur accord. Bob ne contacte jamais le vendeur lui-même.</p>
       <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px;">
         <div class="card" style="flex: 2; min-width: 300px;">
           <div class="label" style="margin-bottom: 8px; font-weight: 600;">Ajouter une annonce</div>
@@ -1552,9 +1552,9 @@
         <div class="card" style="flex: 1; min-width: 260px; font-size: 13px;">
           <div class="label" style="margin-bottom: 8px; font-weight: 600;">Règles de la pige</div>
           <ul style="margin: 0; padding-left: 18px; line-height: 1.5;">
-            <li>Appel manuel seulement : pas de SMS, d'email ni de WhatsApp sans l'accord du vendeur.</li>
-            <li>Vérifiez la liste Bloctel avant d'appeler.</li>
-            <li>Dites dès le début où vous avez trouvé son numéro.</li>
+            <li><strong>Pas d'appel sans l'accord préalable du vendeur</strong> (règle en vigueur depuis le 11 août 2026). Bloctel n'existe plus.</li>
+            <li>Le vendeur appelle ou écrit à l'agence, ou accepte d'être rappelé : notez son accord (date, moyen). Le bouton « Appeler » apparaît alors.</li>
+            <li>Pas de SMS, d'e-mail ni de WhatsApp à froid.</li>
             <li>« Agences s'abstenir » : on n'appelle pas.</li>
             <li>S'il ne veut plus être contacté : « Ne plus contacter ». Ses données sont effacées.</li>
           </ul>
@@ -5704,7 +5704,7 @@ async function sendLeadTest() {
 // ---- Lot 81 : assistant de pige ----
 let pigeSettings = null;
 let pigeListings = [];
-const PIGE_STATUSES = { A_APPELER: "À appeler", PAS_JOINT: "Pas joint", A_RAPPELER: "À rappeler", RDV: "Rendez-vous d'estimation",
+const PIGE_STATUSES = { A_APPELER: "À suivre", PAS_JOINT: "Pas joint", A_RAPPELER: "À rappeler", RDV: "Rendez-vous d'estimation",
   MANDAT: "Mandat signé", PAS_INTERESSE: "Pas intéressé", OPPOSITION: "Ne plus contacter" };
 const PIGE_TONES = { HAUTE: "tone-success", MOYENNE: "tone-warning", BASSE: "tone-info", NE_PAS_APPELER: "tone-danger" };
 
@@ -5750,8 +5750,9 @@ function pigeCard(l) {
     ${pigeChanges(l)}
     ${dvfLine}
     ${a.buyers && a.buyers.length ? `<div style="margin-top: 6px;">Acheteurs de votre base : ${esc(a.buyers.join(", "))}</div>` : ""}
+    ${pigeConsentLine(l)}
     <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
-      ${l.status !== "OPPOSITION" && a.priority !== "NE_PAS_APPELER" ? `<button class="action" onclick="togglePigeScript(${jsArg(l.id)})">Argumentaire d'appel</button>` : ""}
+      ${pigeCallButtons(l)}
       ${l.status !== "OPPOSITION" ? `<button class="action secondary" onclick="togglePigeEdit(${jsArg(l.id)})">Suivi et fiche</button>` : ""}
       ${l.status !== "OPPOSITION" && l.transaction === "VENTE" && ["APPARTEMENT", "MAISON"].includes(l.property_type) ? `<button class="action secondary" onclick="newValuationFromPige(${jsArg(l.id)})">Avis de valeur</button>` : ""}
       ${l.status !== "OPPOSITION" ? `<button class="action secondary" onclick="deletePige(${jsArg(l.id)})">Supprimer</button>` : ""}
@@ -5759,6 +5760,43 @@ function pigeCard(l) {
     <div id="pige-script-${l.id}" class="hidden" style="margin-top: 10px;"></div>
     <div id="pige-edit-${l.id}" class="hidden" style="margin-top: 10px;"></div>
   </div>`;
+}
+
+// Lot 165 — pas d'appel sans l'accord préalable du vendeur (depuis le 11/08/2026)
+function pigeCanAsk(l) { return l.status !== "OPPOSITION" && !l.no_agency && (l.analysis || {}).priority !== "NE_PAS_APPELER" && !!l.owner_phone; }
+function pigeConsentLine(l) {
+  if (l.status === "OPPOSITION") return "";
+  if (l.consent) return `<div style="margin-top: 8px;"><span class="pill tone-success" style="height: 22px; font-size: 11px; padding: 0 8px;">Accord d'appel</span> <span style="font-size: 12px; color: var(--muted);">${esc(l.consent.label)}</span></div>`;
+  if (!pigeCanAsk(l)) return "";
+  return `<div style="margin-top: 8px; background: var(--accent-soft); border-radius: 10px; padding: 8px 12px;">Pas encore d'accord d'appel. <strong>Vous ne pouvez pas l'appeler à froid.</strong> S'il contacte l'agence, notez son accord.</div>`;
+}
+function pigeCallButtons(l) {
+  if (l.status === "OPPOSITION") return "";
+  if (l.consent) return `<a class="action" href="tel:${esc(l.owner_phone)}">Appeler</a><button class="action secondary" onclick="togglePigeScript(${jsArg(l.id)})">Argumentaire d'appel</button><button class="action secondary" onclick="removePigeConsent(${jsArg(l.id)})">Retirer l'accord</button>`;
+  return pigeCanAsk(l) ? `<button class="action" onclick="addPigeConsent(${jsArg(l.id)})">Noter un accord d'appel</button>` : "";
+}
+const CONSENT_SOURCES = [["INBOUND_CALL", "Il a appelé l'agence"], ["WRITTEN", "Il a écrit (e-mail, formulaire, message)"], ["IN_AGENCY", "Par écrit, en agence"]];
+async function consentDialog(name) {
+  const v = await bobDialog({ title: "Noter l'accord d'appel", confirmLabel: "Enregistrer l'accord",
+    message: `Seulement si ${name} a lui-même accepté d'être appelé par votre agence. Bob garde la preuve 3 ans.`,
+    fields: [{ name: "source", label: "Comment l'a-t-il donné ?", type: "select", value: "INBOUND_CALL", options: CONSENT_SOURCES.map(([value, label]) => ({ value, label })) },
+      { name: "day", label: "Date", type: "date", value: new Date().toISOString().slice(0, 10) },
+      { name: "detail", label: "Précision (facultatif)", maxlength: 300 },
+      { name: "ok", type: "checkbox", label: "Il a accepté que votre agence l'appelle. L'accord vaut un an au plus et il peut le retirer à tout moment." }],
+    validate: (x) => (x.ok ? null : "Cochez la case : il a accepté que votre agence l'appelle.") });
+  if (!v) return null;
+  return { source: v.source, detail: (v.detail || "").trim(), confirm: true, given_on: v.day ? new Date(v.day + "T12:00:00").toISOString() : null };
+}
+async function addPigeConsent(id) {
+  const l = pigeListings.find((x) => x.id === id);
+  const body = await consentDialog(l.owner_name || "le vendeur");
+  if (!body) return;
+  try { await api(`/api/v1/pige/${id}/consent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); toast("Accord d'appel enregistré."); loadPige(); }
+  catch (e) { toast(e.message, "error"); }
+}
+async function removePigeConsent(id) {
+  if (!(await bobConfirm("Retirer l'accord d'appel ?", "Le bouton « Appeler » disparaît. Il faudra un nouvel accord du vendeur pour l'appeler."))) return;
+  try { await api(`/api/v1/pige/${id}/consent`, { method: "DELETE" }); toast("Accord retiré."); loadPige(); } catch (e) { toast(e.message, "error"); }
 }
 
 function pigeChanges(l) {  // lot 146 : ce que Bob a remarqué en comparant avec la fois précédente
@@ -5781,7 +5819,7 @@ async function togglePigeScript(id) {
   box.innerHTML = "<p class='loading-text'>Chargement</p>";
   try {
     const sc = await api(`/api/v1/pige/${id}/script`);
-    box.innerHTML = `<div style="background: var(--warning-soft); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px;">${sc.before.map(esc).join("<br>")}</div>`
+    box.innerHTML = `<div style="background: var(--warning-soft); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px;">${sc.before.map(esc).join("<br>")}${sc.next_slot ? `<br>Prochain moment permis : ${esc(sc.next_slot)}.` : ""}</div>`
       + (sc.blocked ? `<p style="color: var(--danger);">Ne pas appeler : ${esc(sc.blocked)}</p>`
         : sc.steps.map((st) => `<div style="margin-bottom: 8px;"><div class="label" style="font-size: 12px; font-weight: 600;">${esc(st.title)}</div><div>${esc(st.text)}</div></div>`).join(""));
   } catch (e) { box.textContent = e.message; }
@@ -5903,7 +5941,7 @@ async function loadAssistantToday() {
       <span style="color: var(--muted); font-size: 12px; min-width: 130px; text-align: right;">${esc(AS_MISSIONS[i.mission])}</span></div>`).join("")
     : `<p style="color: var(--muted); margin: 8px 0 0;">Rien d'urgent aujourd'hui. Collez une annonce de particulier pour lancer la chasse aux mandats.</p>`;
   box.innerHTML = `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
-      ${card("Chasse aux mandats", "Annonces de particuliers à appeler, baisses de prix, biens en vente depuis longtemps.", `${p.to_call} à appeler · ${p.drops} baisse${p.drops > 1 ? "s" : ""} de prix`, "pige", "Voir les annonces")}
+      ${card("Chasse aux mandats", "Annonces de particuliers suivies : baisses de prix, biens en vente depuis longtemps, vendeurs qui ont accepté d'être appelés.", `${p.to_call} à appeler · ${p.drops} baisse${p.drops > 1 ? "s" : ""} de prix`, "pige", "Voir les annonces")}
       ${card("Qualification", "Budget, financement, secteur, critères, motivation, délai : Bob pose les questions et classe vos contacts.", `${t.qualification.hot} chaud${t.qualification.hot > 1 ? "s" : ""} · ${t.qualification.warm} tiède${t.qualification.warm > 1 ? "s" : ""} cette semaine`, "qualif", "Voir les contacts")}
       ${card("Relances", "Après une estimation, après une visite, contacts endormis, mandats qui arrivent à échéance.", `${t.relances} à valider`, "relances", "Voir les relances")}
       ${card("Avis de valeur", "Ventes DVF comparables, fourchette, argumentaire vendeur : vous ajustez et vous signez.", `${t.to_prepare} à préparer (rendez-vous des 7 jours)`, "avis", "Préparer")}
@@ -5937,18 +5975,33 @@ async function loadRelances() {
   const box = document.getElementById("as-relances");
   box.innerHTML = "<p class='loading-text'>Chargement</p>";
   try { relanceItems = await api("/api/v1/assistant/relances"); } catch (e) { asUnavailable(box, e.message); return; }
-  const intro = `<p style="margin: 0 0 12px; color: var(--muted); font-size: 13px; max-width: 84ch;">Bob prépare chaque message et choisit le canal autorisé : WhatsApp si le client a écrit depuis moins de 20 h, e-mail s'il a donné son accord, sinon un appel à faire par vous. Rien ne part sans votre validation.</p>`;
+  const intro = `<p style="margin: 0 0 12px; color: var(--muted); font-size: 13px; max-width: 84ch;">Bob prépare chaque message et choisit le canal autorisé : WhatsApp si le client a écrit depuis moins de 20 h ; e-mail s'il l'a accepté ; <strong>appel seulement s'il a un mandat en cours avec vous ou s'il a accepté d'être appelé</strong>. Sinon, rien n'est proposé. Rien ne part sans votre validation.</p>`;
   const rows = relanceItems.map((r) => `<div class="card" style="margin-bottom: 10px; font-size: 13px;">
       <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><span class="pill tone-accent" style="height: 22px; font-size: 11px;">${esc(r.kind_label)}</span><strong>${esc(r.who)}</strong>
       <span style="margin-left: auto; color: var(--muted);">${esc(r.channel_label)}${r.phone ? ` · ${esc(r.phone)}` : ""}</span></div>
-      <textarea id="rel-text-${r.id}" class="input" rows="3" style="margin-top: 8px; resize: vertical;" ${r.channel === "CALL" ? "readonly" : ""}>${esc(r.text)}</textarea>
-      <div style="display: flex; gap: 8px; margin-top: 8px;">
-        ${r.channel === "CALL" ? `<button class="action" onclick="markRelance(${jsArg(r.id)}, 'done')">Fait</button>` : `<button class="action" onclick="sendRelance(${jsArg(r.id)})">Envoyer</button>`}
+      ${r.call_note ? `<div style="margin-top: 6px; font-size: 12px; color: var(--muted);">${esc(r.call_note)}</div>` : ""}
+      ${r.channel === "NONE" ? `<p style="margin: 8px 0 0; color: var(--muted);">Ni accord d'appel, ni WhatsApp ouvert, ni accord e-mail : Bob ne propose pas de contacter ce client.</p>`
+        : `<textarea id="rel-text-${r.id}" class="input" rows="3" style="margin-top: 8px; resize: vertical;" ${r.channel === "CALL" ? "readonly" : ""}>${esc(r.text)}</textarea>`}
+      <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+        ${r.channel === "NONE" ? "" : r.channel === "CALL" ? `${r.phone ? `<a class="action" href="tel:${esc(r.phone)}">Appeler</a>` : ""}<button class="action secondary" onclick="markRelance(${jsArg(r.id)}, 'done')">Fait</button>` : `<button class="action" onclick="sendRelance(${jsArg(r.id)})">Envoyer</button>`}
+        ${r.consent && r.customer_id ? `<button class="action secondary" onclick="removeCustomerConsent(${jsArg(r.customer_id)})">Retirer l'accord d'appel</button>` : ""}
+        ${r.channel === "NONE" && r.customer_id ? `<button class="action secondary" onclick="addCustomerConsent(${jsArg(r.customer_id)})">Noter un accord d'appel</button>` : ""}
         <button class="action secondary" onclick="markRelance(${jsArg(r.id)}, 'snooze')">Plus tard (7 jours)</button>
         <button class="action secondary" onclick="markRelance(${jsArg(r.id)}, 'dismiss')">Ignorer</button>
       </div></div>`).join("");
   box.innerHTML = intro + (rows || `<div class="card"><p style="margin: 0; color: var(--muted);">Aucune relance à valider. Bob vous en proposera 3 et 10 jours après une estimation, le lendemain d'une visite sans issue notée, après 60 jours de silence d'un contact, et 30 puis 7 jours avant la fin d'un mandat (date de fin à noter sur la fiche du bien).</p></div>`)
     + `<p style="font-size: 12px; color: var(--muted);">Messages préparés par Bob à partir de vos fiches, sans IA. Vous pouvez les modifier avant l'envoi.</p>`;
+}
+
+async function addCustomerConsent(customerId) {
+  const body = await consentDialog("le client");
+  if (!body) return;
+  try { await api(`/api/v1/assistant/call-consent/${customerId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); toast("Accord d'appel enregistré."); loadRelances(); }
+  catch (e) { toast(e.message, "error"); }
+}
+async function removeCustomerConsent(customerId) {
+  if (!(await bobConfirm("Retirer l'accord d'appel ?", "Bob ne proposera plus d'appeler ce client tant qu'il n'aura pas donné un nouvel accord."))) return;
+  try { await api(`/api/v1/assistant/call-consent/${customerId}`, { method: "DELETE" }); toast("Accord retiré."); loadRelances(); } catch (e) { toast(e.message, "error"); }
 }
 
 async function sendRelance(id) {

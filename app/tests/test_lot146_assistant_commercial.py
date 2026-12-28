@@ -225,6 +225,13 @@ async def test_visit_without_outcome_and_channels(db_session):
     items = {i["who"].split(" (")[0]: i for i in await relances.proposals(db_session, tenant, NOW)}
     assert set(items) == {"Lina", "Paul"}
     assert items["Lina"]["channel"] == "WHATSAPP" and "merci pour votre visite (T3 Croix-Rousse)" in items["Lina"]["text"]
+    assert items["Paul"]["channel"] == "NONE" and items["Paul"]["phone"] is None  # lot 165 : pas d'appel sans accord
+    from app.services import call_consent
+
+    await call_consent.record(db_session, tenant.id, nothing.whatsapp_number, accepted=True, source="INBOUND_CALL",
+                              recorded_by="agent", now=NOW, given_at=NOW - timedelta(days=1))
+    await db_session.commit()
+    items = {i["who"].split(" (")[0]: i for i in await relances.proposals(db_session, tenant, NOW)}
     assert items["Paul"]["channel"] == "CALL" and items["Paul"]["phone"].startswith("+336")
     sent = []
 
@@ -389,6 +396,13 @@ async def test_today_and_relance_api(client, db_session):
     await _appointment(db_session, tenant, customer, conversation, "VISITE", days_ago=2)
     today = (await client.get("/api/v1/assistant/today", headers=headers)).json()
     assert today["available"] and today["relances"] == 1 and today["todo"][0]["mission"] == "RELANCES"
+    items = (await client.get("/api/v1/assistant/relances", headers=headers)).json()
+    assert len(items) == 1 and items[0]["channel"] == "NONE"  # lot 165 : sans accord, rien n'est proposé
+    assert (await client.post(f"/api/v1/assistant/relances/{items[0]['id']}/done", headers=headers)).status_code == 409
+    from app.services import call_consent
+
+    await call_consent.record(db_session, tenant.id, customer.whatsapp_number, accepted=True, source="WRITTEN", recorded_by="x")
+    await db_session.commit()
     items = (await client.get("/api/v1/assistant/relances", headers=headers)).json()
     assert len(items) == 1 and items[0]["channel"] == "CALL"
     r = await client.post(f"/api/v1/assistant/relances/{items[0]['id']}/send", headers=headers, json={"text": "x"})

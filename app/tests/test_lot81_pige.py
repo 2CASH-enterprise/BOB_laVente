@@ -187,11 +187,10 @@ def test_call_script_is_legal_and_filled():
     listing = _listing(online_days=45, dpe="F", analysis={"priority": "HAUTE", "buyers": ["Claire", "Bruno"], "dvf": {
         "status": "OK", "median_m2": 3365, "postal_code": "69008", "period": "ventes de 01/2025 à 09/2025"}})
     out = pige.script(tenant, listing, "Julie")
-    assert out["before"] == ["Appel manuel seulement : pas de SMS, d'email ni de WhatsApp sans l'accord de la personne.",
-                             "Vérifiez que ce numéro n'est pas inscrit sur Bloctel avant d'appeler."]
+    assert "Bloctel" not in " ".join(out["before"]) and "accord noté dans Bob" in out["before"][0]  # lot 165
     intro = out["steps"][0]["text"]
-    assert intro.startswith("Bonjour, Julie, de Agence du Parc. Je vous appelle au sujet de votre annonce sur Leboncoin")
-    assert "J'ai trouvé votre numéro sur cette annonce" in intro and "ne pas être recontacté" in intro
+    assert intro.startswith("Bonjour, Julie, de Agence du Parc. Je vous appelle comme convenu, au sujet de votre annonce sur Leboncoin")
+    assert "ne plus être appelé" in intro
     hook = out["steps"][1]["text"]
     assert "2 acheteurs qui cherchent un bien comme le vôtre à Lyon" in hook and "3 365 € le m²" in hook
     assert "45 jours" in hook and "DPE F" in hook
@@ -240,6 +239,11 @@ async def test_api_flow_for_a_starter_agency(client, db_session):
     assert again.status_code == 200 and again.json()["repasted"] is True and again.json()["seen_count"] == 2
     short = await client.post("/api/v1/pige", headers=headers, json={"text": "T3 Lyon"})
     assert short.status_code == 422
+    blocked = await client.get(f"/api/v1/pige/{body['id']}/script", headers=headers)
+    assert blocked.status_code == 409 and "à froid" in blocked.json()["detail"]  # lot 165 : pas d'accord, pas d'appel
+    ok = await client.post(f"/api/v1/pige/{body['id']}/consent", headers=headers,
+                           json={"source": "INBOUND_CALL", "confirm": True})
+    assert ok.status_code == 200 and ok.json()["consent"]["source"] == "INBOUND_CALL"
     script = (await client.get(f"/api/v1/pige/{body['id']}/script", headers=headers)).json()
     assert script["steps"][0]["text"].startswith("Bonjour, Julie, de Agence du Parc.")
     callback = (NOW + timedelta(days=2)).isoformat()
@@ -362,6 +366,6 @@ def test_dashboard_worker_and_schedule():
     assert schedule["pige-dvf"]["task"] == "app.workers.pige.refresh_dvf_task"
     assert schedule["pige-purge"]["task"] == "app.workers.pige.purge_listings_task"
     assert "app.workers.pige.refresh_dvf_task" in TASK_LABELS and "app.workers.pige.purge_listings_task" in TASK_LABELS
-    for marker in ('id="nav-pige" class="estate-only"', 'id="tab-pige"', "loadPige()", "Vérifiez la liste Bloctel",
+    for marker in ('id="nav-pige" class="estate-only"', 'id="tab-pige"', "loadPige()", "Pas d'appel sans l'accord préalable du vendeur",
                    '"/api/v1/pige"', "togglePigeScript(", "Ne plus contacter"):
         assert marker in HTML, marker

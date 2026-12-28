@@ -9,8 +9,9 @@ Quatre situations, délais fixes (pas de réglage, décision du 21/12) :
   - mandat qui se termine : 30 puis 7 jours avant la date de fin notée sur la fiche du bien (appel de l'agent).
 
 Canal, recalculé au moment de l'envoi : WhatsApp si le client a écrit depuis moins de 20 h, sinon e-mail s'il a accepté
-de recevoir des messages (lien de désinscription), sinon un appel à faire par l'agent. Un contact endormi sans
-WhatsApp ouvert ni accord e-mail n'est pas proposé. Textes fixes remplis avec la fiche (aucune IA, aucun coût).
+de recevoir des messages (lien de désinscription), sinon un appel à faire par l'agent SEULEMENT s'il a accepté d'être
+appelé (lot 165 : accord préalable obligatoire depuis le 11/08/2026), sinon aucun canal (rien n'est proposé à
+envoyer). Mandat à échéance : appel (contrat en cours). Textes fixes remplis avec la fiche (aucune IA, aucun coût).
 """
 from datetime import datetime, timedelta, timezone
 
@@ -38,6 +39,7 @@ MAX_NEW_DORMANT = 20
 KINDS = {"ESTIMATION": "Après une estimation", "VISITE": "Après une visite", "DORMANT": "Contact endormi",
          "MANDAT": "Mandat à échéance"}
 CHANNEL_WHATSAPP, CHANNEL_EMAIL, CHANNEL_CALL = "WHATSAPP", "EMAIL", "CALL"
+CHANNEL_NONE = "NONE"  # lot 165 : ni WhatsApp ouvert, ni accord e-mail, ni accord d'appel
 CLOSED_OUTCOMES = (OUTCOME_SOLD, OUTCOME_NOT_INTERESTED, OUTCOME_NO_SHOW)
 
 
@@ -143,8 +145,11 @@ async def _dormant(db, tenant, now: datetime) -> None:
         if sold:
             continue
         customer = await db.get(Customer, profile.customer_id)
-        if customer is None or not (customer.email and customer.marketing_consent):
-            continue  # endormi : la fenêtre WhatsApp est fermée par définition ; e-mail seulement avec accord
+        from app.services import call_consent
+
+        if customer is None or not ((customer.email and customer.marketing_consent)
+                                    or await call_consent.active(db, tenant.id, customer.whatsapp_number, now)):
+            continue  # endormi : fenêtre WhatsApp fermée par définition ; e-mail ou appel seulement avec accord
         if await _upsert(db, tenant.id, f"DORMANT:{profile.customer_id}:{last.date().isoformat()}", kind="DORMANT",
                          customer_id=profile.customer_id, due_at=last + DORMANT_AFTER) is not None:
             created += 1
@@ -224,7 +229,11 @@ async def channel_for(db, tenant, item: RelanceItem, customer, now: datetime) ->
         return CHANNEL_WHATSAPP
     if customer.email and customer.marketing_consent:
         return CHANNEL_EMAIL
-    return CHANNEL_CALL
+    from app.services import call_consent
+
+    if await call_consent.active(db, tenant.id, customer.whatsapp_number, now) is not None:
+        return CHANNEL_CALL
+    return CHANNEL_NONE
 
 
 def _first_name(customer) -> str:
@@ -312,11 +321,22 @@ async def proposals(db, tenant, now: datetime | None = None) -> list[dict]:
         profile = await prospect_service.load(db, tenant.id, item.customer_id) if item.kind == "DORMANT" else None
         channel = await channel_for(db, tenant, item, customer, now)
         phone = f"+{customer.whatsapp_number}" if customer is not None and (customer.whatsapp_number or "").isdigit() else None
+        from app.services import call_consent
+
+        consent = (await call_consent.active(db, tenant.id, customer.whatsapp_number, now)
+                   if channel == CHANNEL_CALL and customer is not None else None)
+        call_note = None
+        if channel == CHANNEL_CALL:
+            why = "mandat en cours" if item.kind == "MANDAT" else call_consent.view(consent)["label"] if consent else ""
+            call_note = f"{why} · conseillé : {call_consent.slot_label(call_consent.next_slot(now))}".lstrip(" ·")
         out.append({"id": str(item.id), "kind": item.kind, "kind_label": KINDS[item.kind], "stage": item.stage,
                     "who": _who(item, customer, appointment, product), "channel": channel,
                     "channel_label": {CHANNEL_WHATSAPP: "WhatsApp (le client a écrit il y a moins de 20 h)",
                                       CHANNEL_EMAIL: "E-mail (accord donné)",
-                                      CHANNEL_CALL: "Appel à faire par vous"}[channel],
+                                      CHANNEL_CALL: "Appel à faire par vous",
+                                      CHANNEL_NONE: "Aucun canal autorisé"}[channel],
+                    "call_note": call_note, "consent": call_consent.view(consent),
+                    "customer_id": str(customer.id) if customer is not None else None,
                     "phone": phone if channel == CHANNEL_CALL else None,
                     "text": text_for(tenant, item, customer, appointment, product, profile),
                     "due_at": _aware(item.due_at).isoformat()})
@@ -355,6 +375,8 @@ async def send(db, tenant, item_id, text: str, user_id: str, now: datetime | Non
         raise RelanceError("Le message doit faire entre 1 et 1 000 caractères.")
     customer = await db.get(Customer, item.customer_id) if item.customer_id else None
     channel = await channel_for(db, tenant, item, customer, now)
+    if channel == CHANNEL_NONE:
+        raise RelanceError("Aucun canal autorisé : ni WhatsApp ouvert, ni accord e-mail, ni accord d'appel.")
     if channel == CHANNEL_CALL:
         raise RelanceError("Ce client ne peut être relancé que par téléphone : appelez-le, puis cliquez sur « Fait ».")
     if channel == CHANNEL_WHATSAPP:
@@ -388,6 +410,11 @@ async def mark(db, tenant, item_id, action: str, user_id: str, now: datetime | N
     now = _aware(now or datetime.now(timezone.utc))
     item = await _load(db, tenant, item_id)
     if action == "done":
+        from app.models.customer import Customer
+
+        customer = await db.get(Customer, item.customer_id) if item.customer_id else None
+        if await channel_for(db, tenant, item, customer, now) == CHANNEL_NONE:  # lot 165 : pas d'appel à froid
+            raise RelanceError("Pas d'accord d'appel : ce client ne peut pas être appelé.")
         item.status, item.channel = "DONE", CHANNEL_CALL
     elif action == "snooze":
         item.snoozed_until = now + SNOOZE

@@ -15,7 +15,7 @@ from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user, require_role
 from app.models.pige import DvfDepartment, PigeListing
 from app.models.tenant import Tenant
-from app.services import pige
+from app.services import call_consent, pige
 from app.services.audit import log_audit_event
 from app.services.business_type import only_real_estate
 
@@ -60,7 +60,7 @@ def _num(value):
     return float(value) if value is not None else None
 
 
-def _out(listing: PigeListing) -> dict:
+def _out(listing: PigeListing, consent=None) -> dict:
     from app.services.product_sheets import PROPERTY_CATEGORIES
 
     analysis = listing.analysis or {}
@@ -78,7 +78,12 @@ def _out(listing: PigeListing) -> dict:
         "online_days_now": pige.online_days_now(listing), "changes": listing.changes, "seen_count": listing.seen_count,
         "price_history": listing.price_history, "recheck_on": listing.recheck_on.isoformat() if listing.recheck_on else None,
         "analysis": {**analysis, "priority_label": pige.PRIORITIES.get(analysis.get("priority"))},
+        "consent": call_consent.view(consent),  # lot 165 : accord d'appel du vendeur (sans lui, pas d'appel)
     }
+
+
+async def _with_consent(db, tenant, listing: PigeListing) -> dict:
+    return _out(listing, await call_consent.active(db, tenant.id, listing.owner_phone))
 
 
 @router.get("/settings")
@@ -109,7 +114,7 @@ async def list_listings(current_user: CurrentUser = Depends(get_current_user), d
         closed = listing.status in ("OPPOSITION", "PAS_INTERESSE", "MANDAT")
         return (closed, not due, -((listing.analysis or {}).get("points") or 0), -(listing.created_at.timestamp() if listing.created_at else 0))
 
-    return [_out(listing) for listing in sorted(rows, key=order)]
+    return [await _with_consent(db, tenant, listing) for listing in sorted(rows, key=order)]
 
 
 @router.post("", status_code=201, dependencies=[Depends(require_role("MANAGER"))])
@@ -151,7 +156,7 @@ async def add_listing(payload: ListingIn, response: Response, current_user: Curr
         await db.commit()
         await db.refresh(known)
         response.status_code = 200
-        return {**_out(known), "repasted": True}
+        return {**(await _with_consent(db, tenant, known)), "repasted": True}
     listing = PigeListing(tenant_id=tenant.id, created_by=str(current_user.user_id), source_url=url, site=raw.get("site"),
                           text=text[:pige.TEXT_MAX], phone_hash=hashed, extraction=extraction,
                           online_days=payload.online_days, price_dropped=payload.price_dropped,
@@ -162,7 +167,7 @@ async def add_listing(payload: ListingIn, response: Response, current_user: Curr
     await pige.analyze(db, tenant, listing)
     await db.commit()
     await db.refresh(listing)
-    return _out(listing)
+    return await _with_consent(db, tenant, listing)
 
 
 async def _listing(db, tenant, listing_id: UUID) -> PigeListing:
@@ -194,6 +199,7 @@ async def update_listing(listing_id: UUID, payload: ListingUpdate, current_user:
     if "notes" in sent:
         listing.notes = (sent["notes"] or "").strip() or None
     if listing.status == "OPPOSITION":
+        await call_consent.withdraw(db, tenant.id, listing.owner_phone, "OPPOSITION")  # lot 165, avant l'effacement
         pige.forget(listing)
     listing.last_activity_at = datetime.now(timezone.utc)
     await pige.analyze(db, tenant, listing)
@@ -202,7 +208,7 @@ async def update_listing(listing_id: UUID, payload: ListingUpdate, current_user:
                               details={"listing_id": str(listing.id)})
     await db.commit()
     await db.refresh(listing)
-    return _out(listing)
+    return await _with_consent(db, tenant, listing)
 
 
 @router.get("/{listing_id}/script")
@@ -212,9 +218,56 @@ async def call_script(listing_id: UUID, current_user: CurrentUser = Depends(get_
 
     tenant = await _tenant(db, current_user)
     listing = await _listing(db, tenant, listing_id)
+    if await call_consent.active(db, tenant.id, listing.owner_phone) is None:  # lot 165 : jamais d'appel à froid
+        raise HTTPException(status_code=409, detail="Pas d'accord d'appel du vendeur : vous ne pouvez pas l'appeler à froid. "
+                                                    "S'il contacte l'agence, notez son accord.")
     user = await db.get(User, current_user.user_id)
     first = ((user.full_name or "").split() or [None])[0] if user else None
-    return pige.script(tenant, listing, first)
+    return {**pige.script(tenant, listing, first), "next_slot": call_consent.slot_label(call_consent.next_slot())}
+
+
+class ConsentIn(BaseModel):
+    source: str = Field(..., max_length=16)
+    given_on: datetime | None = None
+    detail: str = Field("", max_length=call_consent.DETAIL_MAX)
+    confirm: bool = False
+
+
+@router.post("/{listing_id}/consent", dependencies=[Depends(require_role("MANAGER"))])
+async def add_consent(listing_id: UUID, payload: ConsentIn, current_user: CurrentUser = Depends(get_current_user),
+                      db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 165 — l'agent note l'accord d'appel que le vendeur a donné à l'agence (il a appelé, écrit, signé en agence)."""
+    tenant = await _tenant(db, current_user)
+    listing = await _listing(db, tenant, listing_id)
+    if listing.status == "OPPOSITION" or listing.no_agency:
+        raise HTTPException(status_code=409, detail="Ce vendeur ne souhaite pas être contacté par une agence.")
+    if not payload.confirm:
+        raise HTTPException(status_code=422, detail="Cochez : le vendeur a accepté que votre agence l'appelle.")
+    if payload.source not in call_consent.MANUAL_SOURCES:
+        raise HTTPException(status_code=422, detail="Indiquez comment le vendeur a donné son accord.")
+    try:
+        consent = await call_consent.record(db, tenant.id, listing.owner_phone, accepted=True, source=payload.source,
+                                            recorded_by=str(current_user.user_id), listing_id=listing.id,
+                                            detail=payload.detail, given_at=payload.given_on)
+    except call_consent.ConsentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    listing.last_activity_at = datetime.now(timezone.utc)
+    await log_audit_event(db, actor=str(current_user.user_id), action="CALL_CONSENT_RECORDED", tenant_id=tenant.id,
+                          details={"listing_id": str(listing.id), "source": consent.source})
+    await db.commit()
+    return await _with_consent(db, tenant, listing)
+
+
+@router.delete("/{listing_id}/consent", dependencies=[Depends(require_role("MANAGER"))])
+async def remove_consent(listing_id: UUID, current_user: CurrentUser = Depends(get_current_user),
+                         db: AsyncSession = Depends(get_db)) -> dict:
+    tenant = await _tenant(db, current_user)
+    listing = await _listing(db, tenant, listing_id)
+    await call_consent.withdraw(db, tenant.id, listing.owner_phone, "AGENT")
+    await log_audit_event(db, actor=str(current_user.user_id), action="CALL_CONSENT_WITHDRAWN", tenant_id=tenant.id,
+                          details={"listing_id": str(listing.id)})
+    await db.commit()
+    return await _with_consent(db, tenant, listing)
 
 
 @router.post("/{listing_id}/refresh", dependencies=[Depends(require_role("MANAGER"))])
@@ -224,7 +277,7 @@ async def refresh(listing_id: UUID, current_user: CurrentUser = Depends(get_curr
     listing = await _listing(db, tenant, listing_id)
     await pige.analyze(db, tenant, listing)
     await db.commit()
-    return _out(listing)
+    return await _with_consent(db, tenant, listing)
 
 
 @router.delete("/{listing_id}", status_code=204, dependencies=[Depends(require_role("MANAGER"))])

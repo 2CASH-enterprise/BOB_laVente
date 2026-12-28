@@ -362,8 +362,15 @@ async def book(db, tenant, tu, customer, conversation, kind: str, product, slot:
 
         # Lot 104 : un seul message — « Déplacer », « Annuler » et la suite (« Voir d'autres biens »…).
         buttons = (followups.booking_buttons(tenant, appointment) or [])[:2] + [NEXT.get(kind, NEXT["E"])]
-        return _turn([{"type": "buttons", "body": text, "message_type": "appointment_confirmed", "buttons": buttons}],
-                     booked=[appointment])
+        actions = [{"type": "buttons", "body": text, "message_type": "appointment_confirmed", "buttons": buttons}]
+        # Lot 165 — estimation d'une agence en France : question facultative sur l'accord d'appel (preuve gardée).
+        from app.services import call_consent
+
+        if kind == "S" and (tenant.country or "").upper() == "FR" \
+                and not await call_consent.answered_recently(db, tenant.id, customer.whatsapp_number):
+            actions.append({"type": "buttons", "body": call_consent.question(tenant.name),
+                            "buttons": [(f"{PREFIX}cc:y", call_consent.YES), (f"{PREFIX}cc:n", call_consent.NO)]})
+        return _turn(actions, booked=[appointment])
     if result.get("status") == "appointment_requested":
         if cart is not None:
             shop_cart._touch(cart, awaiting=None)

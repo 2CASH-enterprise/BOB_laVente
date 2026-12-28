@@ -75,6 +75,7 @@ from app.models.monitoring import MonitorIssue, MonitorOccurrence  # noqa: F401 
 from app.models.whatsapp_template import WhatsAppTemplate  # noqa: F401 — lot 68
 from app.models.property_alert import PropertyAlert  # noqa: F401 — lot 80
 from app.models.pige import DvfDepartment, DvfSale, PigeListing  # noqa: F401 — lot 81
+from app.models.call_consent import CallConsent  # noqa: F401 — lot 165
 from app.models.image_job import ImageJob  # noqa: F401 — lot 87
 from app.models.catalog_import import CatalogImport  # noqa: F401 — lot 88
 from app.models.naomy import (AssistantMessage, AssistantOutbox, NaomyConnection, NaomyEvent, NaomyPairingCode,  # noqa: F401 — lots 89, 92
