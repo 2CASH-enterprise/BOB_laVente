@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.dependency import get_llm_client
 from app.core.database import get_db
 from app.core.security import CurrentSuperAdmin, need
 from app.models.immo100 import DirectoryAgency
@@ -96,6 +97,32 @@ class AssignIn(BaseModel):
     user_id: UUID
 
 
+class TrainingIn(BaseModel):
+    persona: str = Field(..., max_length=12)
+    messages: list[dict] = Field(default_factory=list, max_length=40)
+
+
+@router.post("/training/reply")
+async def training_reply(payload: TrainingIn, admin: CurrentSuperAdmin = Depends(ACT), llm=Depends(get_llm_client)) -> dict:
+    """Lot 176 — mode entraînement : la réplique du gérant joué par Bob. Rien n'est enregistré."""
+    from app.services import call_training
+
+    try:
+        return {"text": await call_training.reply(llm, payload.persona, payload.messages)}
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from None
+
+
+@router.post("/training/feedback")
+async def training_feedback(payload: TrainingIn, admin: CurrentSuperAdmin = Depends(ACT), llm=Depends(get_llm_client)) -> dict:
+    from app.services import call_training
+
+    try:
+        return await call_training.feedback(llm, payload.persona, payload.messages)
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from None
+
+
 @router.post("/assign")
 async def assign(payload: AssignIn, db: AsyncSession = Depends(get_db),
                  admin: CurrentSuperAdmin = Depends(need("team.manage"))) -> dict:
@@ -117,6 +144,7 @@ async def call_sheet(agency_id: UUID, db: AsyncSession = Depends(get_db), admin:
     history = await calls.history(db, agency)
     last = await calls.last_call(db, agency, me.id)
     return {"agency": _row(agency, names, await calls.context_of(db, agency)), "mine": agency.call_owner_id in (None, me.id),
+            "facts": await calls.facts(db, agency),  # lot 176
             "history": [{"at": c.called_at.isoformat(), "who": c.user_name, "outcome": calls.OUTCOMES.get(c.outcome, c.outcome),
                          "note": c.note, "email_to": c.email_to, "email_sent_at": c.email_sent_at.isoformat() if c.email_sent_at else None,
                          "visited": c.email_visit_at is not None} for c in history],

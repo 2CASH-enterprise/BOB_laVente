@@ -169,6 +169,22 @@
   .call-phone { font-size: 22px; font-weight: 800; letter-spacing: .01em; }
   .call-outcomes { display: flex; flex-wrap: wrap; gap: 7px; }
   .call-mail { border: 2px solid var(--accent-fill); }
+  .call-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .call-facts > div { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
+  .call-facts b { font-size: 20px; color: var(--accent); }
+  .call-steppers { display: flex; gap: 6px; flex-wrap: wrap; }
+  .call-stepper { flex: 1; min-width: 110px; border: 0; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; background: var(--panel-2); color: var(--muted); text-align: left; }
+  .call-stepper.done { color: var(--accent); }
+  .call-stepper.now { background: var(--accent-fill); color: var(--on-accent); }
+  .call-line { margin: 8px 0 0; font-size: 15px; line-height: 1.6; }
+  .call-q { border-top: 1px solid var(--border); padding: 10px 0; }
+  .call-objection { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); padding: 8px 0; font: inherit; font-size: 13.5px; cursor: pointer; color: inherit; }
+  .call-objection.on { font-weight: 700; color: var(--accent); }
+  .call-objection-open { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 13.5px; }
+  .tr-chat { display: flex; flex-direction: column; gap: 9px; }
+  .tr-msg { max-width: 75%; border-radius: 14px; padding: 10px 13px; line-height: 1.5; }
+  .tr-msg.them { align-self: flex-start; background: var(--panel-2); }
+  .tr-msg.me { align-self: flex-end; background: var(--accent-fill); color: var(--on-accent); }
   .call-step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
   .call-step:first-of-type { margin-top: 8px; }
   .call-step-n { width: 30px; height: 30px; border-radius: 9px; background: var(--panel-2); color: var(--accent); display: flex; align-items: center; justify-content: center; }
@@ -511,7 +527,7 @@
       <div id="calls-list">
         <div class="page-head">
           <div><h1>Immo100 · Appels</h1><p>Agences à appeler, par une personne de l'équipe, pour les inviter à revendiquer leur fiche (gratuit). Aucun particulier, aucun appel automatique.</p></div>
-          <div class="pills" id="calls-cities"></div>
+          <div class="row"><div class="pills" id="calls-cities"></div><button class="btn" onclick="openTraining()">Mode entraînement</button></div>
         </div>
         <div class="grid" id="calls-stats"></div>
         <div class="toolbar"><div class="pills" id="calls-views"></div><span class="muted" id="calls-hours"></span></div>
@@ -1642,11 +1658,121 @@ var callsView = "mine", callsFilter = "all", callsCity = "", callsPage = 1, call
 const CALL_VIEWS = [["mine", "Ma file"], ["team", "Toute l'équipe"], ["free", "Pas encore confiées"]];
 const CALL_FILTERS = [["all", "Toutes"], ["today", "Rappels du jour"], ["new", "Pas encore appelées"], ["bob", "Intéressées par Bob"]];
 const CALL_TONES = { NO_ANSWER: "muted", CALLBACK: "demo", INTERESTED: "active", BOB: "active", NOT_INTERESTED: "inactive", ALREADY: "info", OPT_OUT: "inactive" };
-// Lot 173 — les trois étapes de la page agences, avec une question pour ouvrir chacune (textes fixes, sans donnée).
-const CALL_STEPS = [
-  ["1", "Être trouvée", "Gratuit · à proposer à chaque appel", "Votre fiche est déjà en ligne. En la revendiquant, gratuitement, vous recevez toutes les demandes des particuliers, vous ajoutez vos biens et vous voyez vos vues.", "Aujourd'hui, comment les particuliers de votre quartier vous trouvent-ils ?"],
-  ["2", "Ne plus rater un client", "Avec Bob · si la personne réagit", "Bob, l'assistant IA de l'agence, répond sur WhatsApp et décroche quand vous êtes en visite. Vous retrouvez tout dans votre espace.", "Combien d'appels ratez-vous pendant vos visites ?"],
-  ["3", "Se faire connaître", "Avec Naomy · si la personne réagit", "Naomy prépare des publications de vos biens pour Facebook et Instagram. Rien ne part sans votre accord.", "Vous publiez vos biens sur les réseaux sociaux ?"]];
+// Lot 176 (29/12, maquette « Lot W » et textes validés par Thérèse) — le script d'appel en 5 temps, les objections et
+// le mode entraînement. Textes fixes (sans donnée) ; [entre crochets] : complétés par la fiche de l'agence.
+let callScriptFor = null, callStep = 0, callAnswers = {}, callObjection = null, callObjectionQuery = "";
+const CALL_SCRIPT_STEPS = ["Accroche", "Permission", "Découverte", "Présentation", "Conclusion"];
+const CALL_DISCOVERY = [
+  ["where", "Aujourd'hui, comment les particuliers du quartier vous trouvent-ils ?", [["portails", "Portails (SeLoger…)"], ["bouche", "Bouche-à-oreille"], ["site", "Site de l'agence"], ["nsp", "Ne sait pas"]]],
+  ["missed", "Combien d'appels ratez-vous pendant vos visites ?", [["many", "Beaucoup → Bob"], ["some", "Quelques-uns → Bob"], ["none", "Aucun"]]],
+  ["social", "Vous publiez vos biens sur les réseaux sociaux ?", [["no", "Non, pas le temps → Naomy"], ["yes", "Oui, déjà"]]]];
+const CALL_OBJECTIONS = [
+  ["Je suis déjà sur SeLoger", "Immo100 ne remplace pas SeLoger : c'est un annuaire d'agences, pas un site d'annonces. Votre fiche y est déjà. La revendiquer, c'est la garder exacte et recevoir les demandes, gratuitement."],
+  ["Encore un annuaire", "Je comprends. Ici, aucune agence ne paie pour passer devant les autres, il n'y a pas de commission, et c'est gratuit. Ce qui compte, c'est d'être vérifiée."],
+  ["Envoyez-moi un mail", "Je vous l'envoie maintenant, à l'adresse de votre site. Je vous rappelle jeudi, au cas où vous auriez des questions ?"],
+  ["C'est quoi le piège ?", "Il n'y en a pas : la fiche reste gratuite. Nous proposons ensuite, si vous le voulez, deux assistants payants, Bob et Naomy. Rien n'est activé sans votre accord."],
+  ["Combien ça coûte ?", "La fiche est gratuite et sans engagement. Bob et Naomy sont des abonnements. Aujourd'hui, je vous propose seulement la fiche. Si Bob vous intéresse, je le note et l'équipe vous écrit."],
+  ["L'IA, mes clients n'aiment pas", "Bob dit tout de suite qu'il est une IA. Il ne répond qu'avec vos informations, ne donne jamais d'estimation et passe la main à vos conseillers. Il sert surtout quand vous ne pouvez pas répondre : le soir, le week-end, en visite."],
+  ["Je n'ai pas le temps", "Je comprends. Ça prend 3 minutes : je vous envoie le lien, ou je vous rappelle quand ?"],
+  ["Bob remplace mes conseillers ?", "Non. Il répond quand vous ne pouvez pas, dit qu'il est un assistant IA et vous passe la main."],
+  ["Vous prenez une commission ?", "Aucune. Immo100 n'est pas une agence et ne touche rien sur vos ventes ou vos locations."],
+  ["Comment avez-vous eu mon numéro ?", "Il est publié sur votre site. Si vous ne souhaitez plus être appelé, je le note tout de suite et nous ne vous rappellerons plus."],
+  ["Rappelez-moi plus tard", "Bien sûr : quel jour et à quelle heure ?"],
+  ["Ne m'appelez plus", "C'est noté, nous ne vous rappellerons plus. Bonne journée. (Cliquez « Ne plus appeler », sans insister.)"]];
+const CALL_OBJECTION_NEXT = { 2: "Puis : envoyer le lien et noter « Rappeler ».", 6: "Puis : envoyer le lien ou noter « Rappeler ».", 10: "Puis : noter « Rappeler » avec la date.", 11: "Puis : cliquer « Ne plus appeler »." };
+
+function callPitch(c) {
+  const f = c.facts || {}, place = f.place || "votre quartier";
+  let t = `Votre agence est déjà sur Immo100, l'annuaire des agences de quartier. Mais aujourd'hui, votre fiche ne montre que les données publiques : pas de logo, pas de biens, pas d'horaires. Et surtout, tant qu'elle n'est pas revendiquée, les vendeurs du quartier qui cherchent une agence pour estimer leur bien ne peuvent pas vous choisir. `;
+  if (f.proof) t += `Plusieurs agences de ${place} l'ont déjà fait. `;
+  t += "En 3 minutes, on règle ça ensemble : votre fiche est complète, les demandes arrivent directement chez vous, et vous passez devant les agences qui ne l'ont pas fait. C'est gratuit, sans engagement : vous n'avez rien à perdre.";
+  if (["many", "some"].includes(callAnswers.missed)) t += " Et combien de clients vous appellent pendant une visite et ne rappellent jamais ? Bob, l'assistant IA de l'agence, décroche à votre place, à toute heure, et fixe la visite dans votre agenda.";
+  if (callAnswers.social === "no") t += " Et pour vos réseaux sociaux : Naomy prépare des publications de vos biens pour Facebook et Instagram. Rien ne part sans votre accord.";
+  return t + " Je vous envoie le lien, on le fait maintenant ?";
+}
+function callFactsHtml(f) {
+  if (!f || !f.cards || !f.cards.length) return "";
+  return `<section class="card"><div class="call-facts">${f.cards.map((x) => `<div><b>${esc(String(x.value))}</b><span class="muted">${esc(x.label)}</span></div>`).join("")}</div>
+    <p class="muted" style="font-size: 12px; margin: 8px 0 0;">Chiffres réels d'Immo100, à citer tels quels. Les autres apparaîtront d'eux-mêmes quand l'annuaire aura vécu. Jamais de chiffre inventé.</p></section>`;
+}
+function callScriptHtml(c) {
+  const steps = CALL_SCRIPT_STEPS.map((l, i) => `<button class="call-stepper${i === callStep ? " now" : i < callStep ? " done" : ""}" onclick="callGo(${i})">${i < callStep ? "✓ " : ""}${i + 1}. ${l}</button>`).join("");
+  let body = "";
+  if (callStep === 0) body = `<p class="call-line">« Bonjour, je suis ${esc(c.me_name)}, de l'équipe Immo100, l'annuaire des agences immobilières de ${esc((c.facts || {}).city || "votre ville")}. J'ai trouvé votre numéro sur votre site. Je vous appelle au sujet de la fiche de votre agence sur Immo100. »</p>`;
+  else if (callStep === 1) body = `<p class="call-line">« Vous avez deux minutes, ou je vous rappelle à un meilleur moment ? »</p><p class="muted" style="margin: 6px 0 0;">Si ce n'est pas le moment : notez « Rappeler » avec la date qu'on vous donne.</p>`;
+  else if (callStep === 2) body = `<p class="muted" style="margin: 0 0 4px;">Posez une question, cliquez la réponse : la présentation s'adapte.</p>` + CALL_DISCOVERY.map(([k, q, opts]) => `<div class="call-q"><strong>« ${q} »</strong><div class="row" style="margin-top: 6px;">${opts.map(([v, l]) => `<button class="btn small-btn" aria-pressed="${callAnswers[k] === v}" onclick="callAnswer(${jsArg(k)}, ${jsArg(v)})">${l}</button>`).join("")}</div></div>`).join("");
+  else if (callStep === 3) body = `<p class="call-line">« ${esc(callPitch(c))} »</p>`;
+  else body = `<p class="call-line">« Je vous envoie le lien maintenant, à l'adresse de votre site. On le fait ensemble, ça prend 3 minutes ? »</p>
+    <div class="row" style="margin-top: 10px;"><button class="btn primary" onclick="callConclude('online')">Revendiquer en restant en ligne</button><button class="btn" onclick="callConclude('email')">Envoyer le lien par e-mail</button><button class="btn" onclick="callConclude('demo')">Démonstration de Bob</button><button class="btn" onclick="callConclude('callback')">Rappeler le …</button></div>
+    <p class="muted" style="font-size: 12.5px; margin: 8px 0 0;">« Revendiquer en restant en ligne » : le lien part à l'adresse de l'agence ; vous la guidez pendant qu'elle revendique elle-même (vous ne voyez jamais son code). « Démonstration de Bob » : issue « Intéressée par Bob », l'équipe la recontacte.</p>`;
+  return `<div class="call-steppers">${steps}</div><div style="margin-top: 12px;"><strong>Étape ${callStep + 1} · ${CALL_SCRIPT_STEPS[callStep]}</strong>${body}</div>
+    <div class="row" style="justify-content: space-between; margin-top: 12px;">${callStep > 0 ? `<button class="btn" onclick="callMove(-1)">← ${CALL_SCRIPT_STEPS[callStep - 1]}</button>` : "<span></span>"}${callStep < 4 ? `<button class="btn primary" onclick="callMove(1)">${callStep === 2 ? "Présentation adaptée" : CALL_SCRIPT_STEPS[callStep + 1]} →</button>` : ""}</div>
+    <p class="muted" style="font-size: 12.5px; margin: 10px 0 0;"><strong>Jamais</strong> : de prix, de promesse de résultat, de chiffre inventé, ni « la première » ou « aucune » ; jamais le mot « agent commercial ». Un refus se respecte sans insister.</p>`;
+}
+function callObjectionsHtml() {
+  const q = callObjectionQuery.toLowerCase();
+  const list = CALL_OBJECTIONS.map((o, i) => [o, i]).filter(([[t, a]]) => !q || (t + " " + a).toLowerCase().includes(q));
+  const open = callObjection !== null ? `<div class="call-objection-open"><strong>« ${esc(CALL_OBJECTIONS[callObjection][0])} »</strong><p style="margin: 6px 0 0;">« ${esc(CALL_OBJECTIONS[callObjection][1])} »</p><p class="muted" style="margin: 6px 0 0; font-size: 12.5px;">${CALL_OBJECTION_NEXT[callObjection] || "Puis : revenir à l'étape où vous étiez."}</p></div>` : "";
+  return `<div class="row" style="justify-content: space-between;"><strong>Objections</strong><span class="muted" style="font-size: 12.5px;">${CALL_OBJECTIONS.length}</span></div>
+    <input class="input" id="call-objection-q" placeholder="Rechercher : seloger, prix…" value="${esc(callObjectionQuery)}" oninput="callObjectionSearch(this.value)" style="margin: 8px 0;">
+    ${open}${list.map(([[t], i]) => `<button class="call-objection${i === callObjection ? " on" : ""}" onclick="callOpenObjection(${i})">« ${esc(t)} »</button>`).join("") || '<p class="muted">Aucune objection ne correspond.</p>'}`;
+}
+function callMove(d) { callGo(callStep + d); }
+function callGo(i) { callStep = Math.max(0, Math.min(4, i)); document.getElementById("call-script").innerHTML = callScriptHtml(callSheet); }
+function callAnswer(k, v) { callAnswers[k] = callAnswers[k] === v ? undefined : v; document.getElementById("call-script").innerHTML = callScriptHtml(callSheet); }
+function callOpenObjection(i) { callObjection = callObjection === i ? null : i; document.getElementById("call-objections").innerHTML = callObjectionsHtml(); }
+function callObjectionSearch(v) {
+  callObjectionQuery = v; document.getElementById("call-objections").innerHTML = callObjectionsHtml();
+  const input = document.getElementById("call-objection-q"); input.focus(); input.setSelectionRange(v.length, v.length);
+}
+function callConclude(kind) {
+  if (kind === "demo") {
+    const note = document.getElementById("call-note");
+    if (note && !note.value.trim()) note.value = "Démonstration de Bob demandée";
+    recordCall("BOB"); return;
+  }
+  if (kind === "callback") { const w = document.getElementById("call-when"); if (w) { w.scrollIntoView({ behavior: "smooth", block: "center" }); w.focus(); } toast("Choisissez la date, puis cliquez « Rappeler »."); return; }
+  const mail = document.querySelector(".call-mail");
+  if (mail) mail.scrollIntoView({ behavior: "smooth", block: "center" });
+  toast(kind === "online" ? "Notez d'abord l'issue « Intéressé », puis envoyez le lien et restez en ligne pendant qu'elle revendique." : "Notez d'abord l'issue de l'appel, puis envoyez le lien.");
+}
+
+// ---- Lot 176 : mode entraînement (Bob joue un gérant d'agence ; rien n'est enregistré) ----
+const TRAINING_PERSONAS = [["PRESSE", "Gérant pressé"], ["SCEPTIQUE", "Gérant sceptique (SeLoger)"], ["FILTRE", "Assistante qui filtre"], ["IA", "Gérant curieux de l'IA"]];
+let training = { persona: "SCEPTIQUE", messages: [], busy: false, feedback: null };
+function openTraining() {
+  training = { persona: training.persona, messages: [], busy: false, feedback: null };
+  document.getElementById("calls-list").classList.add("hidden");
+  document.getElementById("call-sheet").classList.remove("hidden");
+  renderTraining();
+}
+function renderTraining() {
+  const t = training, box = document.getElementById("call-sheet");
+  const msgs = t.messages.map((m) => `<div class="tr-msg ${m.role === "me" ? "me" : "them"}">${m.role === "me" ? "" : `<span class="muted" style="font-size: 11.5px;">${esc(TRAINING_PERSONAS.find(([k]) => k === t.persona)[1])} (joué par Bob)</span><br>`}${esc(m.text)}</div>`).join("") || '<p class="muted">Commencez l\'appel comme dans la réalité : présentez-vous.</p>';
+  const fb = t.feedback ? `<section class="card"><strong>Retour sur l'appel d'entraînement</strong><div class="call-facts" style="margin-top: 10px;">${t.feedback.points.map((p) => `<div><b class="${p.ok ? "" : "tone-danger"}">${p.ok ? "Fait" : "À revoir"}</b><span class="muted">${esc(p.label)}</span></div>`).join("")}</div>${t.feedback.advice ? `<p style="margin: 10px 0 0;">${esc(t.feedback.advice)}</p>` : ""}</section>` : "";
+  box.innerHTML = `<div class="row" style="margin-bottom: 12px;"><button class="btn" onclick="loadCalls()">Retour à la file</button></div><div style="display: flex; flex-direction: column; gap: 14px;">
+    <section class="card"><div class="row" style="justify-content: space-between; align-items: flex-start;"><div><h1 style="font-size: 22px; margin: 0;">Mode entraînement</h1><div class="muted">Bob joue un gérant d'agence fictive. Rien n'est enregistré dans la file ni compté dans les chiffres.</div></div><span class="badge demo">Entraînement</span></div>
+      <div class="pills" style="margin-top: 12px;">${TRAINING_PERSONAS.map(([k, l]) => `<button class="pill" aria-pressed="${k === t.persona}" onclick="trainingPersona(${jsArg(k)})">${l}</button>`).join("")}</div></section>
+    <section class="card"><div class="tr-chat" aria-live="polite">${msgs}${t.busy ? '<div class="tr-msg them muted">…</div>' : ""}</div>
+      <div class="row" style="margin-top: 12px;"><input id="tr-input" class="input" maxlength="600" placeholder="Votre réponse…" style="flex: 1; margin: 0;" onkeydown="if (event.key === 'Enter') trainingSend()"><button class="btn primary" onclick="trainingSend()">Répondre</button><button class="btn" onclick="trainingFeedback()">Terminer et voir le retour</button></div></section>${fb}</div>`;
+  const i = document.getElementById("tr-input"); if (i && !t.busy) i.focus();
+}
+function trainingPersona(k) { training = { persona: k, messages: [], busy: false, feedback: null }; renderTraining(); }
+async function trainingSend() {
+  const input = document.getElementById("tr-input"), text = (input.value || "").trim();
+  if (!text || training.busy) return;
+  training.messages.push({ role: "me", text }); training.busy = true; training.feedback = null; renderTraining();
+  try { const r = await api("/api/v1/superadmin/immo100/calls/training/reply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ persona: training.persona, messages: training.messages }) }); training.messages.push({ role: "them", text: r.text }); }
+  catch (e) { toast(e.message, "error"); }
+  training.busy = false; renderTraining();
+}
+async function trainingFeedback() {
+  if (training.busy) return;
+  training.busy = true; renderTraining();
+  try { training.feedback = await api("/api/v1/superadmin/immo100/calls/training/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ persona: training.persona, messages: training.messages }) }); }
+  catch (e) { toast(e.message, "error"); }
+  training.busy = false; renderTraining();
+}
 function fmtWhen(iso) { return iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"; }
 
 async function loadCalls(page) {
@@ -1718,7 +1844,8 @@ function renderCall() {
   document.getElementById("calls-list").classList.add("hidden");
   box.classList.remove("hidden");
   const tel = a.phone ? `<a class="btn primary" href="tel:${esc(a.phone)}">Appeler</a>` : "";
-  const outcomes = Object.entries(c.outcomes).map(([k, l]) => `<button class="btn small-btn" onclick="recordCall(${jsArg(k)})">${l}</button>`).join("");
+  const outcomes = Object.entries(c.outcomes).map(([k, l]) => `<button class="btn small-btn${k === "OPT_OUT" ? " danger" : ""}" onclick="recordCall(${jsArg(k)})">${l}</button>`).join("");
+  if (callScriptFor !== c.agency.id) { callScriptFor = c.agency.id; callStep = 0; callAnswers = {}; callObjection = null; callObjectionQuery = ""; }
   const hist = c.history.length ? c.history.map((h) => `<div class="call-hist"><strong>${esc(h.outcome)}</strong> · ${fmtWhen(h.at)} · ${esc(h.who)}${h.note ? `<br>${esc(h.note)}` : ""}${h.email_sent_at ? `<br><span class="muted">Lien envoyé à ${esc(h.email_to)}${h.visited ? " · page ouverte" : ""}</span>` : ""}</div>`).join("") : '<p class="muted">Pas encore appelée.</p>';
   box.innerHTML = `<div class="row" style="margin-bottom: 12px;"><button class="btn" onclick="loadCalls()">Retour à la file</button>${c.mine && a.owner_id ? `<button class="btn" onclick="releaseCall(${jsArg(a.id)})">Retirer de ma file</button>` : ""}</div>
   <div class="calls-layout"><div style="display: flex; flex-direction: column; gap: 14px;">
@@ -1726,14 +1853,11 @@ function renderCall() {
       <div><h1 style="font-size: 22px; margin: 0;">${esc(a.name)}</h1><div class="muted">${esc(a.address || a.place)} · SIREN ${esc(a.siren)}${a.network ? " · " + esc(a.network) : " · indépendante"}</div>
         <div class="row" style="margin-top: 6px;"><span class="badge muted">Fiche non revendiquée</span>${a.context ? `<span class="badge active">${esc(a.context)}</span>` : ""}${a.views_month ? `<span class="badge muted">${a.views_month} vue${a.views_month > 1 ? "s" : ""} ce mois-ci</span>` : ""}<a href="${esc(a.url)}" target="_blank" rel="noopener">Voir la fiche</a></div></div>
       <div style="text-align: right;"><div class="call-phone">${esc(a.phone_label || "—")}</div>${a.phone_source_url ? `<div class="muted" style="font-size: 12px;"><a href="${esc(a.phone_source_url)}" target="_blank" rel="noopener noreferrer">publié sur son site</a> · validé</div>` : ""}<div style="margin-top: 6px;">${tel}</div></div></div></section>
-    <section class="call-say"><strong>À dire en premier</strong><p style="margin: 8px 0 0;">« Bonjour, je suis ${esc(c.me_name)}, de l'équipe Immo100, l'annuaire des agences immobilières. J'ai trouvé votre numéro sur votre site. Je vous appelle au sujet de la fiche de votre agence sur Immo100 : vous avez deux minutes ? »</p><p class="muted" style="margin: 8px 0 0;">Si la personne ne souhaite plus être appelée : « C'est noté, nous ne vous rappellerons plus. » puis « Ne plus appeler ».</p></section>
-    <section class="card"><div class="row" style="justify-content: space-between; align-items: baseline;"><strong>Les trois étapes</strong><span class="muted" style="font-size: 12.5px;">Les mêmes que sur la page et dans l'e-mail</span></div>
-      ${CALL_STEPS.map(([n, t, who, say, ask]) => `<div class="call-step"><b class="call-step-n${n === "1" ? " first" : ""}">${n}</b><div><strong>${t}</strong> <span class="badge active">${who}</span>
-        <p style="margin: 6px 0 0;">« ${say} »</p><p class="muted" style="margin: 6px 0 0; font-size: 13.5px;"><strong>Question pour ouvrir :</strong> « ${ask} »</p></div></div>`).join("")}
-      <p class="muted" style="margin: 10px 0 0;">Commencez toujours par l'étape 1 : c'est le but de l'appel. Parlez des étapes 2 et 3 seulement si la personne réagit à la question. <strong>Jamais</strong> : de prix, de promesse de chiffres, ni le mot « agent commercial ».</p></section>
-    <section class="card"><strong>Réponses aux objections</strong><p style="margin: 6px 0 0; line-height: 1.6;"><strong>« C'est payant ? »</strong> Non, la fiche est gratuite. Bob et Naomy sont des abonnements, seulement si vous le voulez. · <strong>« Vous prenez une commission ? »</strong> Non, aucune : nous ne sommes pas une agence. · <strong>« Je n'ai pas le temps. »</strong> Je vous envoie le lien par e-mail, cela prend 5 minutes. · <strong>« Bob remplace mes conseillers ? »</strong> Non : il répond quand vous ne pouvez pas, dit qu'il est un assistant IA et vous passe la main. · <strong>« Combien coûte Bob ? »</strong> Aujourd'hui, je vous propose seulement la fiche, qui est gratuite. Si Bob vous intéresse, je le note et l'équipe vous écrit : issue « Intéressée par Bob ».</p></section>
+    ${callFactsHtml(c.facts)}
+    <section class="card" id="call-script">${callScriptHtml(c)}</section>
     <section class="card"><strong>Historique</strong>${hist}</section></div>
   <div style="display: flex; flex-direction: column; gap: 14px;">
+    <section class="card" id="call-objections">${callObjectionsHtml()}</section>
     <section class="card"${c.callable && c.mine ? "" : ' style="opacity: .6;"'}><strong>Issue de l'appel</strong>
       ${c.callable ? (c.mine ? "" : '<p class="tone-danger" style="margin: 6px 0 0;">Cette agence est dans la file d\'un autre membre.</p>') : '<p class="tone-danger" style="margin: 6px 0 0;">Cette agence n\'est plus à appeler.</p>'}
       <label class="muted" for="call-note" style="display: block; margin: 10px 0 4px;">Note (sans donnée sensible)</label><textarea id="call-note" class="input" maxlength="300" rows="2" style="margin: 0;"></textarea>

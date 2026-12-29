@@ -112,6 +112,33 @@ async def context_of(db, agency: DirectoryAgency) -> str:
     return "Dans une vague"
 
 
+# Lot 176 — chiffres réels montrés pendant l'appel ; chacun n'apparaît qu'à partir d'un seuil (annuaire jeune : rien de
+# décevant). Jamais « la première » ni « aucune » : on parle de la fiche qui existe déjà.
+MIN_VIEWS, MIN_MISSED, MIN_VERIFIED = 10, 1, 3
+
+
+async def facts(db, agency: DirectoryAgency, now: datetime | None = None) -> dict:
+    from app.services.immo100_sirene import all_zones
+
+    now = now or immo100.now_utc()
+    zone = all_zones().get(agency.zone or "")
+    place = zone["label"] if zone else immo100.city_label(agency.city)
+    where = (DirectoryAgency.zone == agency.zone) if agency.zone else (DirectoryAgency.city == agency.city)
+    total = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(*immo100.visible(), where))).scalar_one()
+    verified = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
+        *immo100.visible(), where, DirectoryAgency.verified_at.is_not(None)))).scalar_one()
+    views = agency.views_month_count if agency.views_month == immo100.month_of(now) else 0
+    missed = (await immo100.requests_this_month(db, agency, now))["missed"]
+    cards = [{"value": total, "label": f"agences recensées · {place}"}]
+    if verified >= MIN_VERIFIED:
+        cards.append({"value": verified, "label": f"agences déjà vérifiées · {place}"})
+    if views >= MIN_VIEWS:
+        cards.append({"value": views, "label": "vues de sa fiche ce mois-ci"})
+    if missed >= MIN_MISSED:
+        cards.append({"value": missed, "label": "demandes non transmises ce mois-ci (fiche non revendiquée)"})
+    return {"place": place, "city": immo100.city_label(agency.city), "cards": cards, "proof": verified >= MIN_VERIFIED}
+
+
 async def assign(db, agencies: list[DirectoryAgency], owner_id) -> int:
     """Confie des agences à un membre ; une agence déjà confiée à quelqu'un d'autre n'est pas reprise."""
     done = 0
