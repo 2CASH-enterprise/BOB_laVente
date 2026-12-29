@@ -182,6 +182,17 @@
   .call-objection.on { font-weight: 700; color: var(--accent); }
   .call-objection-open { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; font-size: 13.5px; }
   .tr-chat { display: flex; flex-direction: column; gap: 9px; }
+  .results-table th.num, .results-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .results-total td { border-top: 2px solid var(--border-strong); }
+  .results-table td:first-child { white-space: nowrap; }
+  .results-detail { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 14px; }
+  @media (max-width: 1100px) { .results-detail { grid-template-columns: 1fr; } }
+  .res-bars { display: flex; gap: 6px; align-items: flex-end; height: 180px; margin-top: 12px; }
+  .res-bar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; }
+  .res-bar i { display: block; width: 100%; max-width: 48px; background: var(--accent-fill); border-radius: 6px 6px 0 0; }
+  .res-bar i.zero { background: var(--border); }
+  .res-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .res-call { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 10px; border-top: 1px solid var(--border); padding: 9px 0; font-size: 13px; align-items: start; }
   .tr-msg { max-width: 75%; border-radius: 14px; padding: 10px 13px; line-height: 1.5; }
   .tr-msg.them { align-self: flex-start; background: var(--panel-2); }
   .tr-msg.me { align-self: flex-end; background: var(--accent-fill); color: var(--on-accent); }
@@ -527,9 +538,10 @@
       <div id="calls-list">
         <div class="page-head">
           <div><h1>Immo100 · Appels</h1><p>Agences à appeler, par une personne de l'équipe, pour les inviter à revendiquer leur fiche (gratuit). Aucun particulier, aucun appel automatique.</p></div>
-          <div class="row"><div class="pills" id="calls-cities"></div><button class="btn" onclick="openTraining()">Mode entraînement</button></div>
+          <div class="row"><div class="pills" id="calls-cities"></div><button class="btn" data-perm="immo100.results" onclick="openResults()">Résultats de l'équipe</button><button class="btn" onclick="openTraining()">Mode entraînement</button></div>
         </div>
         <div class="grid" id="calls-stats"></div>
+        <p class="muted hidden" id="calls-visible" style="font-size: 12.5px; margin: -6px 0 12px;">Vos résultats d'appels sont visibles par les responsables de l'équipe, pour le suivi de votre activité.</p>
         <div class="toolbar"><div class="pills" id="calls-views"></div><span class="muted" id="calls-hours"></span></div>
         <div class="table-wrap"><table>
           <thead><tr><th>Agence</th><th>Téléphone</th><th>État</th><th>Rappel</th><th>Contexte</th><th>File</th><th></th></tr></thead>
@@ -802,7 +814,7 @@ var ME = null;
 const ALL_PERMS = ["self", "prospects.own", "prospects.work", "prospects.act", "overview", "shops.basic", "shops.view", "shops.figures", "shops.billing", "shops.suspend", "shops.sector",
   "prospects.view", "prospects.edit", "campaigns.view", "campaigns.edit", "prereg.view", "prereg.edit", "aicosts.view",
   "tech.view", "tech.edit", "plans.view", "plans.edit", "team.manage", "sectors.manage",
-  "immo100.view", "immo100.edit", "immo100.campaigns", "immo100.journal", "immo100.calls"];  // lot 164
+  "immo100.view", "immo100.edit", "immo100.campaigns", "immo100.journal", "immo100.calls", "immo100.results"];  // lot 164, lot 177
 const SECTION_PERMS = { overview: "overview", shops: "shops.basic", prospects: "prospects.work", prereg: "prereg.view", immo100: "immo100.view", waves: "immo100.view", calls: "immo100.calls", journal: "immo100.view", aicosts: "aicosts.view", monitoring: "tech.view", team: "team.manage" };
 function can(perm) { return !!(ME && ME.perms.includes(perm)); }
 
@@ -1773,6 +1785,91 @@ async function trainingFeedback() {
   catch (e) { toast(e.message, "error"); }
   training.busy = false; renderTraining();
 }
+// ---- Lot 177 : résultats de l'équipe (Propriétaire et chef des ventes ; droit immo100.results) ----
+const RESULT_PERIODS = [["today", "Aujourd'hui"], ["7d", "7 jours"], ["30d", "30 jours"]];
+const RESULT_COLS = [["calls", "Appels"], ["reached", "Joints"], ["rate", "Taux joints"], ["interested", "Intéressés"], ["bob", "Intéressée par Bob"],
+  ["emails", "E-mails"], ["opened", "Liens ouverts"], ["claimed", "Fiches revendiquées"], ["opt_out", "Ne plus appeler"]];
+let results = { period: "7d", team: null, member: null };
+function openResults() {
+  results.member = null;
+  document.getElementById("calls-list").classList.add("hidden");
+  document.getElementById("call-sheet").classList.remove("hidden");
+  loadResults();
+}
+async function loadResults() {
+  const box = document.getElementById("call-sheet");
+  try {
+    results.team = await api(`/api/v1/superadmin/immo100/calls/results?period=${results.period}`);
+    if (results.member) results.member = await api(`/api/v1/superadmin/immo100/calls/results/${results.member.id}?period=${results.period}`);
+  } catch (e) { box.innerHTML = `<p class="tone-danger">${esc(e.message)}</p>`; return; }
+  results.member ? renderResultsMember() : renderResults();
+}
+function resultsPeriod(k) { results.period = k; loadResults(); }
+async function openResultsMember(id) {
+  try { results.member = await api(`/api/v1/superadmin/immo100/calls/results/${id}?period=${results.period}`); }
+  catch (e) { toast(e.message, "error"); return; }
+  renderResultsMember();
+}
+function resultsBack() { results.member = null; renderResults(); }
+function fmtDay(iso, opts) { return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", opts || { day: "numeric", month: "long", year: "numeric" }); }
+function resultsSpan(d) { return d.first === d.last ? fmtDay(d.first) : `Du ${fmtDay(d.first, { day: "numeric", month: "long" })} au ${fmtDay(d.last)}`; }
+function resultCell(row, k) { return k === "rate" ? (row.rate === null || row.rate === undefined ? "—" : `${row.rate} %`) : fmtInt(row[k]); }
+function resultsHead() {
+  return `<div class="row">${RESULT_PERIODS.map(([k, l]) => `<button class="pill" aria-pressed="${k === results.period}" onclick="resultsPeriod(${jsArg(k)})">${l}</button>`).join("")}<button class="btn" onclick="resultsCsv()">Exporter en CSV</button></div>`;
+}
+function renderResults() {
+  const d = results.team, box = document.getElementById("call-sheet");
+  const rows = d.rows.map((r) => `<tr class="clickable" onclick="openResultsMember(${jsArg(r.id)})"><td><strong>${esc(r.name)}</strong>${r.independent ? ' <span class="badge muted">indépendant</span>' : ""}${r.active ? "" : ' <span class="badge muted">accès fermé</span>'}</td>${RESULT_COLS.map(([k]) => `<td class="num">${resultCell(r, k)}</td>`).join("")}</tr>`).join("")
+    || `<tr><td colspan="10" class="muted">Personne n'appelle encore pour Immo100.</td></tr>`;
+  box.innerHTML = `<div class="row" style="margin-bottom: 12px;"><button class="btn" onclick="loadCalls()">Retour à la file</button></div>
+    <section class="card"><div class="row" style="justify-content: space-between; align-items: flex-start; flex-wrap: wrap;"><div><h1 style="font-size: 22px; margin: 0;">Résultats de l'équipe</h1><div class="muted">${resultsSpan(d)} · heure de Paris · les appels d'entraînement ne sont pas comptés</div></div>${resultsHead()}</div>
+      <div class="table-wrap" style="margin-top: 14px;"><table class="results-table"><thead><tr><th>Commercial</th>${RESULT_COLS.map(([, l]) => `<th class="num">${l}</th>`).join("")}</tr></thead>
+        <tbody>${rows}<tr class="results-total"><td><strong>Équipe</strong></td>${RESULT_COLS.map(([k]) => `<td class="num"><strong>${resultCell(d.total, k)}</strong></td>`).join("")}</tr></tbody></table></div>
+      <p class="muted" style="font-size: 12.5px; margin: 10px 0 0;">« Joints » : tous les appels sauf « Pas joint ». « Fiches revendiquées » : fiche vérifiée dans les 30 jours après le dernier appel ou e-mail de ce commercial (une fiche ne compte que pour un seul commercial). Cliquez un nom pour voir son détail jour par jour.</p></section>
+    <section class="card" style="margin-top: 14px;"><strong>Qui voit cette page</strong><p class="muted" style="margin: 6px 0 0;">La Propriétaire et les membres qui ont le rôle « Chef des ventes » (page Équipe AgenC'AI). Les commerciaux, salariés ou indépendants, ne voient que leurs propres chiffres, jamais ceux des autres ni de classement, et sont prévenus que les leurs sont visibles.</p></section>`;
+}
+function renderResultsMember() {
+  const m = results.member, box = document.getElementById("call-sheet"), t = m.total;
+  const shown = m.days.filter((d) => d.calls || d.emails || d.opened || d.claimed || new Date(d.day + "T12:00:00").getDay() !== 0);
+  const max = Math.max(1, ...shown.map((d) => d.calls));
+  const bars = shown.map((d) => `<div class="res-bar"><span>${d.calls || ""}</span><i style="height: ${Math.max(2, Math.round(130 * d.calls / max))}px;" class="${d.calls ? "" : "zero"}"></i><span class="muted">${esc(fmtDay(d.day, { weekday: "short", day: "numeric" }))}</span></div>`).join("");
+  const active = m.days.filter((d) => d.calls || d.emails || d.opened || d.claimed).reverse();
+  const dayRows = active.map((d) => `<tr><td>${esc(fmtDay(d.day, { weekday: "short", day: "numeric", month: "short" }))}</td>${RESULT_COLS.filter(([k]) => k !== "rate").map(([k]) => `<td class="num">${fmtInt(d[k])}</td>`).join("")}</tr>`).join("")
+    || `<tr><td colspan="9" class="muted">Aucune activité sur la période.</td></tr>`;
+  const last = m.last_calls.map((c) => `<div class="res-call"><span class="muted">${esc(fmtWhen(c.at))}</span><span><strong>${esc(c.agency)}</strong>${c.place ? ` · ${esc(c.place)}` : ""}${c.note ? `<br><span class="muted">« ${esc(c.note)} »</span>` : ""}</span><span class="badge muted">${esc(c.outcome)}</span></div>`).join("")
+    || '<p class="muted">Aucun appel sur la période.</p>';
+  box.innerHTML = `<div class="row" style="margin-bottom: 12px;"><button class="btn" onclick="resultsBack()">Résultats de l'équipe</button></div>
+    <div class="results-detail"><div style="display: flex; flex-direction: column; gap: 14px;">
+      <section class="card"><div class="row" style="justify-content: space-between; align-items: flex-start; flex-wrap: wrap;"><div><h1 style="font-size: 22px; margin: 0;">${esc(m.name)}</h1><div class="muted">${m.independent ? "Commercial indépendant" : "Membre de l'équipe"} · ${resultsSpan(m)}</div></div>${resultsHead()}</div>
+        <div class="call-facts" style="margin-top: 12px;"><div><b>${fmtInt(t.calls)}</b><span class="muted">appels</span></div><div><b>${t.rate === null ? "—" : t.rate + " %"}</b><span class="muted">joints${m.team_rate === null ? "" : ` (équipe : ${m.team_rate} %)`}</span></div><div><b>${fmtInt(t.interested + t.bob)}</b><span class="muted">intéressés${t.bob ? `, dont ${fmtInt(t.bob)} par Bob` : ""}</span></div><div><b>${fmtInt(t.claimed)}</b><span class="muted">fiches revendiquées</span></div></div></section>
+      <section class="card"><strong>Appels par jour</strong><div class="res-bars">${bars}</div><p class="muted" style="font-size: 12px; margin: 8px 0 0;">Les dimanches sans activité ne sont pas affichés.</p></section>
+      <section class="card"><strong>Jour par jour</strong><div class="table-wrap" style="margin-top: 8px;"><table class="results-table"><thead><tr><th>Jour</th>${RESULT_COLS.filter(([k]) => k !== "rate").map(([, l]) => `<th class="num">${l}</th>`).join("")}</tr></thead><tbody>${dayRows}</tbody></table></div></section></div>
+    <section class="card" style="align-self: start;"><strong>Derniers appels</strong><div style="margin-top: 6px;">${last}</div><p class="muted" style="font-size: 12px; margin: 8px 0 0;">Notes saisies par le commercial, sans donnée sensible.</p></section></div>`;
+}
+function csvCell(v) {
+  let t = String(v ?? "");
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;  // pas de formule dans le tableur
+  return '"' + t.replace(/"/g, '""') + '"';
+}
+function resultsCsv() {
+  let lines, name;
+  if (results.member) {
+    const m = results.member, cols = RESULT_COLS.filter(([k]) => k !== "rate");
+    lines = [["Jour"].concat(cols.map(([, l]) => l))].concat(m.days.map((d) => [d.day].concat(cols.map(([k]) => d[k]))));
+    name = `resultats-${m.name}-${results.period}-${m.last}`;
+  } else {
+    const d = results.team;
+    lines = [["Commercial", "Indépendant"].concat(RESULT_COLS.map(([, l]) => l))]
+      .concat(d.rows.map((r) => [r.name, r.independent ? "oui" : "non"].concat(RESULT_COLS.map(([k]) => k === "rate" ? (r.rate ?? "") : r[k]))))
+      .concat([["Équipe", ""].concat(RESULT_COLS.map(([k]) => k === "rate" ? (d.total.rate ?? "") : d.total[k]))]);
+    name = `resultats-equipe-${results.period}-${d.last}`;
+  }
+  const blob = new Blob(["\ufeff" + lines.map((l) => l.map(csvCell).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name.normalize("NFD").replace(/[^A-Za-z0-9-]+/g, "-").toLowerCase() + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 function fmtWhen(iso) { return iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"; }
 
 async function loadCalls(page) {
@@ -1788,6 +1885,7 @@ async function loadCalls(page) {
     <div class="card kpi"><span class="label">Appels sur 7 jours</span><span class="value">${fmtInt(st.week)}</span></div>
     <div class="card kpi"><span class="label">Agences intéressées</span><span class="value">${fmtInt(st.interested)}</span>${st.bob ? `<span class="muted" style="font-size: 12px;">dont ${fmtInt(st.bob)} par Bob</span>` : ""}</div>
     <div class="card kpi"><span class="label">Fiches revendiquées après un appel (30 jours)</span><span class="value">${fmtInt(st.claimed)}</span></div>`;
+  document.getElementById("calls-visible").classList.toggle("hidden", can("immo100.results"));  // lot 177
   const badge = document.getElementById("nav-count-calls");
   if (callsView === "mine") { badge.textContent = st.today; badge.classList.toggle("hidden", !st.today); }
   document.getElementById("calls-cities").innerHTML = [{ code: "", label: "Toutes" }].concat(d.cities).map((c) =>

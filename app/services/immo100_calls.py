@@ -313,9 +313,19 @@ async def count_visit(db, agency: DirectoryAgency, user_agent: str | None, now: 
 async def attributed(db, now: datetime | None = None, days: int = 30) -> dict:
     """{user_id: nombre} des fiches vérifiées depuis `days` jours, attribuées au dernier appel ou e-mail des 30 jours avant."""
     now = now or immo100.now_utc()
-    verified = (await db.execute(select(DirectoryAgency.id, DirectoryAgency.verified_at).where(
-        DirectoryAgency.verified_at.is_not(None), DirectoryAgency.verified_at >= now - timedelta(days=days)))).all()
     out: dict = {}
+    for user, _verified_at in await attributions(db, now - timedelta(days=days), now):
+        out[user] = out.get(user, 0) + 1
+    return out
+
+
+async def attributions(db, start: datetime, end: datetime) -> list[tuple]:
+    """Lot 177 — [(user_id, verified_at)] des fiches vérifiées entre `start` et `end`, chacune attribuée à un seul
+    membre : l'auteur du dernier appel ou e-mail des 30 jours avant la vérification (« Ne plus appeler » exclu)."""
+    verified = (await db.execute(select(DirectoryAgency.id, DirectoryAgency.verified_at).where(
+        DirectoryAgency.verified_at.is_not(None), DirectoryAgency.verified_at >= start,
+        DirectoryAgency.verified_at <= end))).all()
+    out: list[tuple] = []
     for agency_id, verified_at in verified:
         verified_at = aware(verified_at)
         calls = (await db.execute(select(AgencyCall).where(AgencyCall.agency_id == agency_id,
@@ -323,8 +333,7 @@ async def attributed(db, now: datetime | None = None, days: int = 30) -> dict:
         touches = [(max(aware(c.called_at), aware(c.email_sent_at) or aware(c.called_at)), c.user_id) for c in calls]
         touches = [(t, u) for t, u in touches if verified_at - ATTRIBUTION <= t <= verified_at and u is not None]
         if touches:
-            user = max(touches, key=lambda x: x[0])[1]
-            out[user] = out.get(user, 0) + 1
+            out.append((max(touches, key=lambda x: x[0])[1], verified_at))
     return out
 
 

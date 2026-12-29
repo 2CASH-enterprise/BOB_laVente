@@ -51,7 +51,8 @@ def member_view(member) -> dict:
     from app.services import sa_roles
 
     # Lot 133 — l'ambassadeur n'a rien à faire chez Naomy : rôle retiré ; s'il n'a que celui-là, il y est inactif.
-    roles = [r for r in sa_roles.clean(member.roles) if r != sa_roles.AMBASSADOR]
+    # Lot 177 — le chef des ventes est un rôle d'Immo100 seulement : inconnu de Naomy.
+    roles = [r for r in sa_roles.clean(member.roles) if r not in (sa_roles.AMBASSADOR, sa_roles.SALES_LEAD)]
     # Lot 164 — un membre du seul périmètre Immo100 (ou un commercial indépendant) n'a pas accès à Naomy.
     scopes = getattr(member, "scopes", None)
     agencai = sa_roles.AGENCAI in (scopes if scopes is not None else [sa_roles.AGENCAI])

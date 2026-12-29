@@ -16,12 +16,13 @@ from app.core.database import get_db
 from app.core.security import CurrentSuperAdmin, need
 from app.models.immo100 import DirectoryAgency
 from app.models.superadmin_user import SuperAdminUser
-from app.services import immo100, immo100_calls as calls, sa_roles
+from app.services import immo100, immo100_call_results as results, immo100_calls as calls, sa_roles
 from app.services.audit import log_audit_event
 from app.services.immo100_sirene import CITIES, all_zones
 
 router = APIRouter(prefix="/api/v1/superadmin/immo100/calls", tags=["superadmin"])
 ACT = need("immo100.calls")  # lot 164
+RESULTS = need("immo100.results")  # lot 177 : Propriétaire et chef des ventes
 VIEWS, FILTERS = ("mine", "team", "free"), ("all", "today", "new", "bob")  # lot 173 : « Intéressées par Bob »
 
 
@@ -121,6 +122,27 @@ async def training_feedback(payload: TrainingIn, admin: CurrentSuperAdmin = Depe
         return await call_training.feedback(llm, payload.persona, payload.messages)
     except ValueError as exc:
         raise HTTPException(422, detail=str(exc)) from None
+
+
+@router.get("/results")
+async def team_results(period: str = "7d", db: AsyncSession = Depends(get_db),
+                       admin: CurrentSuperAdmin = Depends(RESULTS)) -> dict:
+    """Lot 177 — résultats d'appels de chaque commercial sur la période (aujourd'hui, 7 ou 30 jours)."""
+    if period not in results.PERIODS:
+        raise HTTPException(404, detail="Période inconnue")
+    return await results.team(db, period)
+
+
+@router.get("/results/{user_id}")
+async def member_results(user_id: UUID, period: str = "7d", db: AsyncSession = Depends(get_db),
+                         admin: CurrentSuperAdmin = Depends(RESULTS)) -> dict:
+    """Lot 177 — détail d'un commercial : jour par jour et ses derniers appels."""
+    if period not in results.PERIODS:
+        raise HTTPException(404, detail="Période inconnue")
+    user = await db.get(SuperAdminUser, user_id)
+    if user is None:
+        raise HTTPException(404, detail="Membre introuvable")
+    return await results.member(db, user, period)
 
 
 @router.post("/assign")

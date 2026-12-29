@@ -7,6 +7,7 @@ ce qui serait refusé. Mêmes codes de rôles chez Naomy (interrupteur entre les
 """
 OWNER, SALES, MARKETING, TECH, BILLING, SUPPORT, READONLY, AMBASSADOR = (
     "OWNER", "SALES", "MARKETING", "TECH", "BILLING", "SUPPORT", "READONLY", "AMBASSADOR")
+SALES_LEAD = "SALES_LEAD"   # lot 177 : chef des ventes d'Immo100
 
 ROLES = {
     OWNER: ("Propriétaire", "Tout, y compris l'équipe AgenC'AI."),
@@ -17,6 +18,8 @@ ROLES = {
     SUPPORT: ("Support", "Fiches des boutiques sans chiffres, suspendre / réactiver, secteur."),
     READONLY: ("Lecture seule", "Voit presque tout, sans rien changer. Pas les chiffres des boutiques."),
     # Lot 133 (25/11) — personne extérieure payée à la commission : ne voit que les prospects qu'elle a ajoutés.
+    # Lot 177 (29/12) — suit les résultats d'appels de l'équipe Immo100 (et peut appeler lui-même).
+    SALES_LEAD: ("Chef des ventes", "Immo100 : voit les résultats d'appels de chaque commercial, jour par jour, et peut appeler."),
     AMBASSADOR: ("Ambassadeur", "Prospecte ses propres contacts : ajoute, relance, suit ses inscrits. Ne voit que ce qu'il a ajouté."),
 }
 
@@ -45,11 +48,12 @@ PERMS = {
     "team.manage": frozenset({OWNER}),
     "sectors.manage": frozenset({OWNER}),  # lot 138 : ouvrir / fermer un secteur, inviter malgré un secteur fermé
     # Lot 164 — Immo100 (périmètre « Immo100 ») : annuaire, campagnes, appels, journal.
-    "immo100.view": frozenset({OWNER, SALES, MARKETING, TECH, SUPPORT, READONLY}),
+    "immo100.view": frozenset({OWNER, SALES, SALES_LEAD, MARKETING, TECH, SUPPORT, READONLY}),
     "immo100.edit": frozenset({OWNER, SALES, TECH, SUPPORT}),     # adresses, numéros, sites, signalements, imports
     "immo100.campaigns": frozenset({OWNER, SALES, MARKETING}),    # vagues d'invitations
     "immo100.journal": frozenset({OWNER, SALES, MARKETING}),      # articles du journal
-    "immo100.calls": frozenset({OWNER, SALES}),                   # file d'appels
+    "immo100.calls": frozenset({OWNER, SALES, SALES_LEAD}),       # file d'appels
+    "immo100.results": frozenset({OWNER, SALES_LEAD}),            # lot 177 : résultats d'appels de chaque commercial
 }
 
 # Lot 164 — périmètre de chaque membre : une seule équipe, une seule connexion ; chacun voit AgenC'AI, Immo100 ou les deux.
@@ -57,7 +61,7 @@ AGENCAI, IMMO100 = "AGENCAI", "IMMO100"
 SCOPES = {AGENCAI: "AgenC'AI", IMMO100: "Immo100"}
 COMMON = frozenset({"self", "team.manage"})                       # hors périmètre
 INDEPENDENT_PERMS = frozenset({"self", "immo100.calls"})          # commercial indépendant : sa file d'appels seulement
-CHARTER_VERSION = "2026-12-28"
+CHARTER_VERSION = "2026-12-29"   # lot 177 : résultats visibles par les responsables
 CHARTER = (
     "Charte de confidentialité et de protection des données — commerciaux indépendants d'Immo100",
     [
@@ -70,6 +74,8 @@ CHARTER = (
         "Je ne promets aucun prix, aucun chiffre, aucun résultat, et je ne présente jamais Immo100 ou Bob comme un agent "
         "immobilier ou un agent commercial.",
         "Mes notes restent factuelles et professionnelles, sans information sensible sur les personnes.",
+        "Mes résultats d'appels (nombre d'appels, issues, e-mails envoyés, fiches revendiquées, notes) sont visibles par "
+        "les responsables de l'équipe Immo100, pour le suivi de mon activité. Je vois les miens dans ma file.",
         "Je garde mon accès pour moi seul. Je préviens Immo100 tout de suite en cas de perte, de vol ou de doute.",
         "À la fin de ma mission, mon accès est fermé ; je supprime tout ce que j'aurais pu noter ailleurs.",
     ],

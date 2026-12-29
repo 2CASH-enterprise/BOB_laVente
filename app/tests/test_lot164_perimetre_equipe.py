@@ -88,7 +88,7 @@ async def test_independent_and_charter(client, db_session):
     karim = await _scoped(db_session, "SALES", scopes=["IMMO100"], independent=True, charter=False)
     h, base = _h(karim), "/api/v1/superadmin/immo100/calls"
     me = (await client.get("/api/v1/superadmin/me", headers=h)).json()
-    assert me["charter"]["required"] is True and me["perms"] == [] and len(me["charter"]["points"]) == 7
+    assert me["charter"]["required"] is True and me["perms"] == [] and len(me["charter"]["points"]) == 8
     blocked = await client.get(base, headers=h)
     assert blocked.status_code == 403 and "charte" in blocked.json()["detail"]
     me = (await client.post("/api/v1/superadmin/me/charter", headers=h)).json()

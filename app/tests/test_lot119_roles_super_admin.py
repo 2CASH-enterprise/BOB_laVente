@@ -223,7 +223,7 @@ async def test_invitation_by_email(client, db_session, monkeypatch):
     assert (await client.post("/api/v1/superadmin/team/accept", json={"token": token, "password": "un-autre-mot-de-passe"})).status_code == 400
     assert (await client.post(f"/api/v1/superadmin/team/{member.id}/reinvite", headers=_h(owner))).status_code == 409
     team = (await client.get("/api/v1/superadmin/team", headers=_h(owner))).json()
-    assert {m["email"]: m["status"] for m in team["members"]}["koffi@agencai.ci"] == "ACTIVE" and len(team["roles"]) == 8  # lot 133 : + Ambassadeur
+    assert {m["email"]: m["status"] for m in team["members"]}["koffi@agencai.ci"] == "ACTIVE" and len(team["roles"]) == 9  # lot 133 : + Ambassadeur ; lot 177 : + Chef des ventes
     journal = (await client.get("/api/v1/superadmin/team/journal", headers=_h(owner))).json()["items"]
     whats = [(i["who"], i["what"]) for i in journal]
     assert ("Thérèse", "a invité Koffi Yao") in whats and ("Koffi Yao", "a rejoint l'équipe") in whats
