@@ -25,6 +25,7 @@ OUTCOMES = {
     "NO_ANSWER": "Pas joint",
     "CALLBACK": "Rappeler",
     "INTERESTED": "Intéressé",
+    "BOB": "Intéressée par Bob",   # lot 173 : l'équipe lui écrit (e-mail à IMMO100_NOTIFY_EMAIL) ; reste dans la file
     "NOT_INTERESTED": "Pas intéressé",
     "ALREADY": "Déjà revendiquée",
     "OPT_OUT": "Ne plus appeler",
@@ -46,6 +47,12 @@ def callable_filters():
     return (*immo100.visible(), DirectoryAgency.phone_status == "VALIDATED", DirectoryAgency.phone.is_not(None),
             DirectoryAgency.verified_at.is_(None), DirectoryAgency.tenant_id.is_(None), DirectoryAgency.opted_out_at.is_(None),
             or_(DirectoryAgency.call_state.is_(None), DirectoryAgency.call_state.not_in(CLOSED)))
+
+
+def bob_filters():
+    """Lot 173 — agences dont un appel a noté « Intéressée par Bob » (pas désinscrites, encore dans l'annuaire)."""
+    return (*immo100.visible(), DirectoryAgency.opted_out_at.is_(None),
+            DirectoryAgency.id.in_(select(AgencyCall.agency_id).where(AgencyCall.outcome == "BOB")))
 
 
 def end_of_day(now: datetime) -> datetime:
@@ -74,6 +81,14 @@ async def queue(db, *, owner_id=None, view: str = "mine", filt: str = "all", cit
         query = query.where(DirectoryAgency.call_next_at.is_not(None), DirectoryAgency.call_next_at <= end_of_day(now))
     elif filt == "new":
         query = query.where(DirectoryAgency.call_state.is_(None))
+    elif filt == "bob":  # lot 173 : toutes celles qui ont dit leur intérêt pour Bob, même revendiquées depuis
+        query = select(DirectoryAgency).where(*bob_filters())
+        if view == "mine":
+            query = query.where(DirectoryAgency.call_owner_id == owner_id)
+        elif view == "free":
+            query = query.where(DirectoryAgency.call_owner_id.is_(None))
+        if city:
+            query = query.where(DirectoryAgency.city == city)
     total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
     page = max(1, page)
     rows = (await db.execute(query.order_by(DirectoryAgency.call_next_at.is_(None), DirectoryAgency.call_next_at,
@@ -146,7 +161,29 @@ async def record(db, agency: DirectoryAgency, *, user_id, user_name: str, outcom
     if member is not None and member.call_done_at is None:
         member.call_done_at, member.call_done_by = now, user_name[:120]
     await db.commit()
+    if outcome == "BOB":
+        await _tell_team_bob(agency, user_name, call.note)
     return call
+
+
+async def _tell_team_bob(agency: DirectoryAgency, user_name: str, note: str | None) -> None:
+    """Lot 173 — « Si Bob vous intéresse, je le note et l'équipe vous écrit » : l'équipe est prévenue tout de suite."""
+    from app.core.config import get_settings
+    from app.services.email_service import send_email
+
+    to = get_settings().immo100_notify_email
+    if not to:
+        return
+    place = immo100.city_label(agency.city) if agency.city else ""
+    body = (f"{user_name} a noté qu'une agence est intéressée par Bob pendant un appel.\n\n"
+            f"Agence : {agency.name}{' · ' + place if place else ''} (SIREN {agency.siren})\n"
+            + (f"Note de l'appel : {note}\n" if note else "")
+            + "\nÀ faire : lui écrire au sujet de Bob. La liste est dans le Super Admin, Immo100 · Appels, "
+              "filtre « Intéressées par Bob ».")
+    try:
+        await asyncio.to_thread(send_email, to, f"Immo100 · intéressée par Bob : {agency.name}", body)
+    except Exception:  # noqa: BLE001 — l'appel est noté ; l'e-mail à l'équipe ne doit pas le faire échouer
+        pass
 
 
 async def history(db, agency: DirectoryAgency) -> list[AgencyCall]:
@@ -175,10 +212,8 @@ def email_parts(agency: DirectoryAgency, *, first_name: str, line: str, sender: 
     intro = line or "Merci pour notre échange. Comme promis, voici le lien pour vérifier votre fiche."
     day = called_at.astimezone(immo100.PARIS).strftime("%d/%m/%Y")
     url = email_link(agency)
-    body = (f"{hello}\n\n{intro}\n\nVotre fiche est déjà en ligne sur Immo100, l'annuaire des agences immobilières. En la "
-            f"revendiquant, gratuitement :\n- vous recevez toutes les demandes des particuliers qui vous contactent depuis "
-            f"Immo100 ;\n- vous ajoutez votre logo, vos horaires, votre barème et vos biens ;\n- vous voyez combien de "
-            f"personnes consultent votre fiche.\n\nVoir et revendiquer ma fiche : {url}\n\nUne question ? Répondez simplement "
+    body = (f"{hello}\n\n{intro}\n\nVotre fiche est déjà en ligne sur Immo100, l'annuaire des agences immobilières.\n\n"
+            f"{immo100_mail.steps_text()}\n\nVoir et revendiquer ma fiche : {url}\n\nUne question ? Répondez simplement "
             f"à ce message.\n\n{sender}\nÉquipe Immo100{' · ' + phone if phone else ''}\n\n—\nVous recevez ce message à la "
             f"suite de notre appel du {day}, à l'adresse que vous nous avez donnée.\nNe plus recevoir de message d'Immo100 : "
             f"{immo100.opt_out_url(agency)}\nConfidentialité : {immo100_campaigns.privacy_url()}\nImmo100 est édité par AgenC'AI.")
@@ -276,6 +311,7 @@ async def stats(db, *, user_id=None, now: datetime | None = None) -> dict:
         AgencyCall.called_at >= now - timedelta(days=7), *((AgencyCall.user_id == user_id,) if user_id else ())))).scalar_one()
     interested = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
         *immo100.visible(), DirectoryAgency.call_state == "INTERESTED", DirectoryAgency.verified_at.is_(None), *mine))).scalar_one()
+    bob = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(*bob_filters(), *mine))).scalar_one()
     by_user = await attributed(db, now)
     claimed = by_user.get(user_id, 0) if user_id else sum(by_user.values())
-    return {"today": today, "week": week, "interested": interested, "claimed": claimed}
+    return {"today": today, "week": week, "interested": interested, "claimed": claimed, "bob": bob}

@@ -78,6 +78,38 @@ def checks(items: list[str]) -> str:
     return f'<table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 10px">{rows}</table>'
 
 
+# Lot 173 (29/12, maquette « Lot T » validée) — les trois étapes de la page agences, dans l'e-mail 1 et l'e-mail après appel.
+STEPS = [("1", "Être trouvée", "Gratuit · aujourd'hui",
+          "Toutes les demandes des particuliers, vos biens, votre logo, et le nombre de vues de votre fiche."),
+         ("2", "Ne plus rater un client", "Avec Bob", "Bob répond sur WhatsApp et décroche quand vous êtes en visite."),
+         ("3", "Se faire connaître", "Avec Naomy", "Vos biens publiés sur Facebook et Instagram, avec votre accord.")]
+STEPS_AFTER = "La première est gratuite et le reste. Bob et Naomy viennent ensuite, seulement si vous le voulez."
+
+
+def steps_text() -> str:
+    return ("Trois étapes, à votre rythme :\n" + "\n".join(f"{n}. {t} ({who}) : {d}" for n, t, who, d in STEPS)
+            + f"\n{STEPS_AFTER}")
+
+
+def steps(url: str) -> str:
+    rows = []
+    for n, title, who, text in STEPS:
+        first = n == "1"
+        pad = "14px" if first else "12px"
+        rows.append(f'<tr><td valign="top" style="width:40px;padding:{pad} 0 {pad} 14px"><div style="width:28px;height:28px;'
+                    f'border-radius:9px;background:{PINE if first else MINT};color:{"#ffffff" if first else PINE};'
+                    f'font:800 14px/28px {FONT};text-align:center">{n}</div></td>'
+                    f'<td valign="top" style="padding:{pad} 14px {pad} 4px"><div class="title" style="font-size:15.5px;font-weight:700;'
+                    f'color:{INK}">{e(title)} <span style="font-weight:600;font-size:12.5px;color:{PINE};background:{MINT};'
+                    f'border-radius:999px;padding:2px 9px;margin-left:4px">{e(who)}</span></div>'
+                    f'<div style="font-size:14.5px;color:{TEXT};margin-top:3px">{e(text)}</div></td></tr>')
+    return (_h2("Trois étapes, à votre rythme")
+            + f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="soft" style="background:{PAPER};'
+              f'border:1px solid {LINE};border-radius:14px;margin:0 0 10px">{"".join(rows)}</table>'
+            + _p(f'{e(STEPS_AFTER)} <a href="{e(url)}#etapes" style="color:{PINE};font-weight:600">Voir ce qui est inclus</a>',
+                 f"font-size:14px;color:{STONE}"))
+
+
 def image() -> str:
     return (f'<img src="{e(immo100.asset_url(IMAGE))}" width="496" alt="{e(IMAGE_ALT)}" style="display:block;width:100%;'
             f'max-width:496px;height:auto;border:1px solid {LINE};border-radius:12px;margin:6px 0 8px">'
@@ -143,10 +175,7 @@ def render(step: int, *, agency, subject: str, url: str, city: str, place: str, 
         content = (_h1(subject) + _p("Bonjour,") +
                    _p(f"Votre agence a déjà sa fiche dans Immo100, l'annuaire des agences immobilières de {e(city)}. "
                       f"Voici ce que voient les particuliers aujourd'hui :") +
-                   fiche(agency, address) + _h2("En la revendiquant, gratuitement :") +
-                   checks(["vous recevez <b>toutes</b> les demandes des particuliers qui vous contactent depuis Immo100 ;",
-                           "vous ajoutez votre logo, vos horaires, votre barème et vos biens ;",
-                           "vous voyez combien de personnes consultent votre fiche."]) +
+                   fiche(agency, address) + steps(url) +
                    image() + button("Voir et revendiquer ma fiche", url) +
                    _p("Une erreur sur la fiche ? Répondez simplement à ce message.") + sign)
         preheader = f"Votre agence a déjà sa fiche dans l'annuaire des agences immobilières de {city}."
@@ -176,11 +205,7 @@ def render(step: int, *, agency, subject: str, url: str, city: str, place: str, 
 def after_call(*, agency, subject: str, url: str, address: str, hello: str, intro: str, sender: str, phone: str, day: str,
                opt_out: str, privacy: str) -> str:
     """Lot 163 — l'e-mail après un appel : la fiche de l'agence, les avantages, le bouton, la signature du commercial."""
-    content = (_h1(subject) + _p(e(hello)) + _p(e(intro)) + fiche(agency, address) +
-               _h2("En la revendiquant, gratuitement :") +
-               checks(["vous recevez <b>toutes</b> les demandes des particuliers qui vous contactent depuis Immo100 ;",
-                       "vous ajoutez votre logo, vos horaires, votre barème et vos biens ;",
-                       "vous voyez combien de personnes consultent votre fiche."]) +
+    content = (_h1(subject) + _p(e(hello)) + _p(e(intro)) + fiche(agency, address) + steps(url) +
                button("Voir et revendiquer ma fiche", url) +
                _p("Une question ? Répondez simplement à ce message.") +
                _p(f'{e(sender)}<br><span class="muted" style="color:{STONE}">Équipe Immo100'

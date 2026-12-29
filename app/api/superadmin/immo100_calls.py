@@ -21,7 +21,7 @@ from app.services.immo100_sirene import CITIES, all_zones
 
 router = APIRouter(prefix="/api/v1/superadmin/immo100/calls", tags=["superadmin"])
 ACT = need("immo100.calls")  # lot 164
-VIEWS, FILTERS = ("mine", "team", "free"), ("all", "today", "new")
+VIEWS, FILTERS = ("mine", "team", "free"), ("all", "today", "new", "bob")  # lot 173 : « Intéressées par Bob »
 
 
 async def _me(db, admin: CurrentSuperAdmin) -> SuperAdminUser:

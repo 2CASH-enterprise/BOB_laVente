@@ -298,10 +298,7 @@ async def email_parts(db, agency: DirectoryAgency, step: int, now: datetime) -> 
         subject = f"Votre fiche {agency.name} est en ligne sur Immo100"
         body = (f"Bonjour,\n\nVotre agence a déjà sa fiche sur Immo100, l'annuaire des agences immobilières de "
                 f"{immo100.city_label(agency.city)} : {agency.name}, {address} (SIREN {agency.siren}).\n\n"
-                f"En la revendiquant, gratuitement :\n"
-                f"- vous recevez toutes les demandes des particuliers qui vous contactent depuis Immo100 ;\n"
-                f"- vous ajoutez logo, horaires, barème et vos biens ;\n"
-                f"- vous voyez combien de personnes consultent votre fiche.\n\n"
+                f"{immo100_mail.steps_text()}\n\n"  # lot 173
                 f"Voir ma fiche : {link(agency, 'e1')}\n\n"
                 f"Une erreur sur la fiche ? Répondez simplement à ce message.\n\n{sign}")
     elif step == 2:

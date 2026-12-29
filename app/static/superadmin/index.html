@@ -169,6 +169,10 @@
   .call-phone { font-size: 22px; font-weight: 800; letter-spacing: .01em; }
   .call-outcomes { display: flex; flex-wrap: wrap; gap: 7px; }
   .call-mail { border: 2px solid var(--accent-fill); }
+  .call-step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .call-step:first-of-type { margin-top: 8px; }
+  .call-step-n { width: 30px; height: 30px; border-radius: 9px; background: var(--panel-2); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .call-step-n.first { background: var(--accent-fill); color: var(--on-accent); }
   .call-hist { font-size: 13px; line-height: 1.5; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
   @media (max-width: 980px) { .calls-layout { grid-template-columns: 1fr; } }
   .muted { color: var(--muted); font-size: 12.5px; }
@@ -1636,8 +1640,13 @@ async function openImmoLetters(path) {
 // ---- Lot 163 : Immo100 · Appels ----
 var callsView = "mine", callsFilter = "all", callsCity = "", callsPage = 1, callsData = null, callSheet = null, callsChosen = [];
 const CALL_VIEWS = [["mine", "Ma file"], ["team", "Toute l'équipe"], ["free", "Pas encore confiées"]];
-const CALL_FILTERS = [["all", "Toutes"], ["today", "Rappels du jour"], ["new", "Pas encore appelées"]];
-const CALL_TONES = { NO_ANSWER: "muted", CALLBACK: "demo", INTERESTED: "active", NOT_INTERESTED: "inactive", ALREADY: "info", OPT_OUT: "inactive" };
+const CALL_FILTERS = [["all", "Toutes"], ["today", "Rappels du jour"], ["new", "Pas encore appelées"], ["bob", "Intéressées par Bob"]];
+const CALL_TONES = { NO_ANSWER: "muted", CALLBACK: "demo", INTERESTED: "active", BOB: "active", NOT_INTERESTED: "inactive", ALREADY: "info", OPT_OUT: "inactive" };
+// Lot 173 — les trois étapes de la page agences, avec une question pour ouvrir chacune (textes fixes, sans donnée).
+const CALL_STEPS = [
+  ["1", "Être trouvée", "Gratuit · à proposer à chaque appel", "Votre fiche est déjà en ligne. En la revendiquant, gratuitement, vous recevez toutes les demandes des particuliers, vous ajoutez vos biens et vous voyez vos vues.", "Aujourd'hui, comment les particuliers de votre quartier vous trouvent-ils ?"],
+  ["2", "Ne plus rater un client", "Avec Bob · si la personne réagit", "Bob, l'assistant IA de l'agence, répond sur WhatsApp et décroche quand vous êtes en visite. Vous retrouvez tout dans votre espace.", "Combien d'appels ratez-vous pendant vos visites ?"],
+  ["3", "Se faire connaître", "Avec Naomy · si la personne réagit", "Naomy prépare des publications de vos biens pour Facebook et Instagram. Rien ne part sans votre accord.", "Vous publiez vos biens sur les réseaux sociaux ?"]];
 function fmtWhen(iso) { return iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"; }
 
 async function loadCalls(page) {
@@ -1651,7 +1660,7 @@ async function loadCalls(page) {
   document.getElementById("calls-stats").innerHTML = `
     <div class="card kpi"><span class="label">À appeler aujourd'hui</span><span class="value">${fmtInt(st.today)}</span></div>
     <div class="card kpi"><span class="label">Appels sur 7 jours</span><span class="value">${fmtInt(st.week)}</span></div>
-    <div class="card kpi"><span class="label">Agences intéressées</span><span class="value">${fmtInt(st.interested)}</span></div>
+    <div class="card kpi"><span class="label">Agences intéressées</span><span class="value">${fmtInt(st.interested)}</span>${st.bob ? `<span class="muted" style="font-size: 12px;">dont ${fmtInt(st.bob)} par Bob</span>` : ""}</div>
     <div class="card kpi"><span class="label">Fiches revendiquées après un appel (30 jours)</span><span class="value">${fmtInt(st.claimed)}</span></div>`;
   const badge = document.getElementById("nav-count-calls");
   if (callsView === "mine") { badge.textContent = st.today; badge.classList.toggle("hidden", !st.today); }
@@ -1718,11 +1727,11 @@ function renderCall() {
         <div class="row" style="margin-top: 6px;"><span class="badge muted">Fiche non revendiquée</span>${a.context ? `<span class="badge active">${esc(a.context)}</span>` : ""}${a.views_month ? `<span class="badge muted">${a.views_month} vue${a.views_month > 1 ? "s" : ""} ce mois-ci</span>` : ""}<a href="${esc(a.url)}" target="_blank" rel="noopener">Voir la fiche</a></div></div>
       <div style="text-align: right;"><div class="call-phone">${esc(a.phone_label || "—")}</div>${a.phone_source_url ? `<div class="muted" style="font-size: 12px;"><a href="${esc(a.phone_source_url)}" target="_blank" rel="noopener noreferrer">publié sur son site</a> · validé</div>` : ""}<div style="margin-top: 6px;">${tel}</div></div></div></section>
     <section class="call-say"><strong>À dire en premier</strong><p style="margin: 8px 0 0;">« Bonjour, je suis ${esc(c.me_name)}, de l'équipe Immo100, l'annuaire des agences immobilières. J'ai trouvé votre numéro sur votre site. Je vous appelle au sujet de la fiche de votre agence sur Immo100 : vous avez deux minutes ? »</p><p class="muted" style="margin: 8px 0 0;">Si la personne ne souhaite plus être appelée : « C'est noté, nous ne vous rappellerons plus. » puis « Ne plus appeler ».</p></section>
-    <section class="card"><strong>L'essentiel</strong><ul style="margin: 8px 0 0; padding-left: 18px; line-height: 1.65;">
-      <li>Sa fiche est déjà en ligne (données publiques Sirene) ; la revendiquer est <strong>gratuit</strong>.</li><li>Vérifiée, elle reçoit <strong>toutes</strong> les demandes des particuliers ; sinon 1 par mois au plus.</li>
-      <li>Elle ajoute logo, horaires, barème et biens ; elle voit ses vues.</li><li>Sur la page du quartier, les vendeurs calculent un ordre de grandeur, puis demandent une estimation aux agences vérifiées.</li></ul>
-      <p class="muted" style="margin: 10px 0 0;"><strong>Jamais</strong> : de prix, de promesse de chiffres, ni le mot « agent commercial ».</p></section>
-    <section class="card"><strong>Réponses aux objections</strong><p style="margin: 6px 0 0; line-height: 1.6;"><strong>« C'est payant ? »</strong> Non, la fiche est gratuite. · <strong>« Vous prenez une commission ? »</strong> Non, aucune : nous ne sommes pas une agence. · <strong>« Je n'ai pas le temps. »</strong> Je vous envoie le lien par e-mail, cela prend 5 minutes.</p></section>
+    <section class="card"><div class="row" style="justify-content: space-between; align-items: baseline;"><strong>Les trois étapes</strong><span class="muted" style="font-size: 12.5px;">Les mêmes que sur la page et dans l'e-mail</span></div>
+      ${CALL_STEPS.map(([n, t, who, say, ask]) => `<div class="call-step"><b class="call-step-n${n === "1" ? " first" : ""}">${n}</b><div><strong>${t}</strong> <span class="badge active">${who}</span>
+        <p style="margin: 6px 0 0;">« ${say} »</p><p class="muted" style="margin: 6px 0 0; font-size: 13.5px;"><strong>Question pour ouvrir :</strong> « ${ask} »</p></div></div>`).join("")}
+      <p class="muted" style="margin: 10px 0 0;">Commencez toujours par l'étape 1 : c'est le but de l'appel. Parlez des étapes 2 et 3 seulement si la personne réagit à la question. <strong>Jamais</strong> : de prix, de promesse de chiffres, ni le mot « agent commercial ».</p></section>
+    <section class="card"><strong>Réponses aux objections</strong><p style="margin: 6px 0 0; line-height: 1.6;"><strong>« C'est payant ? »</strong> Non, la fiche est gratuite. Bob et Naomy sont des abonnements, seulement si vous le voulez. · <strong>« Vous prenez une commission ? »</strong> Non, aucune : nous ne sommes pas une agence. · <strong>« Je n'ai pas le temps. »</strong> Je vous envoie le lien par e-mail, cela prend 5 minutes. · <strong>« Bob remplace mes conseillers ? »</strong> Non : il répond quand vous ne pouvez pas, dit qu'il est un assistant IA et vous passe la main. · <strong>« Combien coûte Bob ? »</strong> Aujourd'hui, je vous propose seulement la fiche, qui est gratuite. Si Bob vous intéresse, je le note et l'équipe vous écrit : issue « Intéressée par Bob ».</p></section>
     <section class="card"><strong>Historique</strong>${hist}</section></div>
   <div style="display: flex; flex-direction: column; gap: 14px;">
     <section class="card"${c.callable && c.mine ? "" : ' style="opacity: .6;"'}><strong>Issue de l'appel</strong>
