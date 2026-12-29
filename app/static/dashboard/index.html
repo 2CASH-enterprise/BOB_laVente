@@ -6134,12 +6134,15 @@ async function sendSiteSnippet() {
   catch (e) { toast(e.message, "error"); }
 }
 function trySiteWidget() {
-  if (!siteWidget || window.__bobSite) { toast("La fenêtre est déjà ouverte en bas de la page."); return; }
+  if (!siteWidget) return;
+  if (window.__bobSite) { toast("La fenêtre est déjà en bas de la page : cliquez sur la bulle."); return; }
   const s = document.createElement("script");
   s.src = API_BASE + "/api/v1/site/bob.js";  // même adresse que l'espace (règles de sécurité de la page)
   s.setAttribute("data-agence", siteWidget.key);
+  s.onerror = () => toast("La fenêtre n'a pas pu être chargée : rechargez la page et réessayez.", "error");
   document.body.appendChild(s);
-  toast("La fenêtre apparaît en bas de la page : c'est ce que verront vos visiteurs.");
+  setTimeout(() => toast(window.__bobSite ? "La bulle est en bas de la page : c'est ce que verront vos visiteurs."
+    : "La fenêtre ne s'affiche pas : vérifiez que « Bob sur votre site » est activé dans Mes canaux.", window.__bobSite ? undefined : "error"), 1500);
 }
 
 function showAssistant(name) {

@@ -31,7 +31,8 @@
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  req("GET", "/config").then(function (c) { cfg = c; build(); }).catch(function () { /* site non autorisé ou canal coupé : rien */ });
+  req("GET", "/config").then(function (c) { cfg = c; build(); })
+    .catch(function (e) { window.__bobSite = false; if (window.console) console.warn("Bob : fenêtre non affichée (" + e.message + ")"); });
 
   var root, shadow, box, list, input, sendBtn, bubble;
   function build() {

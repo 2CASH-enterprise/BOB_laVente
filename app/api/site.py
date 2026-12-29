@@ -43,9 +43,21 @@ def _refuse(status: int, message: str, origin: str | None = None) -> JSONRespons
     return JSONResponse({"detail": message}, status_code=status, headers=_cors(origin))
 
 
+def _origin(request: Request) -> str | None:
+    """Lot 174 b — le navigateur n'envoie pas « Origin » pour un GET de la même adresse (essai depuis l'espace
+    agence) : on lit alors la page d'où vient la requête (Referer), réduite à son adresse."""
+    origin = request.headers.get("origin")
+    if origin:
+        return origin
+    from urllib.parse import urlparse
+
+    ref = urlparse(request.headers.get("referer") or "")
+    return f"{ref.scheme}://{ref.netloc}" if ref.scheme in ("http", "https") and ref.netloc else None
+
+
 async def _open(db, key: str, request: Request):
     """(widget, tenant, origin) pour une requête venue d'un site autorisé ; sinon une réponse de refus."""
-    origin = request.headers.get("origin")
+    origin = _origin(request)
     widget, tenant = await site_chat.live_widget(db, key)
     if widget is None:
         return None, None, None, _refuse(404, "Fenêtre inconnue.")
@@ -64,7 +76,7 @@ async def script():
 
 @router.options("/{key}/{rest:path}")
 async def preflight(key: str, rest: str, request: Request, db: AsyncSession = Depends(get_db)):
-    origin = request.headers.get("origin")
+    origin = _origin(request)
     widget, _ = await site_chat.live_widget(db, key)
     if widget is None or not site_chat.allowed(widget, origin):
         return Response(status_code=403)

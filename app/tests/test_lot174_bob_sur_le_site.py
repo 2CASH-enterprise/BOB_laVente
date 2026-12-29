@@ -61,6 +61,10 @@ async def test_config_only_on_allowed_sites(client, db_session):
     refused = await client.get(f"/api/v1/site/{w.key}/config", headers=_h("https://copie-du-site.fr"))
     assert refused.status_code == 403 and "access-control-allow-origin" not in refused.headers
     assert (await client.get(f"/api/v1/site/{w.key}/config")).status_code == 403  # sans Origin
+    # lot 174 b : essai depuis l'espace agence (même adresse : pas d'Origin, seulement la page d'où vient la requête)
+    same = await client.get(f"/api/v1/site/{w.key}/config", headers={"Referer": "https://immo100.fr/espace/dashboard/"})
+    assert same.status_code == 200
+    assert (await client.get(f"/api/v1/site/{w.key}/config", headers={"Referer": "https://autre.fr/page"})).status_code == 403
     assert (await client.get("/api/v1/site/inconnue/config", headers=_h())).status_code == 404
     assert (await client.get(f"/api/v1/site/{w.key}/config", headers=_h("https://immo100.fr"))).status_code == 200  # essai
     pre = await client.options(f"/api/v1/site/{w.key}/messages", headers=_h())
