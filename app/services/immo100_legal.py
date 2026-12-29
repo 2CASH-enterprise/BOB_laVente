@@ -10,7 +10,7 @@ import re
 
 from app.services import immo100
 
-VERSION = "28 décembre 2026"
+VERSION = "29 décembre 2026"
 DRAFT = "Projet en cours de relecture juridique."
 PUBLISHER = "EI-N.BAKOUBA KALJOP"
 
@@ -54,7 +54,7 @@ Les annonces sont publiées au nom et sous la responsabilité de chaque agence. 
 
 ### Intelligence artificielle
 - La recherche « Que cherchez-vous ? » s'appuie sur un modèle d'intelligence artificielle (Mistral AI) pour lire votre demande.
-- Pour une agence qui a activé Bob, l'assistant de l'agence, les réponses sont produites automatiquement, au nom de cette agence, à partir des seules informations qu'elle a validées. Elles peuvent contenir des erreurs. Vous pouvez à tout moment demander à parler à une personne de l'agence.
+- Pour une agence qui a activé Bob, l'assistant IA de l'agence (bouton « Discuter avec Bob » de sa fiche), les réponses sont produites automatiquement, au nom de cette agence, à partir des seules informations qu'elle a validées. Elles peuvent contenir des erreurs. Vous pouvez à tout moment demander à parler à une personne de l'agence.
 - Aucun prix et aucune estimation ne sont donnés par l'IA.
 
 ### Propriété intellectuelle
@@ -188,6 +188,7 @@ Responsable du traitement : AgenC'AI, éditeur d'Immo100 (identité dans les [me
 |---|---|---|---|
 | **Demande à une agence** : projet, message, prénom (facultatif), e-mail ou téléphone, date de votre accord | Transmettre votre demande à l'agence choisie ; vous envoyer une confirmation | Votre consentement (case du formulaire) | 6 mois, puis effacée |
 | **Demande d'estimation** : type de bien, quartier, surface, pièces, délai, message, prénom, e-mail ou téléphone, date de votre accord | La transmettre aux agences choisies (3 au plus) | Votre consentement | 6 mois, puis effacée |
+| **« Discuter avec Bob »** (fiche d'une agence qui l'a activé) : vos messages ; seulement si vous les donnez pour une visite ou un rappel, prénom, téléphone ou e-mail et date de votre accord | Répondre au nom de l'agence et lui transmettre la conversation | Votre demande, puis votre consentement (case du formulaire) | Traitée par l'agence, avec AgenC'AI comme sous-traitant ; conversation sans coordonnées ni rendez-vous effacée 30 jours après le dernier message |
 | **Simulateur de prix** : type de bien et surface | Afficher un ordre de grandeur | Aucune : le calcul se fait dans votre navigateur | Rien n'est transmis ni enregistré |
 | **Recherche « Que cherchez-vous ? »** : le texte que vous écrivez | En tirer vos critères, par une lecture de Mistral AI | Intérêt légitime (répondre à votre recherche) | Non conservé (1 heure au plus en mémoire) |
 | **Alerte « nouveaux biens »** : e-mail, critères, dates d'accord, de confirmation et d'envoi | Vous envoyer les nouveaux biens qui correspondent | Votre consentement (case cochée, puis lien de confirmation) | 6 mois au plus ; effacée tout de suite si vous l'arrêtez, après 7 jours si elle n'est pas confirmée |
@@ -216,7 +217,8 @@ Les transferts hors de l'Union européenne sont encadrés par les garanties du R
 ### Cookies et stockage dans le navigateur
 Immo100 n'utilise ni cookie publicitaire, ni outil de mesure d'audience, ni pixel de réseau social. Ses polices de caractères sont hébergées sur nos serveurs : aucune donnée n'est envoyée à Google ou à un autre tiers quand vous consultez le site. Nous gardons seulement ce qui est nécessaire au service ou que vous avez choisi :
 - la connexion à l'espace agence (et, si vous cochez « Rester connecté », un cookie protégé valable 15 jours après votre dernière visite) ;
-- vos préférences d'affichage dans l'espace agence, enregistrées dans votre navigateur.
+- vos préférences d'affichage dans l'espace agence, enregistrées dans votre navigateur ;
+- si vous discutez avec Bob depuis la fiche d'une agence, un identifiant tiré au hasard, gardé dans l'onglet le temps de la visite (aucun cookie).
 
 Ces éléments ne demandent pas votre accord. Vous pouvez les effacer à tout moment dans les réglages de votre navigateur.
 

@@ -175,8 +175,13 @@ async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)
     ads = await immo100.listings(db, found) if immo100.verified(found) else []
     listing = await _listing_of(db, found, request.query_params.get("bien"))
     src = (request.query_params.get("src") or "")[:10].upper()
+    bob_key = None
+    if immo100.verified(found):  # lot 175 : « Discuter avec Bob », seulement pour une fiche vérifiée avec le canal Site
+        from app.services import site_chat
+
+        bob_key = await site_chat.immo100_key(db, found.tenant_id)
     return _html(pages.agency_page(found, near, await _last_import(db, found.city), ads, listing,
-                                   src if src.isalnum() else ""))
+                                   src if src.isalnum() else "", bob_key))
 
 
 async def _listing_of(db, agency, product_id: str | None) -> dict | None:

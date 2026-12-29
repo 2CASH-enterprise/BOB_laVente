@@ -141,6 +141,10 @@ h1{margin:0;font-weight:800;line-height:.98}
 .btn.pine{background:var(--pine);color:#fff;padding:0 22px}.btn.leaf{background:var(--leaf);color:var(--leaf-ink);padding:0 22px;width:100%}
 .btn.line{background:#fff;color:var(--pine);border:1.5px solid var(--pine);padding:0 22px}
 .panel{position:sticky;top:20px;background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(20px,2.4vw,30px);box-shadow:0 24px 48px rgba(10,79,69,.08)}
+.bobbox{background:var(--pine);color:#fff;border-radius:18px;padding:18px;margin:14px 0 16px}.bobhead{display:flex;align-items:center;gap:10px}
+.bobav{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.bobhead b{display:block;font-size:16px}.bobhead span{font-size:13px;color:#CBEBDA}.bobbox p{margin:10px 0 12px;font-size:14px;line-height:1.5;color:#E4F6ED}
+.bobbox .btn{width:100%}.or{display:flex;align-items:center;gap:10px;color:var(--stone);font-size:13.5px;margin:0 0 6px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .panel h2{margin:12px 0 6px;font-size:28px;font-weight:700;line-height:1.1}
 .state{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--pine);margin:0}.state i{width:10px;height:10px;border-radius:50%;background:var(--leaf)}
 .state.off{color:var(--stone)}.state.off i{background:#B5C3BD}
@@ -629,7 +633,18 @@ def place_page(*, city: str, zone: dict | None, agencies: list[DirectoryAgency],
                   next_url=f"{base}?page={page + 1}" if page < pages else None)
 
 
-def _request_panel(agency: DirectoryAgency, listing: dict | None = None, src: str = "") -> str:
+def bob_block(key: str) -> str:
+    """Lot 175 (29/12, maquette « Lot V ») — « Discuter avec Bob » sur la fiche vérifiée d'une agence qui a le canal Site :
+    la même fenêtre que sur son site, ouverte seulement par ce bouton (pas de bulle sur Immo100)."""
+    return ('<div class="bobbox"><div class="bobhead"><span class="bobav" aria-hidden="true">B</span><div><b>Discuter avec Bob</b>'
+            "<span>L'assistant IA de l'agence · réponse immédiate</span></div></div>"
+            "<p>Il répond sur les biens de l'agence et fixe une visite avec vous, à toute heure. Un conseiller prend le relais si besoin.</p>"
+            '<button type="button" class="btn leaf" data-bob-open>Discuter avec Bob</button></div>'
+            "<div class=\"or\"><span>ou écrivez à l'agence</span></div>"
+            f'<script src="/espace/api/v1/site/bob.js" data-agence="{e(key)}" data-mode="bouton" data-source="immo100" defer></script>')
+
+
+def _request_panel(agency: DirectoryAgency, listing: dict | None = None, src: str = "", bob_key: str | None = None) -> str:
     chosen = "LOCATION" if listing and listing["price"].endswith("/ mois") else "ACHAT"
     pills = "".join(f'<label><input type="radio" name="project" value="{k}"{" checked" if k == chosen else ""}>'
                     f'<span>{e(v.split(" (")[0])}</span></label>' for k, v in immo100.PROJECTS.items())
@@ -637,7 +652,7 @@ def _request_panel(agency: DirectoryAgency, listing: dict | None = None, src: st
     about = (f'<p class="msg ok" style="margin:0 0 14px">Bien choisi : <strong>{e(listing["title"])}</strong>, {e(listing["price"])}</p>'
              if listing else "")
     return f"""<aside class="panel" aria-labelledby="ask-title">
-<p class="state"><i></i>Reçoit les demandes sur Immo100</p>
+<p class="state"><i></i>Reçoit les demandes sur Immo100</p>{bob_block(bob_key) if bob_key else ""}
 <h2 class="d" id="ask-title">Écrire à cette agence</h2>
 <p class="muted" style="margin:0 0 16px">Votre demande lui est transmise par e-mail. Elle vous répond directement.</p>
 {about}<form id="ask" novalidate>{f'<input type="hidden" name="src" value="{e(src)}">' if src else ""}
@@ -754,7 +769,7 @@ def _listing_cards(listings: list[dict]) -> str:
 
 
 def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listings: list[dict] | None = None,
-                listing: dict | None = None, src: str = "") -> str:
+                listing: dict | None = None, src: str = "", bob_key: str | None = None) -> str:
     zone = all_zones().get(agency.zone or "")
     conf = CITIES.get(agency.city, {})
     items = [("Immo100", immo100.url())]
@@ -775,7 +790,8 @@ def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listin
                       ("Site", immo100.site_label(agency.public_website))]
     facts_html = "".join(f"<dt>{e(k)}</dt><dd>{e(v)}</dd>" for k, v in facts if v)
     source = f"Données Sirene (Insee){', mises à jour le ' + updated if updated else ''}."
-    panel = _request_panel(agency, listing, src) if immo100.reachable(agency) else _unreachable_panel(near)
+    bob_key = bob_key if is_verified else None  # lot 175 : jamais sur une fiche non vérifiée (ni bouton grisé)
+    panel = _request_panel(agency, listing, src, bob_key) if immo100.reachable(agency) else _unreachable_panel(near)
     if is_verified:
         logo = f'<img src="{e(immo100.media_url(agency.logo_url))}" alt="Logo de {e(agency.name)}">' if agency.logo_url else ""
         contact = []
@@ -800,7 +816,7 @@ def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listin
                        f'affiché tant que l\'agence n\'a pas revendiqué sa fiche.</p>')
         claim = (f'<section class="claim" aria-labelledby="claim-title"><div><h2 class="d" id="claim-title">Vous êtes cette agence ?</h2>'
                  f'<p>Revendiquez votre fiche gratuitement : ajoutez votre logo, vos horaires et vos annonces, et recevez les '
-                 f'demandes de vos clients.</p></div><a class="btn pine" href="{e(immo100.claim_url(agency))}">C\'est mon agence</a></section>')
+                 f'demandes de vos clients. Vous pourrez aussi y ajouter Bob, votre assistant IA.</p></div><a class="btn pine" href="{e(immo100.claim_url(agency))}">C\'est mon agence</a></section>')
     body = f"""<div class="wrap">{header()}<main id="contenu" class="page"><div class="fiche-grid"><div>{crumb_html}
 {intro}{source_note}{claim}{_claim_forms()}</div>{panel}</div></main></div>"""
     script = SCRIPT % {"api": json.dumps(immo100.api_url()), "slug": json.dumps(agency.slug)}
@@ -1201,6 +1217,7 @@ def ranking_page() -> str:
 <p>Dans les listes d'agences d'une ville ou d'un quartier, l'ordre suit ces règles :</p>
 <ol><li><strong>Les agences vérifiées d'abord</strong> : elles ont revendiqué et complété leur fiche, gratuitement. <strong>Puis celles qui reçoivent les demandes sur Immo100</strong> : vous pouvez leur écrire depuis leur fiche.</li>
 <li><strong>Puis un ordre qui change chaque jour</strong>, pour qu'aucune agence ne soit toujours en tête.</li></ol>
+<p>Avoir Bob, l'assistant IA qu'une agence peut ajouter à sa fiche, ne change pas son classement.</p>
 <p>Les fiches non revendiquées sont créées à partir des données publiques de l'Insee (base Sirene). Une agence peut demander la correction ou le retrait de sa fiche depuis celle-ci.</p>
 <p>Si une mise en avant payante était un jour proposée, elle porterait la mention « Sponsorisé ».</p>
 <p class="note">Immo100 est édité par AgenC'AI. Ces informations sont données en application de l'article L111-7 du Code de la consommation.</p></div></main></div>"""

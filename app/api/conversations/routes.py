@@ -20,7 +20,18 @@ async def list_conversations(
     db: AsyncSession = Depends(get_db),
 ):
     repo = ConversationRepository(db)
-    return await repo.list(tenant_id=current_user.tenant_id, limit=100)
+    rows = await repo.list(tenant_id=current_user.tenant_id, limit=100)
+    site_ids = [c.id for c in rows if getattr(c, "channel", "WHATSAPP") == "SITE"]
+    from_immo100 = set()
+    if site_ids:  # lot 175 : « Site · fiche Immo100 » pour une discussion ouverte depuis la fiche Immo100
+        from_immo100 = set((await db.execute(select(Message.conversation_id).where(
+            Message.conversation_id.in_(site_ids), Message.message_type == "site_source"))).scalars().all())
+    out = []
+    for c in rows:
+        item = ConversationResponse.model_validate(c)
+        item.origin = "IMMO100" if c.id in from_immo100 else None
+        out.append(item)
+    return out
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetailResponse)

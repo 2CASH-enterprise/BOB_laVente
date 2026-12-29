@@ -9,6 +9,10 @@
   if (!script || window.__bobSite) return;
   window.__bobSite = true;
   var key = script.getAttribute("data-agence") || "";
+  // Lot 175 : mode « bouton » (fiche Immo100) : pas de bulle, la fenêtre s'ouvre par les boutons [data-bob-open].
+  var buttonMode = script.getAttribute("data-mode") === "bouton";
+  var source = script.getAttribute("data-source") === "immo100" ? "immo100" : null;
+  var opener = null;
   var api = (script.src || "").replace(/\/bob\.js(\?.*)?$/, "") + "/" + encodeURIComponent(key);
   var store = { get: function (k) { try { return sessionStorage.getItem("bob-site-" + k); } catch (e) { return null; } },
                 set: function (k, v) { try { sessionStorage.setItem("bob-site-" + k, v); } catch (e) { /* onglet privé */ } } };
@@ -32,7 +36,12 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
   req("GET", "/config").then(function (c) { cfg = c; build(); })
-    .catch(function (e) { window.__bobSite = false; if (window.console) console.warn("Bob : fenêtre non affichée (" + e.message + ")"); });
+    .catch(function (e) {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-bob-open]"), function (b) {  // jamais de bouton mort
+        var box = b.closest(".bobbox"); (box || b).hidden = true;
+        if (box && box.nextElementSibling && box.nextElementSibling.classList.contains("or")) box.nextElementSibling.hidden = true;
+      });
+      window.__bobSite = false; if (window.console) console.warn("Bob : fenêtre non affichée (" + e.message + ")"); });
 
   var root, shadow, box, list, input, sendBtn, bubble;
   function build() {
@@ -44,7 +53,7 @@
     var style = el("style", null, ":host{all:initial}*{box-sizing:border-box;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}"
       + ".bub{position:fixed;bottom:22px;" + side + ":22px;width:60px;height:60px;border-radius:50%;border:0;background:" + c + ";cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}"
       + ".bub:focus-visible,.btn:focus-visible,.chip:focus-visible,.x:focus-visible{outline:3px solid #2FD16B;outline-offset:2px}"
-      + ".box{position:fixed;bottom:94px;" + side + ":22px;width:380px;height:min(640px,calc(100vh - 120px));background:#fff;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.22);display:flex;flex-direction:column;overflow:hidden;color:#10221D}"
+      + ".box{position:fixed;bottom:" + (buttonMode ? 22 : 94) + "px;" + side + ":22px;width:380px;height:min(640px,calc(100vh - 120px));background:#fff;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.22);display:flex;flex-direction:column;overflow:hidden;color:#10221D}"
       + ".box[hidden]{display:none}.hd{background:" + c + ";color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center}"
       + ".av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}"
       + ".tt{flex:1;min-width:0}.tt b{display:block;font-size:14.5px}.tt span{font-size:12px;opacity:.85}.x{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;padding:4px 6px}"
@@ -82,7 +91,12 @@
     lg.appendChild(document.createTextNode(" · Assistant propulsé par Bob · AgenC'AI"));
     box.appendChild(hd); box.appendChild(list); box.appendChild(form); box.appendChild(lg);
     shadow.appendChild(box); shadow.appendChild(bubble);
+    if (buttonMode) bubble.style.display = "none";
     bubble.addEventListener("click", function () { toggle(!open); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-bob-open]"), function (b) {
+      b.addEventListener("click", function () { opener = b; toggle(true); });
+    });
+    window.BobSite = { open: function () { toggle(true); } };
     x.addEventListener("click", function () { toggle(false); });
     form.addEventListener("submit", function (e) { e.preventDefault(); send(input.value); });
     box.addEventListener("keydown", function (e) { if (e.key === "Escape") toggle(false); });
@@ -96,7 +110,8 @@
       add("bob", cfg.greeting);
       if (store.get("started")) fetchNew(true);
     }
-    if (v) { setTimeout(function () { input.focus(); }, 50); poll(); } else { stopPoll(); bubble.focus(); }
+    if (v) { setTimeout(function () { input.focus(); }, 50); poll(); }
+    else { stopPoll(); (buttonMode && opener ? opener : bubble).focus(); }
   }
   function scroll() { list.scrollTop = list.scrollHeight; }
   function add(kind, text) {
@@ -149,7 +164,7 @@
     if (!text || busy) return;
     busy = true; sendBtn.disabled = true; input.value = ""; add("me", text); store.set("started", "1");
     var t = typing();
-    req("POST", "/messages", { visitor: visitor, text: text }).then(function (d) {
+    req("POST", "/messages", source ? { visitor: visitor, text: text, source: source } : { visitor: visitor, text: text }).then(function (d) {
       t.remove(); show(d.replies); if (d.form === "contact") contactForm();
       last = d.last_id || last; if (last) store.set("last", last); waiting = !!d.waiting_human; poll();
     }).catch(function (x) { t.remove(); add("bob", "Je n'arrive pas à répondre pour le moment. Réessayez dans un instant."); })

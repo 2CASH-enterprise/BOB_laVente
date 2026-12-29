@@ -11,6 +11,7 @@ class ConversationResponse(BaseModel):
     assigned_agent: UUID | None
     last_message_at: datetime | None
     channel: str = "WHATSAPP"  # lot 174 : WHATSAPP ou SITE
+    origin: str | None = None  # lot 175 : IMMO100 si la discussion du site vient de la fiche Immo100
 
     model_config = ConfigDict(from_attributes=True)
 

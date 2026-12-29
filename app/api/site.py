@@ -117,6 +117,7 @@ async def config(key: str, request: Request, db: AsyncSession = Depends(get_db))
 class MessageIn(BaseModel):
     visitor: str = Field(..., min_length=16, max_length=32)
     text: str = Field(..., min_length=1, max_length=site_chat.MAX_CHARS)
+    source: str | None = Field(None, max_length=12)  # lot 175 : « immo100 » depuis la fiche Immo100
 
 
 @router.post("/{key}/messages")
@@ -134,10 +135,11 @@ async def post_message(key: str, payload: MessageIn, request: Request, backgroun
             or not await limiter.is_allowed(f"site-ip:{ip}", site_chat.PER_IP_HOUR, 3600):
         return JSONResponse({"replies": [{"type": "text", "text": site_chat.LIMIT_TEXT}], "form": None,
                              "waiting_human": False}, headers=_cors(origin))
-    customer = await site_chat.visitor_customer(db, tenant, payload.visitor)
+    from_immo100 = payload.source == "immo100" and site_chat.host_of(origin) in ("immo100.fr", "www.immo100.fr")
+    customer = await site_chat.visitor_customer(db, tenant, payload.visitor, from_immo100=from_immo100)
     if customer is None:
         return _refuse(422, "Visiteur inconnu.", origin)
-    conversation = await site_chat.conversation_for(db, tenant, customer)
+    conversation = await site_chat.conversation_for(db, tenant, customer, from_immo100=from_immo100)
     await site_chat.mark_seen(db, widget, origin)
     out = await site_chat.handle(db, tenant, customer, conversation, text, llm_client)
     from app.services.email_service import send_email

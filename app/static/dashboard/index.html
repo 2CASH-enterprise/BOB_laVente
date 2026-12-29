@@ -5165,7 +5165,7 @@ async function loadConversations() {
   rows.innerHTML = conversations
     .map(
       (c) => `<tr class="clickable" onclick="openConversation(${jsArg(c.id)})">
-        <td data-label="Client">${c.channel === "SITE" ? '<span class="badge">Site</span> ' : ""}${c.customer_id.slice(0, 8)}…</td>
+        <td data-label="Client">${c.channel === "SITE" ? `<span class="badge">${c.origin === "IMMO100" ? "Site · fiche Immo100" : "Site"}</span> ` : ""}${c.customer_id.slice(0, 8)}…</td>
         <td data-label="Statut"><span class="badge ${c.status}">${STATUS_LABELS[c.status] || c.status}</span></td>
         <td data-label="Dernier message">${c.last_message_at ? new Date(c.last_message_at).toLocaleString() : "—"}</td>
       </tr>`

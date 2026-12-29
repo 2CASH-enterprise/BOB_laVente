@@ -110,13 +110,27 @@ async def live_widget(db, key: str):
     return widget, tenant
 
 
+async def immo100_key(db, tenant_id) -> str | None:
+    """Lot 175 — clé de la fenêtre pour le bouton « Discuter avec Bob » de la fiche Immo100 : seulement si l'agence a le
+    canal Site (compris, pas coupé) et n'est pas en pause. La fenêtre est créée au besoin (sans site autorisé à elle)."""
+    from app.models.tenant import Tenant
+    from app.services import bob_pause
+
+    tenant = await db.get(Tenant, tenant_id) if tenant_id else None
+    if tenant is None or not channels.enabled(tenant, "SITE") or bob_pause.is_paused(tenant):
+        return None
+    widget = await ensure_widget(db, tenant)
+    await db.commit()
+    return widget.key
+
+
 async def mark_seen(db, widget: SiteWidget, origin: str | None) -> None:
     host = host_of(origin)
     if host and host not in OWN_HOSTS:
         widget.seen_at, widget.seen_host = now_utc(), host[:120]
 
 
-async def visitor_customer(db, tenant, visitor: str, create: bool = True) -> Customer | None:
+async def visitor_customer(db, tenant, visitor: str, create: bool = True, from_immo100: bool = False) -> Customer | None:
     if not VISITOR_RE.match(visitor or ""):
         return None
     customer = (await db.execute(select(Customer).where(Customer.tenant_id == tenant.id, Customer.site_visitor == visitor)
@@ -124,13 +138,14 @@ async def visitor_customer(db, tenant, visitor: str, create: bool = True) -> Cus
     if customer is None and create:
         customer = Customer(tenant_id=tenant.id, whatsapp_number=f"{PREFIX}{visitor}"[:32], site_visitor=visitor,
                             country=getattr(tenant, "country", None), acquisition_source="SITE",
-                            acquisition_detail="Fenêtre de discussion du site")
+                            acquisition_detail="Fiche Immo100" if from_immo100 else "Fenêtre de discussion du site")
         db.add(customer)
         await db.flush()
     return customer
 
 
-async def conversation_for(db, tenant, customer: Customer, create: bool = True) -> Conversation | None:
+async def conversation_for(db, tenant, customer: Customer, create: bool = True,
+                           from_immo100: bool = False) -> Conversation | None:
     conv = (await db.execute(select(Conversation).where(
         Conversation.tenant_id == tenant.id, Conversation.customer_id == customer.id, Conversation.channel == "SITE",
         Conversation.status != ConversationStatus.CLOSED).order_by(Conversation.created_at.desc()))).scalars().first()
@@ -141,6 +156,10 @@ async def conversation_for(db, tenant, customer: Customer, create: bool = True) 
         # Le message d'accueil affiché par la fenêtre (Bob se présente comme une IA) : gardé dans la conversation.
         db.add(_stamp(Message(tenant_id=tenant.id, conversation_id=conv.id, sender=MessageSender.AI, message_type="site",
                        content=greeting(tenant), created_at=now_utc() - timedelta(seconds=1))))
+        if from_immo100:  # lot 175 : l'agence voit d'où vient la discussion (jamais montré au visiteur)
+            db.add(_stamp(Message(tenant_id=tenant.id, conversation_id=conv.id, sender=MessageSender.SYSTEM,
+                                  message_type="site_source", content="Discussion ouverte depuis la fiche Immo100 de l'agence.",
+                                  created_at=now_utc() - timedelta(milliseconds=500))))
         await db.flush()
     return conv
 
