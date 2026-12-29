@@ -19,6 +19,9 @@ class Customer(Base):
     )
 
     whatsapp_number: Mapped[str] = mapped_column(String(32), nullable=False)
+    # Lot 174 — visiteur de la fenêtre du site : jeton tiré au hasard par la fenêtre (gardé dans l'onglet, jamais un
+    # cookie). Tant qu'il n'a pas donné de numéro, whatsapp_number vaut « site:<jeton> » (jamais écrit sur WhatsApp).
+    site_visitor: Mapped[str | None] = mapped_column(String(40), index=True)
     first_name: Mapped[str | None] = mapped_column(String(255))
     last_name: Mapped[str | None] = mapped_column(String(255))
     email: Mapped[str | None] = mapped_column(String(255))

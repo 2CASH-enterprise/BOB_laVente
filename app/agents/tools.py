@@ -102,6 +102,7 @@ class ToolExecutor:
         self.customer_id = customer_id or conversation.customer_id
         self.product_repo = ProductRepository(db)
         self.complement_repo = ProductComplementRepository(db)
+        self.site_state: dict | None = None  # lot 174 : fenêtre du site
         self.handoff_requested: bool = False
         self.handoff_reason: str | None = None
         # Lot 13 : décision des règles de transmission pour CE message (None = pas de règle).
@@ -595,6 +596,16 @@ class ToolExecutor:
         allowed_kinds = appointment_kinds(self.business_type)  # lot 53 : selon le secteur
         if kind not in APPOINTMENT_KINDS or kind not in allowed_kinds:
             return {"error": "Type de rendez-vous invalide : " + ", ".join(allowed_kinds)}
+        if getattr(self.conversation, "channel", "WHATSAPP") == "SITE":
+            # Lot 174 — fenêtre du site : pas de rendez-vous sans prénom et moyen de joindre le client (formulaire).
+            from app.models.customer import Customer
+            from app.services import site_chat
+
+            customer = await self.db.get(Customer, self.customer_id)
+            if customer is not None and not site_chat.has_contact(customer):
+                if self.site_state is not None:
+                    self.site_state["contact_needed"] = True
+                return {"error": site_chat.NEED_CONTACT}
         party = _party(tool_input)
         if kind == "TABLE" and party is None:  # lot 106 : une table se réserve toujours pour un nombre de personnes
             return {"error": "Demande d'abord au client pour combien de personnes : rien n'a été enregistré."}

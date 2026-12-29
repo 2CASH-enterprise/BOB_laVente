@@ -81,6 +81,7 @@ TASK_LABELS = {
     "app.workers.immo100.import_task": "Immo100 : import des agences depuis Sirene (chaque mois)",  # lot 140
     "app.workers.immo100.contacts_task": "Immo100 : recherche des contacts des agences",  # lot 140
     "app.workers.voice.digest_task": "Bob au téléphone : récapitulatif des appels (12 h et 19 h) et effacement après 12 mois",  # lot 170
+    "app.workers.site.purge_task": "Bob sur votre site : effacement des conversations anonymes après 30 jours",  # lot 174
     "app.workers.immo100.campaigns_task": "Immo100 : e-mails des campagnes (mardi au jeudi, 9 h - 11 h)",  # lot 156
     "app.workers.immo100.purge_task": "Immo100 : demandes effacées après 6 mois",  # lot 140
     "app.workers.immo100.journal_task": "Immo100 : journal (brouillons, rappels, publication du mardi à 8 h)",  # lot 142

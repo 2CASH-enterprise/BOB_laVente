@@ -10,6 +10,7 @@ class ConversationResponse(BaseModel):
     status: str
     assigned_agent: UUID | None
     last_message_at: datetime | None
+    channel: str = "WHATSAPP"  # lot 174 : WHATSAPP ou SITE
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -227,6 +227,7 @@ async def generate_ai_reply_detailed(
     booking_outbox: list | None = None,
     message_outbox: list | None = None,
     change_outbox: list | None = None,
+    site_state: dict | None = None,
 ) -> tuple[str, str | None]:
     """
     Retourne le texte de la réponse de Bob. Ne lève jamais d'exception vers l'appelant :
@@ -259,6 +260,8 @@ async def generate_ai_reply_detailed(
                                     and getattr(m, "message_type", None) not in ("product_cards", "image")), None)
     if change_outbox is not None:
         executor.change_outbox = change_outbox  # lot 35 : rendez-vous déplacés ou annulés par le client
+    if site_state is not None:
+        executor.site_state = site_state  # lot 174 : fenêtre du site (coordonnées demandées par la fenêtre)
     tools = tools_for(business_type, TOOL_DEFINITIONS)
     # Lot 73 h — retour réel du 20/10 : Bob ne voyait pas les cartes déjà envoyées (traces cachées depuis le lot 76)
     # et disait « pas encore de photo » juste après. Il sait maintenant ce que le client a déjà vu.

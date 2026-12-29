@@ -1841,6 +1841,7 @@
     <section id="tab-bob" class="hidden">
       <template class="page-tip-src">La façon dont Bob vend : négociation, transmission à un humain, réponses aux objections et relances. Ce que Bob sait de votre boutique se règle dans la Base de connaissances.</template>
       <div id="bob-channels" style="margin-bottom: 16px;"></div>  <!-- lot 171 : « Mes canaux » -->
+      <div id="site-widget" style="margin-bottom: 16px;"></div>  <!-- lot 174 : installer Bob sur le site -->
       <p style="font-size: 13px; color: var(--muted); margin: 0 0 16px;">Activité : <strong id="business-type-label"></strong> <span style="font-size: 12px;">(pour la changer, contactez le support Bob)</span></p>
       <div style="display: flex; gap: 16px; flex-wrap: wrap;">
         <div class="card guided-card" style="max-width: 480px; flex: 1; min-width: 300px;" id="guided-flow-card">
@@ -3678,7 +3679,7 @@ function showTab(name) {
   if (name === "pige") showAssistant(assistantPane || "today");  // lots 81 et 146
   if (name === "telephone") showPhone(phonePane || "calls");  // lot 170
   if (name === "leads") loadLeads();  // lot 83
-  if (name === "bob") { loadChannels(); /* lot 171 */ if (currentBusinessType === "RESTAURANT") { loadFulfillment(); loadGuidedFlow(); } /* lot 106 : ni négociation, ni tutoiement ; lot 107 : boutons */ else if (!isRdvSector()) { loadNegotiationSettings(); loadAddressForm(); loadGuidedFlow(); loadFulfillment(); } if (isRdvSector()) loadGuidedFlow();  /* lots 96 à 98 : concession, agence, courtier */ if (currentBusinessType === "INSURANCE_BROKER") loadInsuranceProfile(); if (currentBusinessType === "REAL_ESTATE") loadRealEstateProfile(); if (currentBusinessType === "SOFTWARE") loadSoftwareProfile(); loadHandoffSettings(); loadStrategySettings(); loadFollowupSettings(); }
+  if (name === "bob") { loadChannels(); loadSiteWidget(); /* lots 171, 174 */ if (currentBusinessType === "RESTAURANT") { loadFulfillment(); loadGuidedFlow(); } /* lot 106 : ni négociation, ni tutoiement ; lot 107 : boutons */ else if (!isRdvSector()) { loadNegotiationSettings(); loadAddressForm(); loadGuidedFlow(); loadFulfillment(); } if (isRdvSector()) loadGuidedFlow();  /* lots 96 à 98 : concession, agence, courtier */ if (currentBusinessType === "INSURANCE_BROKER") loadInsuranceProfile(); if (currentBusinessType === "REAL_ESTATE") loadRealEstateProfile(); if (currentBusinessType === "SOFTWARE") loadSoftwareProfile(); loadHandoffSettings(); loadStrategySettings(); loadFollowupSettings(); }
   if (name === "quotes") loadQuotes(currentQuoteView);  // lot 53
   if (name === "contracts") loadContracts(currentContractView);  // lot 55
   if (name === "complaints") loadComplaints(currentComplaintView);  // lot 57
@@ -3708,7 +3709,7 @@ function applyChannels(list) {
   const tel = document.getElementById("nav-telephone");
   if (tel) tel.classList.toggle("channel-off", !hasChannel("PHONE"));
   const conv = document.querySelector('nav button[data-tab="conversations"]');
-  if (conv) conv.classList.toggle("channel-off", !hasChannel("WHATSAPP"));
+  if (conv) conv.classList.toggle("channel-off", !hasChannel("WHATSAPP") && !hasChannel("SITE"));  // lot 174 : le site aussi
   if (typeof renderImmoBob === "function") renderImmoBob();
 }
 
@@ -5164,7 +5165,7 @@ async function loadConversations() {
   rows.innerHTML = conversations
     .map(
       (c) => `<tr class="clickable" onclick="openConversation(${jsArg(c.id)})">
-        <td data-label="Client">${c.customer_id.slice(0, 8)}…</td>
+        <td data-label="Client">${c.channel === "SITE" ? '<span class="badge">Site</span> ' : ""}${c.customer_id.slice(0, 8)}…</td>
         <td data-label="Statut"><span class="badge ${c.status}">${STATUS_LABELS[c.status] || c.status}</span></td>
         <td data-label="Dernier message">${c.last_message_at ? new Date(c.last_message_at).toLocaleString() : "—"}</td>
       </tr>`
@@ -5529,7 +5530,9 @@ function renderReplyBox(c) {
   windowText.style.color = open ? "var(--muted)" : "var(--warning)";
   windowText.textContent = open
     ? `Réponse possible jusqu'au ${closesAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
-    : "Le client ne vous a pas écrit depuis plus de 20 h : la réponse est fermée pour éviter des frais WhatsApp. Elle se rouvrira dès qu'il vous réécrira.";
+    : c.channel === "SITE"
+      ? "Le visiteur du site ne vous a pas écrit depuis plus de 20 h : il ne verrait plus votre réponse. Contactez-le avec les coordonnées de sa fiche, s'il en a laissé."
+      : "Le client ne vous a pas écrit depuis plus de 20 h : la réponse est fermée pour éviter des frais WhatsApp. Elle se rouvrira dès qu'il vous réécrira.";
 }
 
 async function sendHumanReply() {
@@ -6066,6 +6069,7 @@ async function loadChannels() {
     let btn = "";
     if (c.state === "SOON" || c.state === "NOT_INCLUDED") btn = `<button class="action ${c.state === "SOON" ? "secondary" : ""}" onclick="requestChannel(${jsArg(c.code)})">${c.state === "SOON" ? "Être prévenu" : "Ajouter à mon abonnement"}</button>`;
     else if (c.code === "PHONE") btn = `<button class="action secondary" onclick="showTab('telephone')">Réglages</button>`;
+    else if (c.code === "SITE" && c.state === "ON") btn = `<button class="action" onclick="document.getElementById('site-widget').scrollIntoView({ behavior: 'smooth' })">Installer</button><button class="action secondary" onclick="toggleChannel('SITE', false)">Couper</button>`;
     else if (c.togglable) btn = `<button class="action secondary" onclick="toggleChannel(${jsArg(c.code)}, ${jsArg(c.state !== "ON")})">${c.state === "ON" ? "Couper" : "Activer"}</button>`;
     return `<div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border);"><div style="flex: 1;"><b>${esc(c.label)}</b><div class="muted" style="font-size: 13px;">${esc(c.description)}</div></div>${phoneTag(label, tone)}${btn}</div>`;
   }).join("");
@@ -6073,7 +6077,10 @@ async function loadChannels() {
 }
 async function toggleChannel(code, on) {
   on = on === true || on === "true";
-  if (!on && !(await bobDialog({ title: "Couper Bob sur WhatsApp ?", message: "Les messages de vos clients arriveront toujours dans Conversations, mais Bob n'y répondra plus. Vous pourrez le réactiver ici.", confirmLabel: "Couper", danger: true }))) return;
+  const offText = code === "SITE"
+    ? { title: "Couper Bob sur votre site ?", message: "La fenêtre de discussion disparaît de votre site. Vous pourrez la réactiver ici, sans recoller le code." }
+    : { title: "Couper Bob sur WhatsApp ?", message: "Les messages de vos clients arriveront toujours dans Conversations, mais Bob n'y répondra plus. Vous pourrez le réactiver ici." };
+  if (!on && !(await bobDialog({ ...offText, confirmLabel: "Couper", danger: true }))) return;
   try { await api(`/api/v1/tenants/me/channels/${encodeURIComponent(code)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) }); toast(on ? "Canal activé." : "Canal coupé."); loadChannels(); }
   catch (e) { toast(e.message, "error"); }
 }
@@ -6092,6 +6099,47 @@ async function loadCustomerCalls(id) {
     const when = x.started_at ? new Date(x.started_at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
     return `<div style="display: grid; grid-template-columns: 150px 170px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px;"><span>${esc(when)}</span><span>${phoneTag(x.outcome_label, PHONE_TONES[x.outcome] || "muted")}</span><span>${esc(x.summary || "")}</span></div>`;
   }).join("")}<p class="muted" style="font-size: 12px; margin: 8px 0 0;">Les transcriptions sont dans « Bob au téléphone ». Bob sur WhatsApp connaît le résumé du dernier appel.</p></div>`;
+}
+
+// --- Lot 174 : « Installer Bob sur votre site » -------------------------------------------------------------------
+let siteWidget = null;
+async function loadSiteWidget() {
+  const box = document.getElementById("site-widget");
+  if (!box) return;
+  try { siteWidget = await api("/api/v1/tenants/me/site-widget"); } catch (e) { box.innerHTML = ""; return; }
+  const w = siteWidget;
+  if (!w.included) { box.innerHTML = ""; return; }
+  const seen = w.seen_at ? `vue sur ${esc(w.seen_host)} le ${esc(new Date(w.seen_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}` : "pas encore vue sur votre site";
+  box.innerHTML = `<div class="card" style="max-width: 880px;"><h3 style="margin: 0;">Installer Bob sur votre site</h3>
+    <p class="muted" style="font-size: 13.5px; margin: 4px 0 12px;">Collez cette ligne juste avant &lt;/body&gt; sur toutes les pages de votre site, ou envoyez-la à la personne qui s'en occupe.${w.enabled ? "" : " <strong>Le canal est coupé : la fenêtre ne s'affiche pas.</strong>"}</p>
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;"><code id="site-snippet" style="flex: 1; min-width: 260px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; word-break: break-all;">${esc(w.snippet)}</code>
+      <button class="action" onclick="copyText(siteWidget.snippet, 'Code')">Copier</button><button class="action secondary" onclick="sendSiteSnippet()">Envoyer par e-mail</button></div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 14px;">
+      <label style="font-size: 13px;">Sites autorisés<input id="site-origins" class="input" value="${esc((w.origins || []).join(", "))}" placeholder="lumiere-immo.fr, www.lumiere-immo.fr"></label>
+      <label style="font-size: 13px;">Couleur de la fenêtre<input id="site-color" class="input" type="color" value="${esc(w.color)}"></label>
+      <label style="font-size: 13px;">Position<select id="site-position" class="input"><option value="RIGHT" ${w.position === "RIGHT" ? "selected" : ""}>En bas à droite</option><option value="LEFT" ${w.position === "LEFT" ? "selected" : ""}>En bas à gauche</option></select></label></div>
+    <div style="display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap;"><button class="action" onclick="saveSiteWidget()">Enregistrer</button><button class="action secondary" onclick="trySiteWidget()">Essayer la fenêtre ici</button><span class="muted" style="font-size: 13px;">État : ${seen}</span></div>
+    <p class="muted" style="font-size: 12.5px; margin: 12px 0 0; line-height: 1.5;">La fenêtre ne s'ouvre que sur les sites autorisés. Elle ne dépose aucun cookie. Les conversations arrivent dans Conversations, avec la mention « Site », et rejoignent la fiche du client s'il vous a déjà écrit sur WhatsApp ou appelé.</p></div>`;
+}
+async function saveSiteWidget() {
+  const origins = document.getElementById("site-origins").value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+  const body = { origins, color: document.getElementById("site-color").value, position: document.getElementById("site-position").value };
+  try { siteWidget = await api("/api/v1/tenants/me/site-widget", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); toast("Réglages enregistrés."); loadSiteWidget(); }
+  catch (e) { toast(e.message, "error"); }
+}
+async function sendSiteSnippet() {
+  const r = await bobDialog({ title: "Envoyer le code par e-mail", message: "À la personne qui s'occupe de votre site.", fields: [{ name: "email", type: "email", label: "Adresse e-mail" }], confirmLabel: "Envoyer" });
+  if (!r || !r.email) return;
+  try { const x = await api("/api/v1/tenants/me/site-widget/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: r.email }) }); toast(x.message); }
+  catch (e) { toast(e.message, "error"); }
+}
+function trySiteWidget() {
+  if (!siteWidget || window.__bobSite) { toast("La fenêtre est déjà ouverte en bas de la page."); return; }
+  const s = document.createElement("script");
+  s.src = API_BASE + "/api/v1/site/bob.js";  // même adresse que l'espace (règles de sécurité de la page)
+  s.setAttribute("data-agence", siteWidget.key);
+  document.body.appendChild(s);
+  toast("La fenêtre apparaît en bas de la page : c'est ce que verront vos visiteurs.");
 }
 
 function showAssistant(name) {

@@ -14,10 +14,10 @@ CHANNELS = {
     "SITE": ("Bob sur votre site", "Fenêtre de discussion sur le site de l'agence"),
     "RCS": ("Bob en RCS", "Messages enrichis sur les téléphones Android"),
 }
-LIVE = ("WHATSAPP", "PHONE")  # disponibles aujourd'hui ; SITE et RCS : « bientôt »
+LIVE = ("WHATSAPP", "PHONE", "SITE")  # disponibles aujourd'hui (SITE : lot 174) ; RCS : « bientôt »
 PLANS = {"MULTI": "Bob multicanal", "WHATSAPP": "Bob sur WhatsApp seul", "PHONE": "Bob au téléphone seul",
          "SITE": "Bob sur votre site seul", "RCS": "Bob en RCS seul"}
-TOGGLABLE = ("WHATSAPP",)
+TOGGLABLE = ("WHATSAPP", "SITE")
 
 
 def plan(tenant) -> str:
@@ -39,7 +39,8 @@ def plan_label(tenant) -> str:
     p = plan(tenant)
     if p != "MULTI":
         return PLANS[p]
-    live = " + ".join({"WHATSAPP": "WhatsApp", "PHONE": "téléphone"}[c] for c in LIVE)
+    names = [{"WHATSAPP": "WhatsApp", "PHONE": "téléphone", "SITE": "site"}[c] for c in LIVE]
+    live = ", ".join(names[:-1]) + " et " + names[-1] if len(names) > 1 else names[0]
     return f"Bob multicanal ({live})"
 
 

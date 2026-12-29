@@ -64,6 +64,7 @@ from app.api.superadmin.immo100 import router as superadmin_immo100_router  # lo
 from app.api.superadmin.immo100_calls import router as superadmin_immo100_calls_router  # lot 163
 from app.api.voice import admin as voice_admin_router, router as voice_router, space as voice_space_router  # lot 170
 from app.api.channels import router as channels_router  # lot 171
+from app.api.site import router as site_router, space as site_space_router  # lot 174
 from app.api.immo100_space import router as immo100_space_router  # lot 141
 from app.api.espace import events_router as espace_events_router  # lot 153
 from app.api.espace import router as espace_router  # lot 152
@@ -193,6 +194,8 @@ app.include_router(voice_router)  # lot 170 : Bob au téléphone (CallBoxAI)
 app.include_router(voice_space_router)
 app.include_router(voice_admin_router)
 app.include_router(channels_router)  # lot 171 : canaux de Bob
+app.include_router(site_router)  # lot 174 : Bob sur le site de l'agence
+app.include_router(site_space_router)
 app.include_router(immo100_space_router)  # lot 141
 app.include_router(espace_router)  # lot 152
 app.include_router(espace_events_router)  # lot 153

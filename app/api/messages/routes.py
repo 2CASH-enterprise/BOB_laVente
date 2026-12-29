@@ -63,6 +63,23 @@ async def send_message(
             detail="Prenez d'abord le contrôle de la conversation : Bob y répond encore.",
         )
 
+    if getattr(conversation, "channel", "WHATSAPP") == "SITE":
+        # Lot 174 — fenêtre du site : le message est gardé ici et la fenêtre du visiteur le récupère (pas de WhatsApp).
+        try:
+            await check_and_log_outbound(db, tenant_id=current_user.tenant_id, requested_by=str(current_user.user_id),
+                                         permission=permission, human_in_control=human_in_control)
+        except OutboundDenied as exc:
+            await db.commit()
+            raise HTTPException(status_code=exc.http_status, detail=exc.reason) from exc
+        message = Message(tenant_id=current_user.tenant_id, conversation_id=conversation.id, sender=MessageSender.HUMAN,
+                          message_type="text", content=body, message_metadata={"sent_by": str(current_user.user_id),
+                                                                               "channel": "SITE"},
+                          created_at=datetime.now(timezone.utc))
+        db.add(message)
+        conversation.last_message_at = datetime.now(timezone.utc)
+        await db.commit()
+        return SendMessageResponse(status="sent", message_id=message.id)
+
     try:
         await ensure_reply_window_open(db, conversation)
     except HumanReplyError as exc:

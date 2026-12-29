@@ -94,3 +94,4 @@ from app.models.immo100 import AgencyCall, AgencyQrCode, AgencyQrScan, Directory
 from app.services import naomy_bridge as _naomy_bridge  # noqa: F401,E402 — lot 89 : événements Naomy détectés à chaque enregistrement
 from app.models.assistant import RelanceItem, Valuation  # noqa: F401 — lot 146
 from app.models.phone_agent import CallboxExchange, PhoneAgent, PhoneCall  # noqa: F401  (lots 170, 171)
+from app.models.site_widget import SiteWidget  # noqa: F401  (lot 174)

@@ -76,7 +76,7 @@ async def list_customers_with_summary(db: AsyncSession, tenant_id) -> list[dict]
             {
                 "id": customer.id,
                 "display_name": _display_name(customer),
-                "whatsapp_number": customer.whatsapp_number,
+                "whatsapp_number": "" if (customer.whatsapp_number or "").startswith("site:") else customer.whatsapp_number,
                 "acquisition_source": customer.acquisition_source,
                 "acquisition_channel": channel,
                 "acquisition_channel_label": channel_label,
@@ -119,7 +119,7 @@ async def get_customer_detail(db: AsyncSession, tenant_id, customer_id) -> dict 
         "display_name": _display_name(customer),
         "first_name": customer.first_name,
         "last_name": customer.last_name,
-        "whatsapp_number": customer.whatsapp_number,
+        "whatsapp_number": "" if (customer.whatsapp_number or "").startswith("site:") else customer.whatsapp_number,
         "email": customer.email,
         "email_source": customer.email_source,
         "email_collected_at": customer.email_collected_at,
@@ -149,6 +149,8 @@ async def get_customer_detail(db: AsyncSession, tenant_id, customer_id) -> dict 
 def _display_name(customer: Customer) -> str:
     if customer.first_name or customer.last_name:
         return f"{customer.first_name or ''} {customer.last_name or ''}".strip()
+    if (customer.whatsapp_number or "").startswith("site:"):
+        return "Visiteur du site"  # lot 174
     return customer.whatsapp_number
 
 

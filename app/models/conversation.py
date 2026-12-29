@@ -45,6 +45,8 @@ class Conversation(Base):
     # client réécrit 2 h après (app/services/coexistence.py). Remise à vide quand Bob reprend.
     phone_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    # Lot 174 — canal de la conversation : WHATSAPP (par défaut) ou SITE (fenêtre de discussion du site de l'agence).
+    channel: Mapped[str] = mapped_column(String(12), nullable=False, default="WHATSAPP", server_default="WHATSAPP")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

@@ -39,6 +39,7 @@ TASK_MODULES = [
     "app.workers.demo_purge",  # lot 73
     "app.workers.trainings",  # lot 139
     "app.workers.voice",  # lot 170
+    "app.workers.site",  # lot 174
     "app.workers.immo100",  # lot 140
     "app.workers.positions",  # lot 113
     "app.workers.photo_studio",  # lot 87
@@ -154,6 +155,10 @@ celery_app.conf.beat_schedule = {
     "immo100-import": {
         "task": "app.workers.immo100.import_task",
         "schedule": crontab(day_of_month=2, hour=3, minute=10),
+    },
+    "site-purge": {  # lot 174 : conversations anonymes de la fenêtre du site, effacées après 30 jours
+        "task": "app.workers.site.purge_task",
+        "schedule": crontab(minute=40, hour=3),
     },
     "voice-digest": {  # lot 170 : récapitulatif des appels à 12 h et 19 h (heure de Paris), contrôlé dans la tâche
         "task": "app.workers.voice.digest_task",

@@ -317,6 +317,9 @@ class WhatsAppClient:
         return await self._post("/messages", payload)
 
     async def _post(self, path: str, payload: dict) -> dict:
+        if str(payload.get("to") or "").startswith("site:"):
+            # Lot 174 — visiteur de la fenêtre du site sans numéro : jamais rien sur WhatsApp (verrou unique).
+            raise WhatsAppSendError(400, "client de la fenêtre du site, sans numéro WhatsApp")
         headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.post(f"{self.base_url}{path}", json=payload, headers=headers)

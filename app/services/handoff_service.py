@@ -38,7 +38,9 @@ def history_since_last_transfer(history: list[Message]) -> list[Message]:
 
 def customer_display_name(customer: Customer) -> str:
     full_name = " ".join(part for part in (customer.first_name, customer.last_name) if part)
-    number = f"+{customer.whatsapp_number}" if customer.whatsapp_number else ""
+    number = f"+{customer.whatsapp_number}" if customer.whatsapp_number and not customer.whatsapp_number.startswith("site:") else ""
+    if not full_name and not number and (customer.whatsapp_number or "").startswith("site:"):
+        return "Visiteur du site"  # lot 174
     if full_name and number:
         return f"{full_name} ({number})"
     return full_name or number or "Client"

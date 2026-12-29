@@ -35,19 +35,19 @@ def test_multichannel_by_default_and_single_channel_plans():
     t = Tenant(name="A", country="FR")
     assert channels.plan(t) == "MULTI" and channels.included(t) == {"WHATSAPP", "PHONE", "SITE", "RCS"}
     assert channels.enabled(t, "WHATSAPP") and channels.enabled(t, "PHONE")
-    assert not channels.enabled(t, "SITE") and not channels.enabled(t, "RCS")  # bientôt
-    assert channels.plan_label(t) == "Bob multicanal (WhatsApp + téléphone)"
+    assert channels.enabled(t, "SITE") and not channels.enabled(t, "RCS")  # lot 174 : le site est disponible ; RCS bientôt
+    assert channels.plan_label(t) == "Bob multicanal (WhatsApp, téléphone et site)"
     phone = _t("PHONE")
     assert channels.enabled(phone, "PHONE") and not channels.enabled(phone, "WHATSAPP")
     assert channels.plan_label(phone) == "Bob au téléphone seul"
     assert not channels.enabled(_t("MULTI", ["WHATSAPP"]), "WHATSAPP") and channels.enabled(_t("MULTI", ["WHATSAPP"]), "PHONE")
     assert channels.plan(_t("BIDON")) == "MULTI"
     v = channels.view(_t("WHATSAPP"), phone_active=False)
-    assert {r["code"]: r["state"] for r in v["channels"]} == {"WHATSAPP": "ON", "PHONE": "NOT_INCLUDED", "SITE": "SOON", "RCS": "SOON"}
+    assert {r["code"]: r["state"] for r in v["channels"]} == {"WHATSAPP": "ON", "PHONE": "NOT_INCLUDED", "SITE": "NOT_INCLUDED", "RCS": "SOON"}
     v = channels.view(_t("MULTI", ["WHATSAPP"]), phone_active=True)
     assert {r["code"]: r["state"] for r in v["channels"]}["WHATSAPP"] == "OFF"
     assert {r["code"]: r["state"] for r in v["channels"]}["PHONE"] == "ON"
-    assert [r["code"] for r in v["channels"] if r["togglable"]] == ["WHATSAPP"]
+    assert [r["code"] for r in v["channels"] if r["togglable"]] == ["WHATSAPP", "SITE"]
 
 
 @pytest.mark.asyncio
@@ -57,19 +57,19 @@ async def test_my_channels_toggle_and_requests(client, db_session, mails):
     v = (await client.get("/api/v1/tenants/me/channels", headers=h)).json()
     assert v["plan"] == "MULTI" and {r["code"]: r["state"] for r in v["channels"]}["PHONE"] == "ON"
     me = (await client.get("/api/v1/tenants/me", headers=h)).json()
-    assert me["channels"] == ["PHONE", "WHATSAPP"]
+    assert me["channels"] == ["PHONE", "SITE", "WHATSAPP"]
     off = await client.put("/api/v1/tenants/me/channels/WHATSAPP", headers=h, json={"on": False})
     assert off.status_code == 200 and {r["code"]: r["state"] for r in off.json()["channels"]}["WHATSAPP"] == "OFF"
     await db_session.refresh(agency)
     assert agency.channels_off == ["WHATSAPP"]
     # coupé ≠ non compris : les messages arrivent toujours dans Conversations, l'onglet reste visible
-    assert (await client.get("/api/v1/tenants/me", headers=h)).json()["channels"] == ["PHONE", "WHATSAPP"]
+    assert (await client.get("/api/v1/tenants/me", headers=h)).json()["channels"] == ["PHONE", "SITE", "WHATSAPP"]
     on = await client.put("/api/v1/tenants/me/channels/WHATSAPP", headers=h, json={"on": True})
     assert {r["code"]: r["state"] for r in on.json()["channels"]}["WHATSAPP"] == "ON"
     assert (await client.put("/api/v1/tenants/me/channels/PHONE", headers=h, json={"on": False})).status_code == 422
     assert (await client.post("/api/v1/tenants/me/channels/request", headers=h, json={"channel": "WHATSAPP"})).status_code == 409
-    soon = await client.post("/api/v1/tenants/me/channels/request", headers=h, json={"channel": "SITE"})
-    assert soon.status_code == 200 and "prévenu" in mails[-1]["subject"] and "Bob sur votre site" in mails[-1]["subject"]
+    soon = await client.post("/api/v1/tenants/me/channels/request", headers=h, json={"channel": "RCS"})
+    assert soon.status_code == 200 and "prévenu" in mails[-1]["subject"] and "Bob en RCS" in mails[-1]["subject"]
     assert (await client.post("/api/v1/tenants/me/channels/request", headers=h, json={"channel": "FAX"})).status_code == 422
     agency.bob_plan = "PHONE"
     await db_session.commit()

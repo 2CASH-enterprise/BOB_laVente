@@ -95,7 +95,7 @@ def test_privacy_policies_describe_cookies_and_storage():
     for must in ("Cookies et stockage dans le navigateur", "ni pixel de réseau social",
                  "aucune donnée n'est envoyée à Google ou à un autre tiers", "15 jours après votre dernière visite",
                  "l'accès à une démonstration sur invitation (30 jours)", "Ces éléments ne demandent pas votre accord",
-                 "Cookies and browser storage", "no data is sent to Google", "Dernière mise à jour : 28 décembre 2026"):
+                 "Cookies and browser storage", "no data is sent to Google", "Dernière mise à jour : 29 décembre 2026"):
         assert must in page, must
     assert "reconnaissance d'un professionnel arrivé par une invitation personnelle" not in page
     assert "### Cookies et stockage dans le navigateur" in immo100_legal.PRIVACY

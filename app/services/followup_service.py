@@ -45,6 +45,7 @@ async def find_eligible_conversations(
     stmt = select(Conversation).where(
         Conversation.tenant_id == tenant_id,
         Conversation.status == ConversationStatus.ACTIVE,
+        Conversation.channel != "SITE",  # lot 174 : jamais de relance WhatsApp pour une conversation du site
         Conversation.last_message_at.is_not(None),
         # Lot 50 — jamais de relance pour une vieille conversation (activation des relances, reprise…).
         Conversation.last_message_at >= now - FOLLOWUP_MAX_AGE,
