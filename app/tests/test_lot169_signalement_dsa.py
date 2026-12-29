@@ -177,6 +177,6 @@ def test_superadmin_screen():
     from pathlib import Path
 
     html = (Path(__file__).resolve().parents[1] / "static" / "superadmin" / "index.html").read_text(encoding="utf-8")
-    for must in ("function immoIllegalRow(x)", "Enregistrer la décision", "immoDecide(${jsArg(x.id)})",
+    for must in ("function immoIllegalRow(x)", "Enregistrer la décision", "immoReportDecide(${jsArg(x.id)})",
                  "/decision`", "Fondement : loi ou article des CGU d'Immo100", "x.agency ? x.agency.name"):
         assert must in html, must

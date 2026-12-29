@@ -2015,7 +2015,7 @@ function immoIllegalRow(x) {
         <textarea id="dec-reason-${esc(x.id)}" rows="2" maxlength="2000" placeholder="Motif de la décision (envoyé à l'auteur du signalement)"></textarea>
         <input id="dec-target-${esc(x.id)}" maxlength="2000" placeholder="Contenu retiré ou corrigé (si retrait ou correction)">
         <input id="dec-basis-${esc(x.id)}" maxlength="300" placeholder="Fondement : loi ou article des CGU d'Immo100 (si retrait ou correction)">
-        <div><button class="btn primary small-btn" onclick="immoDecide(${jsArg(x.id)})">Enregistrer la décision</button></div>
+        <div><button class="btn primary small-btn" onclick="immoReportDecide(${jsArg(x.id)})">Enregistrer la décision</button></div>
       </div>`;
   return `<div class="prereg-row">
       <div class="prereg-row-head"><div><strong>${esc(x.kind_label)}</strong> · ${esc(x.reference || "")}${x.agency ? " · " + esc(x.agency.name) : ""}
@@ -2029,7 +2029,7 @@ function immoIllegalRow(x) {
     </div>`;
 }
 
-async function immoDecide(id) {
+async function immoReportDecide(id) {  // lot 173 b : nom propre (il masquait immoDecide des adresses e-mail)
   const value = (k) => (document.getElementById(`${k}-${id}`) || {}).value || "";
   const body = { decision: value("dec"), reason: value("dec-reason"), target: value("dec-target"), basis: value("dec-basis") };
   try {

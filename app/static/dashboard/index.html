@@ -6109,7 +6109,7 @@ function showAssistant(name) {
   else if (name === "avis") loadValuations();
 }
 
-function todoAction(mission, appointmentId) {
+function asTodoAction(mission, appointmentId) {  // lot 173 b : nom propre (il masquait todoAction de l'accueil)
   if (appointmentId) newValuation(appointmentId);
   else showAssistant(AS_PANE_OF[mission] || "today");
 }
@@ -6130,7 +6130,7 @@ async function loadAssistantToday() {
       <span><button class="action secondary" onclick="showAssistant(${jsArg(pane)})">${label}</button></span></div>`;
   const p = t.pige;
   const todo = t.todo.length ? t.todo.map((i) => `<div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13px;">
-      <button class="action ${i.action === "Appeler" || i.action === "Valider" ? "" : "secondary"}" style="min-width: 92px;" onclick="todoAction(${jsArg(i.mission)}, ${jsArg(i.appointment_id || "")})">${esc(i.action)}</button>
+      <button class="action ${i.action === "Appeler" || i.action === "Valider" ? "" : "secondary"}" style="min-width: 92px;" onclick="asTodoAction(${jsArg(i.mission)}, ${jsArg(i.appointment_id || "")})">${esc(i.action)}</button>
       <span style="flex: 1;">${esc(i.text)}</span>
       ${i.tone ? `<span class="pill ${AS_TONES[i.tone]}" style="height: 22px; font-size: 11px;">${i.tone === "CHAUD" ? "Chaud" : "Tiède"}</span>` : ""}
       <span style="color: var(--muted); font-size: 12px; min-width: 130px; text-align: right;">${esc(AS_MISSIONS[i.mission])}</span></div>`).join("")
@@ -7064,14 +7064,7 @@ function widgetSnippet(cp) {
   return `<script src="${publicUrl("/widget.js")}" data-bob-widget="${cp.code}" async><\/script>`;
 }
 
-function copyText(text, label) {
-  navigator.clipboard.writeText(text).then(
-    () => toast(label + " copié."),
-    () => bobDialog({ title: "Copiez manuellement", message: "La copie automatique n'est pas permise ici : sélectionnez le texte puis copiez-le.",
-                      fields: [{ name: "text", type: "textarea", label: label, value: text, readonly: true, rows: 4 }],
-                      confirmLabel: "Fermer", alertOnly: true })
-  );
-}
+// Lot 173 b : copyText est défini plus bas (une seule définition).
 
 async function loadContactPoints() {
   const list = document.getElementById("cp-list");
@@ -8718,7 +8711,7 @@ async function copyText(text, done) {
     try { document.execCommand("copy"); } catch (err) { /* rien */ }
     area.remove();
   }
-  toast(done || "Copié.");
+  toast(!done ? "Copié." : /[.!]$/.test(done) ? done : `${done} copié.`);  // « Lien » → « Lien copié. »
 }
 
 async function saveKitGreeting() {
