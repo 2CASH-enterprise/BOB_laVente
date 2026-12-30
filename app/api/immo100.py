@@ -157,6 +157,39 @@ async def place(slug: str, request: Request, db: AsyncSession = Depends(get_db))
                                   pages=pages_count, zone_counts=await immo100.counts_by_zone(db), prices=prices))
 
 
+@router.get("/immo100/prix-m2/", response_class=HTMLResponse, include_in_schema=False)
+async def prices_index(request: Request, db: AsyncSession = Depends(get_db)):
+    """Lot 181 — prix au m² (DVF) de toutes les villes."""
+    from app.services import immo100_price_pages as price_pages, immo100_prices
+
+    if moved := _moved(request):
+        return moved
+    cities = [d for d in [await immo100_prices.city_data(db, c) for c in CITIES] if d]
+    return _html(price_pages.index_page(cities))
+
+
+@router.get("/immo100/prix-m2/{slug}/", response_class=HTMLResponse, include_in_schema=False)
+async def prices_place(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
+    """Lot 181 — prix au m² d'une ville (tableau des quartiers) ou d'un quartier."""
+    from app.services import immo100_journal, immo100_price_pages as price_pages, immo100_prices
+
+    if moved := _moved(request):
+        return moved
+    zone = all_zones().get(slug)
+    city = zone["city"] if zone else (slug if slug in CITIES else None)
+    if city is None:
+        return _html(pages.message_page("Page introuvable", "Cette ville n'est pas encore dans l'annuaire Immo100."), 404)
+    data = await immo100_prices.city_data(db, city)
+    if data is None:
+        return _html(pages.message_page("Prix en cours de chargement",
+                                        "Les ventes publiées par l'État sont en cours de chargement. Revenez dans quelques heures."), 503)
+    if zone is None:
+        return _html(price_pages.city_page(data))
+    agencies = [a for a in immo100.ranked(await immo100.agencies_of(db, city=city, zone=slug)) if not immo100.is_test(a)]
+    articles = [a for a in await immo100_journal.published(db, limit=40) if a.zone == slug]
+    return _html(price_pages.zone_page(zone, data, agencies, articles))
+
+
 @router.get("/immo100/agence/{slug}/", response_class=HTMLResponse, include_in_schema=False)
 async def agency(slug: str, request: Request, db: AsyncSession = Depends(get_db)):
     if moved := _moved(request):

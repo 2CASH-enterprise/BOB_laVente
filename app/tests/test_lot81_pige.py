@@ -133,7 +133,7 @@ async def test_dvf_loading_and_comparison(db_session):
     assert await dvf.compare(db_session, "APPARTEMENT", "69008", 68, 245000) == {
         "status": "PENDING", "message": "Ventes du département 69 en cours de chargement (sous 24 h)."}
     assert await dvf.load_department(db_session, "69", NOW, fetch) == 9
-    assert asked[0] == "https://files.data.gouv.fr/geo-dvf/latest/csv/2026/departements/69.csv.gz" and len(asked) == 4
+    assert asked[0] == "https://files.data.gouv.fr/geo-dvf/latest/csv/2026/departements/69.csv.gz" and len(asked) == 6  # lot 181 : 5 ans
     row = await db_session.get(DvfDepartment, "69")
     assert row.sales == 9 and row.years == "2025" and row.error is None
     result = await dvf.compare(db_session, "APPARTEMENT", "69008", 68, 245000)
@@ -147,7 +147,7 @@ async def test_dvf_loading_and_comparison(db_session):
     # Rechargement : les anciennes ventes du département sont remplacées, jamais doublées.
     await dvf.load_department(db_session, "69", NOW, fetch)
     assert len((await db_session.execute(select(DvfSale))).scalars().all()) == 9
-    assert not await dvf.needs_loading(db_session, "69", NOW + timedelta(days=100))
+    assert not await dvf.needs_loading(db_session, "69", NOW + timedelta(days=20))  # lot 181 : vérifié chaque mois
     assert await dvf.needs_loading(db_session, "69", NOW + timedelta(days=200))
 
     async def broken(url):

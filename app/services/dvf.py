@@ -24,10 +24,12 @@ from app.models.pige import DvfDepartment, DvfSale
 logger = logging.getLogger(__name__)
 
 TYPES = {"Appartement": "APPARTEMENT", "Maison": "MAISON"}
-YEARS_BACK = 3
+YEARS_BACK = 5  # lot 181 : 5 ans pour l'évolution des pages « Prix au m² » (la pige garde 3 ans)
+COMPARE_YEARS = 3
 MIN_SALES = 5
 SURFACE_MARGIN = 0.30
-REFRESH_AFTER = timedelta(days=180)
+REFRESH_AFTER = timedelta(days=30)  # lot 181 : vérifié chaque mois (publications d'avril et d'octobre)
+MIN_KEEP_RATIO = 0.5  # nouvelles ventes < moitié des anciennes : on garde les anciennes et on prévient
 SOURCE_NOTE = "Ventes réelles publiées par l'État (DVF), avec plusieurs mois de retard."
 
 
@@ -117,11 +119,28 @@ async def load_department(db, department: str, now: datetime | None = None, fetc
         await db.commit()
         logger.warning("Ventes DVF non chargées (département %s)", department)
         return 0
+    if row.sales and len(sales) < row.sales * MIN_KEEP_RATIO and len(years) <= len((row.years or "").split(", ")):
+        # Lot 181 : fichier incomplet ou changé : on garde les chiffres publiés et on prévient Thérèse.
+        row.error = f"Nouvelles ventes incohérentes ({len(sales)} contre {row.sales}) : anciennes ventes gardées"[:300]
+        await db.commit()
+        _warn(department, len(sales), row.sales)
+        return 0
     await db.execute(delete(DvfSale).where(DvfSale.department == department))
     db.add_all(DvfSale(**s) for s in sales)
     row.loaded_at, row.sales, row.years, row.error = now, len(sales), ", ".join(sorted(years)) or None, None
     await db.commit()
     return len(sales)
+
+
+def _warn(department: str, new: int, old: int) -> None:
+    from app.core.config import get_settings
+    from app.services.email_service import send_email
+
+    logger.warning("Ventes DVF incohérentes (département %s) : %s contre %s, anciennes gardées", department, new, old)
+    send_email(to=get_settings().immo100_notify_email, subject=f"Ventes DVF du département {department} non mises à jour",
+               body=(f"Bonjour,\n\nLe nouveau chargement des ventes DVF du département {department} donne {new} ventes, "
+                     f"contre {old} jusqu'ici. Par prudence, les anciennes ventes restent en ligne (pages « Prix au m² », "
+                     f"quartiers, pige). Un nouvel essai aura lieu dans un mois ; s'il se répète, regardons ensemble.\n\nBob"))
 
 
 async def needs_loading(db, department: str, now: datetime | None = None) -> bool:
@@ -145,6 +164,9 @@ async def compare(db, property_type: str | None, postal_code: str | None, surfac
     rows = (await db.execute(select(DvfSale.price, DvfSale.surface, DvfSale.sold_on).where(
         DvfSale.department == department, DvfSale.postal_code == postal_code,
         DvfSale.property_type == property_type))).all()
+    if rows:  # lot 181 : la pige compare toujours aux 3 dernières années (5 ans chargés pour les pages de prix)
+        latest = max(r.sold_on for r in rows)
+        rows = [r for r in rows if r.sold_on >= latest - timedelta(days=365 * COMPARE_YEARS)]
     close = [r for r in rows if abs(r.surface - surface) <= surface * SURFACE_MARGIN]
     pool, scope = (close, "même type, surface proche") if len(close) >= MIN_SALES else (rows, "même type")
     if len(pool) < MIN_SALES:

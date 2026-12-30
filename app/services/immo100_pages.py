@@ -306,7 +306,8 @@ def header(dark: bool = False) -> str:
             f'</span></a><button class="menu-btn" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-nav">'
             f'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/>'
             f'<circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></button>'
-            f'<nav id="menu-nav" aria-label="Navigation principale">{links}<a class="opt" href="{e(immo100.url("journal/"))}">Le journal</a>'
+            f'<nav id="menu-nav" aria-label="Navigation principale">{links}<a class="opt" href="{e(immo100.url("prix-m2/"))}">Prix au m²</a>'
+            f'<a class="opt" href="{e(immo100.url("journal/"))}">Le journal</a>'
             f'<a class="pro" href="{e(immo100.url("agences/"))}">Vous êtes une agence</a></nav></header>' + MENU_SCRIPT)
 
 
@@ -360,7 +361,7 @@ def layout(*, title: str, description: str, canonical: str, body: str, jsonld: l
 <a class="skip" href="#contenu">Aller au contenu</a>
 {body}
 <footer class="end"><div class="wrap"><span>Immo100 ne vend pas de biens et ne touche aucune commission.</span>
-<span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a><a href="{e(report_url(canonical))}" rel="nofollow">Signaler un contenu</a>{social_footer()}</span></div></footer>
+<span><a href="{e(immo100.url('prix-m2/'))}">Prix au m²</a><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a><a href="{e(report_url(canonical))}" rel="nofollow">Signaler un contenu</a>{social_footer()}</span></div></footer>
 </body>
 </html>"""
 
@@ -610,7 +611,9 @@ def place_page(*, city: str, zone: dict | None, agencies: list[DirectoryAgency],
             f'<span class="note">Prix médian, {p["count"]} ventes de {p["first"].strftime("%m/%Y")} à {p["last"].strftime("%m/%Y")}</span></div>'
             for kind, kind_label in (("APPARTEMENT", "Appartements vendus"), ("MAISON", "Maisons vendues")) if (p := prices.get(kind)))
         price_html = (f'<div class="prices">{boxes}</div><p class="note" style="max-width:640px">Ventes publiées par l\'État '
-                      f'(DVF), avec plusieurs mois de retard. Ce n\'est pas une estimation : seule une agence peut estimer votre bien.</p>')
+                      f'(DVF), avec plusieurs mois de retard. Ce n\'est pas une estimation : seule une agence peut estimer votre bien.</p>'
+                      f'<p style="margin:10px 0 0"><a style="font-weight:700" href="{e(immo100.url(f"prix-m2/{zone["slug"]}/"))}">'
+                      f'Prix au m² à {e(zone["label"])} : pièces, évolution, autres quartiers</a></p>')  # lot 181
     rows = "".join(agency_row(a) for a in agencies)
     rows = f'<div class="rows">{rows}</div>' if rows else '<p class="muted">Aucune agence recensée ici pour le moment.</p>'
     change = "Changer d'arrondissement" if city == "lyon" else "Changer de secteur"
@@ -820,8 +823,10 @@ def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listin
     test_band = ('<div style="background:#FFF4D6;border-bottom:1px solid #F0DCA0;padding:10px 16px;text-align:center;'
                  'font-size:14px;color:#1d2a25"><b>Fiche de test.</b> Cette agence n\'existe pas : elle sert à tester '
                  'Immo100 avant son lancement.</div>') if immo100.is_test(agency) else ""  # lot 179
+    prices_link = (f'<p style="margin:14px 0 0"><a style="font-weight:700" href="{e(immo100.url(f"prix-m2/{zone["slug"]}/"))}">'
+                   f'Prix au m² à {e(zone["label"])}</a></p>') if zone else ""  # lot 181 : maillage vers les prix
     body = f"""{test_band}<div class="wrap">{header()}<main id="contenu" class="page"><div class="fiche-grid"><div>{crumb_html}
-{intro}{source_note}{claim}{_claim_forms()}</div>{panel}</div></main></div>"""
+{intro}{source_note}{prices_link}{claim}{_claim_forms()}</div>{panel}</div></main></div>"""
     script = SCRIPT % {"api": json.dumps(immo100.api_url()), "slug": json.dumps(agency.slug)}
     postal = {"@type": "PostalAddress", "streetAddress": agency.address or "", "postalCode": agency.postal_code or "",
               "addressLocality": agency.commune or "", "addressCountry": "FR"}
@@ -1240,6 +1245,8 @@ def message_page(title: str, text: str, status_label: str = "") -> str:
 
 def sitemap(agencies: list[DirectoryAgency], zone_slugs: list[str], articles: list | None = None) -> str:
     urls = [immo100.url(), immo100.url("agences/"), immo100.url("classement/"), immo100.url("journal/"),
+            immo100.url("prix-m2/"), *[immo100.url(f"prix-m2/{c}/") for c in CITIES],
+            *[immo100.url(f"prix-m2/{z}/") for z in all_zones()],  # lot 181
             immo100.url("mentions-legales/"), immo100.url("cgu/"), immo100.url("confidentialite/")] + \
         [immo100.place_url(c) for c in CITIES] + [immo100.place_url(z) for z in zone_slugs] + \
         [immo100.url(f"journal/{a.slug}/") for a in articles or []] + [immo100.agency_url(a) for a in agencies]
