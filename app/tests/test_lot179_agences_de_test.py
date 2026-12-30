@@ -165,3 +165,20 @@ def test_console_page():
     for fn in ("function loadTests()", "function renderTests()", "function testsArm(key)", "function testsDeleteAll()"):
         assert fn in SA
     assert "Confirmer : tout supprimer" in SA and "Commencer une nouvelle série" in SA
+
+
+def test_lot180_meta_return_and_ids(monkeypatch):
+    """Lot 180 — retour « lien expiré » de Naomy, liaison Meta servie sous immo100.fr, identifiants pour Naomy."""
+    from app.core.config import get_settings
+    from app.services import espace_agents
+    dash = (ROOT / "static" / "dashboard" / "index.html").read_text(encoding="utf-8")
+    assert '"aucune_page", "expire"].includes(m)' in dash and "Le lien de liaison a expiré" in dash
+    monkeypatch.setattr(get_settings(), "naomy_base_url", "https://agenc-ai.com/naomy")
+    monkeypatch.setattr(get_settings(), "naomy_immo100_liaison_url", "https://immo100.fr/communication/")
+    ok = espace_agents.meta_url_ok
+    assert ok("https://agenc-ai.com/naomy/meta/depart?x=1") and ok("https://immo100.fr/communication/depart?t=1")
+    assert not ok("https://immo100.fr/espace/dashboard/") and not ok("http://immo100.fr/communication/x")
+    assert not ok("https://evil.fr/communication/x") and not ok("https://immo100.fr.evil.fr/communication/x")
+    monkeypatch.setattr(get_settings(), "naomy_immo100_liaison_url", "")
+    assert not ok("https://immo100.fr/communication/depart")
+    assert "Copier les identifiants pour Naomy" in SA and "function testsCopyAll()" in SA

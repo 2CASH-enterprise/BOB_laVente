@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     naomy_allowed_host: str = "agenc-ai.com"
     naomy_allowed_path: str = "/naomy/api/bob/"
     naomy_base_url: str = "https://agenc-ai.com/naomy"
+    # Lot 180 — pages de liaison Meta de Naomy servies sous immo100.fr (nginx les relaie) : seule autre adresse acceptée
+    # pour la page d'accord d'une agence Immo100. Vide = seulement naomy_base_url.
+    naomy_immo100_liaison_url: str = "https://immo100.fr/communication/"
     # Lot 152 — contrat « Espace » v1 (Naomy dans l'espace Immo100). Éteint tant que Naomy n'a pas ouvert ses routes.
     naomy_espace_enabled: bool = False
     naomy_whatsapp_number: str = ""

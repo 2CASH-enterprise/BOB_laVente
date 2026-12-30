@@ -2838,7 +2838,7 @@ var metaReturn = (() => {
   q.delete("rubrique"); q.delete("meta");
   const qs = q.toString();
   history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
-  return ["ok", "refus", "aucune_page"].includes(m) ? m : null;  // lot 155 : aucune_page
+  return ["ok", "refus", "aucune_page", "expire"].includes(m) ? m : null;  // lot 155 : aucune_page ; lot 180 : expire
 })();
 
 async function enterApp() {
@@ -4617,7 +4617,8 @@ const NAOMY_TABS = [["A_VALIDER", "À valider"], ["SANS_POST", "Biens sans post"
 const POST_TYPES = { NOUVEAU: "Nouveau", BAISSE_PRIX: "Baisse de prix", VENDU_LOUE: "Vendu / Loué", JOURNAL: "Journal", AGENCE: "Agence" };
 const META_RETURN = { ok: ["Votre Page Facebook et votre compte Instagram sont reliés à Naomy.", "success"],
   refus: ["La liaison avec Facebook n'a pas été faite. Vous pouvez réessayer quand vous voulez.", "error"],
-  aucune_page: ["Aucune Page Facebook trouvée : créez la Page de votre agence, puis recommencez.", "error"] };
+  aucune_page: ["Aucune Page Facebook trouvée : créez la Page de votre agence, puis recommencez.", "error"],
+  expire: ["Le lien de liaison a expiré : relancez la liaison de Facebook et Instagram depuis cette page.", "error"] };  // lot 180
 
 async function bobPrompt(title, value = "", type = "text", label = "") {
   const r = await bobDialog({ title, fields: [{ name: "v", label, type, value }] });

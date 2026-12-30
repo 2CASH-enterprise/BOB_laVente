@@ -409,6 +409,11 @@ def meta_url_ok(url) -> bool:
     """L'adresse de la page d'accord de Naomy : https, chez Naomy seulement (jamais une adresse quelconque)."""
     from app.core.config import get_settings
 
-    base = urlsplit(get_settings().naomy_base_url)
     parts = urlsplit(str(url or ""))
-    return parts.scheme == "https" and parts.netloc == base.netloc and parts.path.startswith(base.path.rstrip("/") + "/")
+    if parts.scheme != "https":
+        return False
+    for allowed in (get_settings().naomy_base_url, get_settings().naomy_immo100_liaison_url):  # lot 180 : immo100.fr
+        base = urlsplit(allowed or "")
+        if base.netloc and parts.netloc == base.netloc and parts.path.startswith(base.path.rstrip("/") + "/"):
+            return True
+    return False

@@ -1895,11 +1895,13 @@ function renderTests() {
   const d = testsData, box = document.getElementById("tests-box");
   const list = d.agencies.length ? d.agencies.map((a) => {
     const space = a.space ? (a.space.whatsapp ? "WhatsApp relié" : "WhatsApp pas encore relié") + (a.space.channels.length ? ` · Bob : ${a.space.channels.map((c) => ({ WHATSAPP: "WhatsApp", PHONE: "téléphone", SITE: "site" })[c] || c).join(", ")}` : "") : "—";
+    // Lot 180 : identifiant de boutique (X-Bob-Boutique) à transmettre à Naomy pour tester la liaison Meta.
+    const boutique = a.space ? `<div class="muted" style="font-size: 12px; margin-top: 4px;">Identifiant de boutique : <code>${esc(a.space.tenant_id)}</code> <button class="btn small-btn" onclick="testsCopy(${jsArg(a.space.tenant_id)})">Copier</button></div>` : "";
     const reset = testsArmed === "reset-" + a.id
       ? `<button class="btn danger" onclick="testsReset(${jsArg(a.id)})">Confirmer la remise à zéro</button>`
       : `<button class="btn" onclick="testsArm(${jsArg("reset-" + a.id)})">Remettre à zéro</button>`;
     return `<tr><td><strong>${esc(a.name)}</strong><div class="muted" style="font-size: 12.5px;">${esc(a.zone || "")} · reçoit sur ${esc(a.email || "")}</div></td>
-      <td><span class="badge ${a.claimed ? "active" : "muted"}">${a.claimed ? "Revendiquée" : "Non revendiquée"}</span></td><td class="muted">${esc(space)}</td>
+      <td><span class="badge ${a.claimed ? "active" : "muted"}">${a.claimed ? "Revendiquée" : "Non revendiquée"}</span></td><td class="muted">${esc(space)}${boutique}</td>
       <td style="text-align: right; white-space: nowrap;"><a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener">Voir la fiche</a>
         <button class="btn" onclick="testsProspect(${jsArg(a.id)})">Envoyer l'e-mail de prospection</button>
         <button class="btn" onclick="testsCall(${jsArg(a.id)})">Fiche d'appel</button> ${reset}</td></tr>`;
@@ -1908,7 +1910,7 @@ function renderTests() {
     ? `<button class="btn danger" onclick="testsDeleteAll()">Confirmer : tout supprimer</button>`
     : `<button class="btn danger" onclick="testsArm('all')">Supprimer toutes les agences de test</button>`;
   const agencies = d.agencies.length
-    ? `<section class="card"><div class="row" style="justify-content: space-between; align-items: flex-start;"><div><h2 style="margin: 0;">Agences de test</h2><p class="muted" style="margin: 4px 0 0;">Leur fiche porte un bandeau « Fiche de test », n'est jamais indexée et reste en fin de liste.</p></div>${del}</div>
+    ? `<section class="card"><div class="row" style="justify-content: space-between; align-items: flex-start;"><div><h2 style="margin: 0;">Agences de test</h2><p class="muted" style="margin: 4px 0 0;">Leur fiche porte un bandeau « Fiche de test », n'est jamais indexée et reste en fin de liste.</p></div><div class="row" style="gap: 8px;"><button class="btn" onclick="testsCopyAll()">Copier les identifiants pour Naomy</button>${del}</div></div>
       <div class="table-wrap" style="margin-top: 12px;"><table><thead><tr><th>Agence</th><th>Fiche</th><th>Espace</th><th></th></tr></thead><tbody>${list}</tbody></table></div>
       <p class="muted" style="font-size: 12.5px; margin: 10px 0 0;">« Remettre à zéro » supprime l'espace (compte, conversations, rendez-vous), les demandes et les appels de l'agence, et rend la fiche « non revendiquée ». « Fiche d'appel » ouvre l'appel sans passer par les files des commerciaux. Un clic de plus confirme chaque suppression.</p></section>`
     : `<section class="card"><h2 style="margin: 0 0 4px;">Créer les agences de test</h2><p class="muted" style="margin: 0 0 12px;">Les codes, les e-mails et les appels arrivent sur votre adresse et votre numéro. 5 agences à Lyon (1er, 2e, 3e, 4e, 6e), SIRET fictifs « TEST… ».</p>
@@ -1946,6 +1948,12 @@ function testsReset(id) { testsDo(`/${id}/reset`, "POST"); }
 function testsDeleteAll() { testsDo("", "DELETE"); }
 function testsProspect(id) { testsDo(`/${id}/prospect`, "POST"); }
 function testsCall(id) { showSection("calls", { agencyId: id }); }
+async function testsCopy(text) { await copyText(text); toast("Copié.", "success"); }
+function testsCopyAll() {
+  const ids = testsData.agencies.filter((a) => a.space).map((a) => `${a.name} : ${a.space.tenant_id}`).join("\n");
+  if (!ids) { toast("Aucune agence revendiquée pour l'instant.", "error"); return; }
+  testsCopy(ids);
+}
 function testsSeries() { testsDo("/checklist/series", "POST"); }
 function testsMark(step, done) { testsDo(`/checklist/${step}`, "POST", { done }); }
 function testsNote(step) { testsNoteFor = step; renderTests(); if (step) document.getElementById("tests-note").focus(); }

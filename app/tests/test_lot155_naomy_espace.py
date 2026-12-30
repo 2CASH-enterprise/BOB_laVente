@@ -215,7 +215,7 @@ async def test_roles_sent_to_naomy_and_view_flags(db_session, site):
 
 def test_dashboard():
     assert 'comBtn.dataset.label = "Naomy, Assistante CM"' in HTML and "</svg></span>Naomy, Assistante CM<span" in HTML
-    assert '["ok", "refus", "aucune_page"].includes(m)' in HTML and "Aucune Page Facebook trouvée" in HTML
+    assert '["ok", "refus", "aucune_page", "expire"].includes(m)' in HTML and "Aucune Page Facebook trouvée" in HTML
     fn = HTML[HTML.index("async function naomyClick(ev)"):HTML.index("async function loadImmoHome()")]
     assert fn.index('window.open("", "_blank")') < fn.index('await naomyApi("/relier-meta", "POST")')
     for tab in ("À valider", "Biens sans post", "Programmés", "Publiés", "Résultats", "Réglages"):
