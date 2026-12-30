@@ -57,6 +57,7 @@ def _inside(moment, start, end) -> bool:
 async def _events(db, start: datetime, end: datetime, user_id=None) -> tuple[list, list]:
     q = select(AgencyCall).where(or_(AgencyCall.called_at.between(start, end), AgencyCall.email_sent_at.between(start, end),
                                      AgencyCall.email_visit_at.between(start, end)))
+    q = q.where(calls.real_calls())  # lot 179 : sans les agences de test
     if user_id is not None:
         q = q.where(AgencyCall.user_id == user_id)
     rows = (await db.execute(q)).scalars().all()

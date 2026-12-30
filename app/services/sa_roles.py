@@ -54,6 +54,7 @@ PERMS = {
     "immo100.journal": frozenset({OWNER, SALES, MARKETING}),      # articles du journal
     "immo100.calls": frozenset({OWNER, SALES, SALES_LEAD}),       # file d'appels
     "immo100.results": frozenset({OWNER, SALES_LEAD}),            # lot 177 : résultats d'appels de chaque commercial
+    "immo100.tests": frozenset({OWNER}),                          # lot 179 : agences de test et liste de contrôle
 }
 
 # Lot 164 — périmètre de chaque membre : une seule équipe, une seule connexion ; chacun voit AgenC'AI, Immo100 ou les deux.

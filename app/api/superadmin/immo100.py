@@ -65,19 +65,19 @@ async def overview(city: str = "lyon", db: AsyncSession = Depends(get_db), _: Cu
     if city not in CITIES:
         raise HTTPException(404, detail="Ville inconnue")
     rows = await db.execute(select(DirectoryAgency.contact_status, func.count()).where(
-        DirectoryAgency.city == city, *immo100.visible()).group_by(DirectoryAgency.contact_status))
+        DirectoryAgency.city == city, *immo100.visible(), immo100.not_test()).group_by(DirectoryAgency.contact_status))
     by_status = {s: n for s, n in rows.all()}
     last = (await db.execute(select(DirectoryImport).where(DirectoryImport.city == city)
                              .order_by(DirectoryImport.id.desc()).limit(1))).scalar_one_or_none()
     settings = get_settings()
     phones = dict((await db.execute(select(DirectoryAgency.phone_status, func.count()).where(
-        DirectoryAgency.city == city, *immo100.visible()).group_by(DirectoryAgency.phone_status))).all())
+        DirectoryAgency.city == city, *immo100.visible(), immo100.not_test()).group_by(DirectoryAgency.phone_status))).all())
     open_reports = (await db.execute(select(func.count()).select_from(DirectoryReport).where(
         DirectoryReport.handled_at.is_(None)))).scalar_one()
     open_claims = (await db.execute(select(func.count()).select_from(DirectoryClaim).where(
         DirectoryClaim.status == "REVIEW"))).scalar_one()
     verified_count = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
-        DirectoryAgency.city == city, DirectoryAgency.verified_at.is_not(None), *immo100.visible()))).scalar_one()
+        DirectoryAgency.city == city, DirectoryAgency.verified_at.is_not(None), *immo100.visible(), immo100.not_test()))).scalar_one()
     now = immo100.now_utc()
     letter_scans = (await db.execute(select(func.coalesce(func.sum(AgencyQrCode.scans), 0)).join(
         DirectoryAgency, DirectoryAgency.id == AgencyQrCode.agency_id).where(

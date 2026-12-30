@@ -151,8 +151,9 @@ async def place(slug: str, request: Request, db: AsyncSession = Depends(get_db))
     shown, pages_count = immo100.page_of(items, _page_number(request))
     page = min(_page_number(request), pages_count)
     prices = await immo100.zone_prices(db, zone["postal_code"]) if zone else None
-    return _html(pages.place_page(city=city, zone=zone, agencies=shown, total=len(items),
-                                  reachable_count=sum(1 for a in items if immo100.reachable(a)), page=page,
+    real = [a for a in items if not immo100.is_test(a)]  # lot 179 : les agences de test ne comptent pas
+    return _html(pages.place_page(city=city, zone=zone, agencies=shown, total=len(real),
+                                  reachable_count=sum(1 for a in real if immo100.reachable(a)), page=page,
                                   pages=pages_count, zone_counts=await immo100.counts_by_zone(db), prices=prices))
 
 
@@ -229,7 +230,7 @@ async def sitemap(request: Request, db: AsyncSession = Depends(get_db)) -> Respo
 
     if moved := _moved(request):
         return moved
-    agencies = await immo100.agencies_of(db)
+    agencies = [a for a in await immo100.agencies_of(db) if not immo100.is_test(a)]  # lot 179
     return Response(pages.sitemap(agencies, list(all_zones()), await immo100_journal.published(db)), media_type="application/xml")
 
 

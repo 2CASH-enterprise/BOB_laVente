@@ -301,7 +301,8 @@ def apply(agency: DirectoryAgency, result: dict, now: datetime) -> None:
 # --- Tâche quotidienne ------------------------------------------------------------------------------------------
 
 def _visible():
-    return (DirectoryAgency.closed_at.is_(None), DirectoryAgency.removed_at.is_(None))
+    # Lot 179 : jamais de recherche web pour une agence de test.
+    return (DirectoryAgency.closed_at.is_(None), DirectoryAgency.removed_at.is_(None), DirectoryAgency.siret.not_like("TEST%"))
 
 
 async def run_batch(db, now: datetime | None = None, search=None, fetch=None, limit: int | None = None) -> dict:

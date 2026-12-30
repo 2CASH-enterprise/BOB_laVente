@@ -277,7 +277,8 @@ async def import_city(db, city: str, now: datetime | None = None, fetch=None, pa
             agency.network, agency.network_source = network_of(data["name"], data["legal_name"]), "AUTO"
         agency.seen_at, agency.closed_at = now, None
         run.kept += 1
-    gone = [s for s, a in existing.items() if s not in seen and a.closed_at is None and a.removed_by != "DEMO"]  # lot 148 b
+    gone = [s for s, a in existing.items() if s not in seen and a.closed_at is None and a.removed_by != "DEMO"
+            and not s.startswith("TEST")]  # lot 148 b ; lot 179 : agences de test
     if gone:
         await db.execute(update(DirectoryAgency).where(DirectoryAgency.siret.in_(gone)).values(closed_at=now))
     run.closed = len(gone)

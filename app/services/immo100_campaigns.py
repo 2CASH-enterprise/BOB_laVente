@@ -126,7 +126,7 @@ async def candidates(db, city: str, zones: list[str], segments: list[str]) -> di
     claimed = await _claimed_ids(db, [a.id for a in rows])
     kept, skipped = [], {"verified": 0, "claimed": 0, "opted_out": 0, "pending": 0, "ignored": 0, "in_wave": 0, "segment": 0}
     for a in rows:
-        if immo100.is_demo(a):
+        if immo100.is_demo(a) or immo100.is_test(a):  # lot 179 : jamais dans une vraie vague
             continue
         if segment_of(a) not in segments:
             skipped["segment"] += 1

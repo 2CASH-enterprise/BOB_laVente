@@ -44,15 +44,20 @@ class CallError(Exception):
 
 def callable_filters():
     """Agences qu'on peut appeler : numéro validé, ni revendiquée, ni vérifiée, ni désinscrite, ni fermée, ni retirée."""
-    return (*immo100.visible(), DirectoryAgency.phone_status == "VALIDATED", DirectoryAgency.phone.is_not(None),
+    return (*immo100.visible(), immo100.not_test(), DirectoryAgency.phone_status == "VALIDATED", DirectoryAgency.phone.is_not(None),
             DirectoryAgency.verified_at.is_(None), DirectoryAgency.tenant_id.is_(None), DirectoryAgency.opted_out_at.is_(None),
             or_(DirectoryAgency.call_state.is_(None), DirectoryAgency.call_state.not_in(CLOSED)))
 
 
 def bob_filters():
     """Lot 173 — agences dont un appel a noté « Intéressée par Bob » (pas désinscrites, encore dans l'annuaire)."""
-    return (*immo100.visible(), DirectoryAgency.opted_out_at.is_(None),
+    return (*immo100.visible(), immo100.not_test(), DirectoryAgency.opted_out_at.is_(None),
             DirectoryAgency.id.in_(select(AgencyCall.agency_id).where(AgencyCall.outcome == "BOB")))
+
+
+def real_calls():
+    """Lot 179 — appels qui comptent : jamais ceux passés aux agences de test."""
+    return AgencyCall.agency_id.not_in(select(DirectoryAgency.id).where(DirectoryAgency.siret.like(f"{immo100.TEST_PREFIX}%")))
 
 
 def end_of_day(now: datetime) -> datetime:
@@ -124,9 +129,10 @@ async def facts(db, agency: DirectoryAgency, now: datetime | None = None) -> dic
     zone = all_zones().get(agency.zone or "")
     place = zone["label"] if zone else immo100.city_label(agency.city)
     where = (DirectoryAgency.zone == agency.zone) if agency.zone else (DirectoryAgency.city == agency.city)
-    total = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(*immo100.visible(), where))).scalar_one()
+    total = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
+        *immo100.visible(), immo100.not_test(), where))).scalar_one()
     verified = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
-        *immo100.visible(), where, DirectoryAgency.verified_at.is_not(None)))).scalar_one()
+        *immo100.visible(), immo100.not_test(), where, DirectoryAgency.verified_at.is_not(None)))).scalar_one()
     views = agency.views_month_count if agency.views_month == immo100.month_of(now) else 0
     missed = (await immo100.requests_this_month(db, agency, now))["missed"]
     cards = [{"value": total, "label": f"agences recensées · {place}"}]
@@ -324,7 +330,7 @@ async def attributions(db, start: datetime, end: datetime) -> list[tuple]:
     membre : l'auteur du dernier appel ou e-mail des 30 jours avant la vérification (« Ne plus appeler » exclu)."""
     verified = (await db.execute(select(DirectoryAgency.id, DirectoryAgency.verified_at).where(
         DirectoryAgency.verified_at.is_not(None), DirectoryAgency.verified_at >= start,
-        DirectoryAgency.verified_at <= end))).all()
+        DirectoryAgency.verified_at <= end, immo100.not_test()))).all()
     out: list[tuple] = []
     for agency_id, verified_at in verified:
         verified_at = aware(verified_at)
@@ -344,9 +350,9 @@ async def stats(db, *, user_id=None, now: datetime | None = None) -> dict:
     today = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
         *callable_filters(), *mine, or_(DirectoryAgency.call_state.is_(None), DirectoryAgency.call_next_at <= end_of_day(now))))).scalar_one()
     week = (await db.execute(select(func.count()).select_from(AgencyCall).where(
-        AgencyCall.called_at >= now - timedelta(days=7), *((AgencyCall.user_id == user_id,) if user_id else ())))).scalar_one()
+        AgencyCall.called_at >= now - timedelta(days=7), real_calls(), *((AgencyCall.user_id == user_id,) if user_id else ())))).scalar_one()
     interested = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(
-        *immo100.visible(), DirectoryAgency.call_state == "INTERESTED", DirectoryAgency.verified_at.is_(None), *mine))).scalar_one()
+        *immo100.visible(), immo100.not_test(), DirectoryAgency.call_state == "INTERESTED", DirectoryAgency.verified_at.is_(None), *mine))).scalar_one()
     bob = (await db.execute(select(func.count()).select_from(DirectoryAgency).where(*bob_filters(), *mine))).scalar_one()
     by_user = await attributed(db, now)
     claimed = by_user.get(user_id, 0) if user_id else sum(by_user.values())

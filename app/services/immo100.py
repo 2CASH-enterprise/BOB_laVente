@@ -141,6 +141,18 @@ def visible():
 DEMO = "DEMO"  # lot 148 b : fiche de démonstration de l'agence de test (jamais publique : removed_by = DEMO)
 
 
+TEST_PREFIX = "TEST"  # lot 179 : agences de test (SIRET fictif « TEST… »), supprimées après les tests
+
+
+def is_test(agency: DirectoryAgency | None) -> bool:
+    return bool(agency is not None and (agency.siret or "").startswith(TEST_PREFIX))
+
+
+def not_test():
+    """Lot 179 — à ajouter aux comptes : une agence de test ne compte dans aucun chiffre."""
+    return DirectoryAgency.siret.not_like(f"{TEST_PREFIX}%")
+
+
 def is_demo(agency: DirectoryAgency) -> bool:
     return agency.removed_by == DEMO and agency.removed_at is not None
 
@@ -171,7 +183,9 @@ def ranked(agencies: list[DirectoryAgency], now: datetime | None = None) -> list
     """Vérifiées, puis joignables (le client peut leur écrire), puis un ordre qui change chaque jour : aucun critère payant
     (lot 141 : la vérification est gratuite)."""
     day = (now or now_utc()).astimezone(PARIS).date().isoformat()
-    return sorted(agencies, key=lambda a: (0 if verified(a) else 1 if reachable(a) else 2, rotation_key(a, day)))
+    # Lot 179 : les agences de test toujours en fin de liste, hors classement.
+    return sorted(agencies, key=lambda a: (1 if is_test(a) else 0, 0 if verified(a) else 1 if reachable(a) else 2,
+                                           rotation_key(a, day)))
 
 
 async def agencies_of(db, city: str | None = None, zone: str | None = None) -> list[DirectoryAgency]:
@@ -184,12 +198,12 @@ async def agencies_of(db, city: str | None = None, zone: str | None = None) -> l
 
 
 async def counts_by_zone(db) -> dict:
-    rows = await db.execute(select(DirectoryAgency.zone, func.count()).where(*visible()).group_by(DirectoryAgency.zone))
+    rows = await db.execute(select(DirectoryAgency.zone, func.count()).where(*visible(), not_test()).group_by(DirectoryAgency.zone))
     return {zone: count for zone, count in rows.all()}
 
 
 async def counts_by_city(db) -> dict:
-    rows = await db.execute(select(DirectoryAgency.city, func.count()).where(*visible()).group_by(DirectoryAgency.city))
+    rows = await db.execute(select(DirectoryAgency.city, func.count()).where(*visible(), not_test()).group_by(DirectoryAgency.city))
     return {city: count for city, count in rows.all()}
 
 
@@ -201,7 +215,7 @@ def page_of(items: list, page: int) -> tuple[list, int]:
 
 async def by_slug(db, slug: str) -> DirectoryAgency | None:
     """La fiche d'après les 14 chiffres du SIRET en fin d'adresse (l'adresse reste valable si le nom change)."""
-    match = re.search(r"(\d{14}|demo[0-9a-f]{10})/?$", slug or "", re.I)  # lot 148 b : fiche de démonstration
+    match = re.search(r"(\d{14}|demo[0-9a-f]{10}|test\d{10})/?$", slug or "", re.I)  # lot 148 b démo ; lot 179 test
     if not match:
         return None
     return (await db.execute(select(DirectoryAgency).where(DirectoryAgency.siret == match.group(1).upper()))).scalar_one_or_none()
@@ -223,7 +237,8 @@ def distance_label(meters: float | None) -> str | None:
 
 async def nearby(db, agency: DirectoryAgency, limit: int = 3) -> list[tuple[DirectoryAgency, str | None]]:
     """Les agences joignables les plus proches (même ville) : pour un client qui ne peut pas écrire à celle-ci."""
-    others = [a for a in await agencies_of(db, city=agency.city) if a.id != agency.id and reachable(a)]
+    others = [a for a in await agencies_of(db, city=agency.city) if a.id != agency.id and reachable(a)
+              and is_test(a) == is_test(agency)]  # lot 179 : jamais une agence de test à côté d'une vraie
 
     def key(other):
         d = distance(agency, other)

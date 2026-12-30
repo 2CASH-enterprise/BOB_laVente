@@ -55,8 +55,9 @@ async def _reset(db, email: str) -> None:
 
     await db.execute(delete(DirectoryAgency).where(DirectoryAgency.tenant_id == tenant.id,
                                                    DirectoryAgency.removed_by == immo100.DEMO))  # lot 148 b
-    await db.execute(delete(User).where(User.tenant_id == tenant.id))
+    # Lot 179 : la boutique d'abord, en une instruction (une conversation confiée à un compte bloquait sinon).
     await db.execute(delete(Tenant).where(Tenant.id == tenant.id))  # le reste suit (ON DELETE CASCADE)
+    await db.execute(delete(User).where(User.tenant_id == tenant.id))
     await db.commit()
     print("Ancienne agence de test supprimée.")
 

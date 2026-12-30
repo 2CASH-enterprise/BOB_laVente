@@ -817,7 +817,10 @@ def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listin
         claim = (f'<section class="claim" aria-labelledby="claim-title"><div><h2 class="d" id="claim-title">Vous êtes cette agence ?</h2>'
                  f'<p>Revendiquez votre fiche gratuitement : ajoutez votre logo, vos horaires et vos annonces, et recevez les '
                  f'demandes de vos clients. Vous pourrez aussi y ajouter Bob, votre assistant IA.</p></div><a class="btn pine" href="{e(immo100.claim_url(agency))}">C\'est mon agence</a></section>')
-    body = f"""<div class="wrap">{header()}<main id="contenu" class="page"><div class="fiche-grid"><div>{crumb_html}
+    test_band = ('<div style="background:#FFF4D6;border-bottom:1px solid #F0DCA0;padding:10px 16px;text-align:center;'
+                 'font-size:14px;color:#1d2a25"><b>Fiche de test.</b> Cette agence n\'existe pas : elle sert à tester '
+                 'Immo100 avant son lancement.</div>') if immo100.is_test(agency) else ""  # lot 179
+    body = f"""{test_band}<div class="wrap">{header()}<main id="contenu" class="page"><div class="fiche-grid"><div>{crumb_html}
 {intro}{source_note}{claim}{_claim_forms()}</div>{panel}</div></main></div>"""
     script = SCRIPT % {"api": json.dumps(immo100.api_url()), "slug": json.dumps(agency.slug)}
     postal = {"@type": "PostalAddress", "streetAddress": agency.address or "", "postalCode": agency.postal_code or "",
@@ -835,7 +838,9 @@ def agency_page(agency: DirectoryAgency, near: list, updated: str | None, listin
                   description=(agency.description[:150] if is_verified and agency.description else
                                f"{agency.name}, agence immobilière à {place} : adresse, informations et contact. "
                                f"Fiche de l'annuaire Immo100."),
-                  canonical=immo100.agency_url(agency), body=body + script, jsonld=[ld, crumb_ld])
+                  canonical=immo100.agency_url(agency), body=body + script,
+                  jsonld=[] if immo100.is_test(agency) else [ld, crumb_ld],
+                  robots="noindex,nofollow" if immo100.is_test(agency) else "index,follow")  # lot 179
 
 
 ROLE_OPTIONS = "".join(f'<option>{e(r)}</option>' for r in (
