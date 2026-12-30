@@ -165,7 +165,15 @@ async def prices_index(request: Request, db: AsyncSession = Depends(get_db)):
     if moved := _moved(request):
         return moved
     cities = [d for d in [await immo100_prices.city_data(db, c) for c in CITIES] if d]
-    return _html(price_pages.index_page(cities))
+    regions = [(r, deps) for r in immo100_prices.REGIONS if (deps := await _region_deps(db, r))]  # lot 182
+    return _html(price_pages.index_page(cities, regions))
+
+
+async def _region_deps(db, region: str) -> list[dict]:
+    from app.services import immo100_prices
+
+    return [d for d in [await immo100_prices.department_data(db, code)
+                        for code in immo100_prices.REGIONS[region]["departments"]] if d]
 
 
 @router.get("/immo100/prix-m2/{slug}/", response_class=HTMLResponse, include_in_schema=False)
@@ -178,7 +186,7 @@ async def prices_place(slug: str, request: Request, db: AsyncSession = Depends(g
     zone = all_zones().get(slug)
     city = zone["city"] if zone else (slug if slug in CITIES else None)
     if city is None:
-        return _html(pages.message_page("Page introuvable", "Cette ville n'est pas encore dans l'annuaire Immo100."), 404)
+        return await _prices_region_level(slug, db)  # lot 182 : région, département ou commune
     data = await immo100_prices.city_data(db, city)
     if data is None:
         return _html(pages.message_page("Prix en cours de chargement",
@@ -188,6 +196,90 @@ async def prices_place(slug: str, request: Request, db: AsyncSession = Depends(g
     agencies = [a for a in immo100.ranked(await immo100.agencies_of(db, city=city, zone=slug)) if not immo100.is_test(a)]
     articles = [a for a in await immo100_journal.published(db, limit=40) if a.zone == slug]
     return _html(price_pages.zone_page(zone, data, agencies, articles))
+
+
+LOADING = ("Prix en cours de chargement", "Les ventes publiées par l'État sont en cours de chargement. Revenez dans quelques heures.")
+
+
+async def _prices_region_level(slug: str, db):
+    """Lot 182 — /prix-m2/bretagne/, /prix-m2/ille-et-vilaine/, /prix-m2/saint-malo-35288/."""
+    from app.services import immo100_price_pages as price_pages, immo100_prices
+
+    missing = _html(pages.message_page("Page introuvable", "Cette page de prix n'existe pas ou n'a pas assez de ventes."), 404)
+    if slug in immo100_prices.REGIONS:
+        deps = await _region_deps(db, slug)
+        if not deps:
+            return _html(pages.message_page(*LOADING), 503)
+        featured = []
+        for code in immo100_prices.FEATURED.get(slug, ()):
+            city = immo100_prices.city_of_commune(code)
+            dep = next((d for d in deps if d["code"] == code[:2]), None)
+            commune = next((c for c in dep["communes"] if c["code"] == code), None) if dep else None
+            if city:
+                featured.append((f"{CITIES[city]['label']} (par secteur)", price_pages.url(city)))
+            elif commune:
+                featured.append((commune["label"], price_pages.url(commune["slug"])))
+        return _html(price_pages.region_page(slug, deps, featured))
+    found = immo100_prices.department_by_slug(slug)
+    if found:
+        data = await immo100_prices.department_data(db, found[1])
+        return _html(price_pages.department_page(data)) if data else _html(pages.message_page(*LOADING), 503)
+    hit = await immo100_prices.commune_by_slug(db, slug)
+    if hit is None:
+        return missing
+    commune, data = hit
+    if commune["city"]:  # Rennes : la page découpée par secteur
+        return RedirectResponse(price_pages.url(commune["city"]), status_code=301)
+    if commune["slug"] != slug:  # nom changé : adresse unique
+        return RedirectResponse(price_pages.url(commune["slug"]), status_code=301)
+    others = [c for c in data["communes"] if c["code"] != commune["code"] and not c["city"]]
+    return _html(price_pages.commune_page(commune, data, others))
+
+
+class WaitlistIn(BaseModel):
+    commune: str = Field("", max_length=5)
+    agency_name: str = Field("", max_length=200)
+    email: str = Field("", max_length=320)
+    consent: bool = False
+    website: str = Field("", max_length=200)
+
+
+@router.post("/api/v1/immo100/liste-attente", status_code=status.HTTP_201_CREATED)
+async def join_waitlist(payload: WaitlistIn, request: Request, db: AsyncSession = Depends(get_db),
+                        rate_limiter: RateLimiter = Depends(get_rate_limiter)) -> dict:
+    """Lot 182 — « Être prévenue à l'ouverture » (agence d'une commune pas encore dans l'annuaire)."""
+    from app.models.immo100 import AgencyWaitlist
+    from app.services import immo100_prices
+
+    await _limit(rate_limiter, request, "attente", 10)
+    thanks = "Merci, c'est noté : nous vous écrirons le jour où votre ville ouvre sur Immo100."
+    if payload.website:
+        return {"message": thanks}
+    dep = await immo100_prices.department_data(db, payload.commune[:2]) if len(payload.commune) == 5 else None
+    commune = next((c for c in dep["communes"] if c["code"] == payload.commune), None) if dep else None
+    if commune is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail={"message": "Commune inconnue."})
+    name = immo100.clean_text(payload.agency_name, 120)
+    if not name or len(name) < 2:
+        raise _bad("agency_name", "Indiquez le nom de votre agence.")
+    email = immo100.clean_email(payload.email)
+    if not email:
+        raise _bad("email", "Indiquez une adresse e-mail valide.")
+    if not payload.consent:
+        raise _bad("consent", "Cochez la case pour être prévenue par e-mail.")
+    exists = (await db.execute(select(AgencyWaitlist.id).where(AgencyWaitlist.email == email,
+                                                               AgencyWaitlist.commune_code == commune["code"]))).first()
+    if exists is None:
+        db.add(AgencyWaitlist(commune_code=commune["code"], commune=commune["label"], agency_name=name, email=email))
+        await db.commit()
+        from app.core.config import get_settings
+        from app.services.email_service import send_email
+
+        send_email(to=get_settings().immo100_notify_email, subject=f"Liste d'attente Immo100 : {commune['label']}",
+                   body=(f"Bonjour,\n\nUne agence veut être prévenue de l'ouverture d'Immo100 à {commune['label']} "
+                         f"({commune['code']}) :\n\n{name}\n{email}\n\nElle a laissé ses coordonnées sur la page "
+                         f"« Prix au m² » de la commune.\n\nBob"), house="IMMO100")
+    return {"message": thanks}
 
 
 @router.get("/immo100/agence/{slug}/", response_class=HTMLResponse, include_in_schema=False)
@@ -264,7 +356,18 @@ async def sitemap(request: Request, db: AsyncSession = Depends(get_db)) -> Respo
     if moved := _moved(request):
         return moved
     agencies = [a for a in await immo100.agencies_of(db) if not immo100.is_test(a)]  # lot 179
-    return Response(pages.sitemap(agencies, list(all_zones()), await immo100_journal.published(db)), media_type="application/xml")
+    from app.services import immo100_price_pages as price_pages, immo100_prices
+
+    extra = []  # lot 182 : prix au m² des régions, départements et communes (20 ventes au moins)
+    for region in immo100_prices.REGIONS:
+        deps = await _region_deps(db, region)
+        if deps:
+            extra.append(price_pages.url(region))
+        for d in deps:
+            extra.append(price_pages.url(d["slug"]))
+            extra += [price_pages.url(c["slug"]) for c in d["communes"] if not c["city"]]
+    return Response(pages.sitemap(agencies, list(all_zones()), await immo100_journal.published(db), extra=extra),
+                    media_type="application/xml")
 
 
 # --- Lot 142 : le journal ---------------------------------------------------------------------------------------------

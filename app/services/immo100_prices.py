@@ -133,3 +133,132 @@ def compare_sentence(zone: dict, data: dict) -> str | None:
     side = "au-dessus" if gap > 0 else "en dessous"
     return (f"À {zone['label']}, le prix médian des appartements est {abs(gap)} % {side} de celui de l'ensemble "
             f"de {data['label']}.")
+
+
+# --- Lot 182 : régions, départements et communes (Bretagne d'abord) --------------------------------------------------
+
+REGIONS = {
+    "bretagne": {"label": "Bretagne", "departments": {
+        "35": {"slug": "ille-et-vilaine", "label": "Ille-et-Vilaine"},
+        "29": {"slug": "finistere", "label": "Finistère"},
+        "56": {"slug": "morbihan", "label": "Morbihan"},
+        "22": {"slug": "cotes-d-armor", "label": "Côtes-d'Armor"},
+    }},
+}
+FEATURED = {"bretagne": ("35238", "35288", "29019", "56260", "29232", "56121")}  # Rennes, Saint-Malo, Brest, Vannes, Quimper, Lorient
+COMMUNE_SLUG = r"^(?P<name>[a-z0-9-]+)-(?P<code>\d[0-9AB]\d{3})$"
+
+
+def department_by_slug(slug: str) -> tuple[str, str, dict] | None:
+    for region, conf in REGIONS.items():
+        for code, dep in conf["departments"].items():
+            if dep["slug"] == slug:
+                return region, code, dep
+    return None
+
+
+def department_conf(code: str) -> tuple[str, dict] | None:
+    for region, conf in REGIONS.items():
+        if code in conf["departments"]:
+            return region, conf["departments"][code]
+    return None
+
+
+def city_of_commune(code: str) -> str | None:
+    """La ville de l'annuaire qui contient cette commune (Rennes : 35238), sinon None."""
+    return next((slug for slug, c in CITIES.items() if code in c["communes"]), None)
+
+
+def commune_slug(name: str, code: str) -> str:
+    from app.services.immo100_sirene import slugify
+
+    return f"{slugify(name)}-{code}"
+
+
+def has_page(block: dict) -> bool:
+    return bool(block["APPARTEMENT"]["median"] or block["MAISON"]["median"])
+
+
+async def department_data(db, code: str) -> dict | None:
+    """Chiffres d'un département et de chacune de ses communes (code INSEE) ; None si les ventes ne sont pas chargées
+    ou n'ont pas encore de code commune (rechargement après le lot 182)."""
+    found = department_conf(code)
+    if found is None:
+        return None
+    region, dep = found
+    loaded = await db.get(DvfDepartment, code)
+    if loaded is None or loaded.loaded_at is None:
+        return None
+    key = (f"dep-{code}", loaded.loaded_at.isoformat())
+    cached = _CACHE.get(key[0])
+    if cached and cached[0] == key and time.monotonic() - cached[1] < _TTL:
+        return cached[2]
+    raw = (await db.execute(select(DvfSale.commune_code, DvfSale.commune, DvfSale.postal_code, DvfSale.property_type,
+                                   DvfSale.price, DvfSale.surface, DvfSale.rooms, DvfSale.sold_on).where(
+        DvfSale.department == code, DvfSale.commune_code.is_not(None), DvfSale.surface > 0))).all()
+    by_code: dict = {}
+    names: dict = {}
+    postals: dict = {}
+    for r in raw:
+        per_m2 = float(r.price) / r.surface
+        if per_m2 > MAX_M2:
+            continue
+        by_code.setdefault(r.commune_code, []).append((r.property_type, per_m2, r.rooms, r.sold_on))
+        names.setdefault(r.commune_code, {}).setdefault(r.commune or "", 0)
+        names[r.commune_code][r.commune or ""] += 1
+        if r.postal_code:
+            postals.setdefault(r.commune_code, {}).setdefault(r.postal_code, 0)
+            postals[r.commune_code][r.postal_code] += 1
+    every = [row for rows in by_code.values() for row in rows]
+    if not every:
+        _CACHE[key[0]] = (key, time.monotonic(), None)
+        return None
+    end, first = max(d for *_, d in every), min(d for *_, d in every)
+    start12, start24 = end - timedelta(days=365), end - timedelta(days=730)
+    period_from = start12 + timedelta(days=1)
+    communes = []
+    for insee, rows in by_code.items():
+        name = max(names[insee].items(), key=lambda kv: kv[1])[0] or insee
+        block = _block(rows, start12, start24, end)
+        if not has_page(block):
+            continue
+        postal = max(postals.get(insee, {"": 0}).items(), key=lambda kv: kv[1])[0]
+        communes.append({"code": insee, "label": name, "postal_code": postal, "slug": commune_slug(name, insee),
+                         "city": city_of_commune(insee), **block, "years": _years(rows, first, end)})
+    communes.sort(key=lambda c: -(c["APPARTEMENT"]["count"] + c["MAISON"]["count"]))
+    data = {"code": code, "slug": dep["slug"], "label": dep["label"], "region": region,
+            "region_label": REGIONS[region]["label"], "updated": loaded.loaded_at.date(), "end": end, "first": first,
+            "period": {"from": period_from, "to": end, "label": f"de {month_label(period_from)} à {month_label(end)}"},
+            "all": {**_block(every, start12, start24, end), "years": _years(every, first, end)},
+            "communes": communes, "without_page": len(by_code) - len(communes)}
+    _CACHE[key[0]] = (key, time.monotonic(), data)
+    return data
+
+
+async def commune_by_slug(db, slug: str) -> tuple[dict, dict] | None:
+    import re
+
+    match = re.match(COMMUNE_SLUG, slug or "")
+    if not match:
+        return None
+    code = match["code"]
+    department = code[:2]
+    data = await department_data(db, department)
+    if data is None:
+        return None
+    commune = next((c for c in data["communes"] if c["code"] == code), None)
+    return (commune, data) if commune else None
+
+
+def commune_sentence(commune: dict, data: dict) -> str | None:
+    for kind, what in (("APPARTEMENT", "appartements"), ("MAISON", "maisons")):
+        mine, all_ = commune[kind]["median"], data["all"][kind]["median"]
+        if mine and all_:
+            gap = round((mine - all_) / all_ * 100)
+            if gap == 0:
+                return (f"À {commune['label']}, le prix médian des {what} est au niveau de celui du département "
+                        f"({data['label']}).")
+            side = "au-dessus" if gap > 0 else "en dessous"
+            return (f"À {commune['label']}, le prix médian des {what} est {abs(gap)} % {side} de celui du département "
+                    f"({data['label']}).")
+    return None

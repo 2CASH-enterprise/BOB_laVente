@@ -10,7 +10,7 @@ import re
 
 from app.services import immo100
 
-VERSION = "30 décembre 2026"  # lot 178
+VERSION = "30 décembre 2026"  # lot 178 ; lot 182 : liste d'attente des agences (même jour)
 DRAFT = "Projet en cours de relecture juridique."
 PUBLISHER = "EI-N.BAKOUBA KALJOP"
 
@@ -190,6 +190,7 @@ Responsable du traitement : l'éditeur d'Immo100 (identité dans les [mentions l
 | **Demande à une agence** : projet, message, prénom (facultatif), e-mail ou téléphone, date de votre accord | Transmettre votre demande à l'agence choisie ; vous envoyer une confirmation | Votre consentement (case du formulaire) | 6 mois, puis effacée |
 | **Demande d'estimation** : type de bien, quartier, surface, pièces, délai, message, prénom, e-mail ou téléphone, date de votre accord | La transmettre aux agences choisies (3 au plus) | Votre consentement | 6 mois, puis effacée |
 | **« Discuter avec Bob »** (fiche ou site d'une agence qui l'a activé) : vos messages ; seulement si vous les donnez pour une visite ou un rappel, prénom, téléphone ou e-mail et date de votre accord | Répondre au nom de l'agence et lui transmettre la conversation | Votre demande, puis votre consentement (case du formulaire) | Traitée par l'agence, avec l'éditeur d'Immo100 comme sous-traitant ; conversation sans coordonnées ni rendez-vous effacée 30 jours après le dernier message |
+| **« Être prévenue à l'ouverture »** (agence d'une commune pas encore dans l'annuaire, pages « Prix au m² ») : nom de l'agence, e-mail professionnel, commune | Prévenir l'agence le jour où sa ville ouvre sur Immo100 | Votre consentement (case du formulaire) | Éditeur d'Immo100 ; effacé 24 mois après l'inscription si la ville n'a pas ouvert, ou sur simple demande |
 | **Simulateur de prix** : type de bien et surface | Afficher un ordre de grandeur | Aucune : le calcul se fait dans votre navigateur | Rien n'est transmis ni enregistré |
 | **Recherche « Que cherchez-vous ? »** : le texte que vous écrivez | En tirer vos critères, par une lecture de Mistral AI | Intérêt légitime (répondre à votre recherche) | Non conservé (1 heure au plus en mémoire) |
 | **Alerte « nouveaux biens »** : e-mail, critères, dates d'accord, de confirmation et d'envoi | Vous envoyer les nouveaux biens qui correspondent | Votre consentement (case cochée, puis lien de confirmation) | 6 mois au plus ; effacée tout de suite si vous l'arrêtez, après 7 jours si elle n'est pas confirmée |

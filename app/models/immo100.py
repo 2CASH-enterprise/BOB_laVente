@@ -5,7 +5,7 @@ trouvés sur le site de chaque agence et validés dans le Super Admin, demandes 
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, Uuid, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -340,3 +340,20 @@ class AgencyCall(Base):
     email_to: Mapped[str | None] = mapped_column(String(255))
     email_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_visit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AgencyWaitlist(Base):
+    """Lot 182 — « Être prévenue à l'ouverture » : une agence d'une commune pas encore dans l'annuaire (pages « Prix au
+    m² » de Bretagne) laisse son nom et son e-mail professionnel ; on la prévient le jour où sa ville ouvre. Effacée
+    24 mois après l'inscription si la ville n'a pas ouvert, ou sur simple demande."""
+
+    __tablename__ = "immo100_waitlist"
+    __table_args__ = (UniqueConstraint("email", "commune_code", name="uq_immo100_waitlist_email_commune"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    commune_code: Mapped[str] = mapped_column(String(5), nullable=False, index=True)
+    commune: Mapped[str] = mapped_column(String(100), nullable=False)
+    agency_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

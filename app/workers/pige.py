@@ -32,7 +32,10 @@ async def departments_needed(db) -> list[str]:
         PigeListing.transaction == "VENTE", PigeListing.postal_code.is_not(None)).distinct())).scalars().all()
     from app.services.immo100_sirene import CITIES  # lot 140 : prix médian des quartiers de l'annuaire Immo100
 
-    return sorted({d for d in (dvf.department_of(c) for c in codes) if d} | {c["department"] for c in CITIES.values()})
+    from app.services.immo100_prices import REGIONS  # lot 182 : départements des pages « Prix au m² » par région
+
+    regions = {d for r in REGIONS.values() for d in r["departments"]}
+    return sorted({d for d in (dvf.department_of(c) for c in codes) if d} | {c["department"] for c in CITIES.values()} | regions)
 
 
 async def refresh_dvf(session_factory=None, now: datetime | None = None, fetch=None) -> dict:

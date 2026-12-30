@@ -548,7 +548,12 @@ async def purge(db, now: datetime | None = None) -> dict:
     await db.commit()
     from app.services import immo100_claims  # lot 141 : justificatifs et revendications
 
-    return {"requests": requests, "reports": reports, "claims": await immo100_claims.purge(db, now)}
+    from app.models.immo100 import AgencyWaitlist  # lot 182 : liste d'attente effacée après 24 mois
+
+    waitlist = (await db.execute(delete(AgencyWaitlist).where(
+        AgencyWaitlist.created_at < now - timedelta(days=730)))).rowcount or 0
+    await db.commit()
+    return {"requests": requests, "reports": reports, "claims": await immo100_claims.purge(db, now), "waitlist": waitlist}
 
 
 def city_of_zone(zone: str | None) -> str | None:

@@ -1243,13 +1243,15 @@ def message_page(title: str, text: str, status_label: str = "") -> str:
     return layout(title=f"{title} · Immo100", description=text, canonical=immo100.url(), body=body, robots="noindex,follow")
 
 
-def sitemap(agencies: list[DirectoryAgency], zone_slugs: list[str], articles: list | None = None) -> str:
+def sitemap(agencies: list[DirectoryAgency], zone_slugs: list[str], articles: list | None = None,
+            extra: list[str] | None = None) -> str:
     urls = [immo100.url(), immo100.url("agences/"), immo100.url("classement/"), immo100.url("journal/"),
             immo100.url("prix-m2/"), *[immo100.url(f"prix-m2/{c}/") for c in CITIES],
             *[immo100.url(f"prix-m2/{z}/") for z in all_zones()],  # lot 181
             immo100.url("mentions-legales/"), immo100.url("cgu/"), immo100.url("confidentialite/")] + \
         [immo100.place_url(c) for c in CITIES] + [immo100.place_url(z) for z in zone_slugs] + \
-        [immo100.url(f"journal/{a.slug}/") for a in articles or []] + [immo100.agency_url(a) for a in agencies]
+        [immo100.url(f"journal/{a.slug}/") for a in articles or []] + [immo100.agency_url(a) for a in agencies] + \
+        list(extra or [])  # lot 182 : prix au m² des régions, départements et communes
     body = "".join(f"<url><loc>{e(u)}</loc></url>" for u in urls)
     return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
 

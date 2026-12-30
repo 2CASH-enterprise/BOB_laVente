@@ -84,6 +84,7 @@ def parse(raw: bytes, department: str) -> list[dict]:
         rooms = _number(row.get("nombre_pieces_principales"))
         sales.append({"department": department, "postal_code": (row.get("code_postal") or "")[:5] or None,
                       "commune": (row.get("nom_commune") or "")[:100] or None, "sold_on": sold_on,
+                      "commune_code": (row.get("code_commune") or "")[:5] or None,  # lot 182
                       "property_type": TYPES[row["type_local"]], "surface": int(surface),
                       "rooms": int(rooms) if rooms else None, "price": Decimal(str(round(price, 2)))})
     return sales

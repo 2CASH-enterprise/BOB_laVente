@@ -449,7 +449,7 @@ async def test_purge_after_six_months(db_session):
     db_session.add_all([old, recent, handled])
     await db_session.commit()
     assert await immo100.purge(db_session, now=NOW) == {"requests": 1, "reports": 1,  # lot 141 : revendications
-                                                       "claims": {"documents": 0, "unfinished": 0, "refused": 0}}
+                                                       "claims": {"documents": 0, "unfinished": 0, "refused": 0}, "waitlist": 0}  # lot 182
     left = (await db_session.execute(select(DirectoryRequest.message))).scalars().all()
     assert left == ["y"]
 

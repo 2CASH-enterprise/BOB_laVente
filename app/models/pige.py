@@ -66,6 +66,7 @@ class DvfSale(Base):
     department: Mapped[str] = mapped_column(String(3), nullable=False, index=True)
     postal_code: Mapped[str | None] = mapped_column(String(5), index=True)
     commune: Mapped[str | None] = mapped_column(String(100))
+    commune_code: Mapped[str | None] = mapped_column(String(5), index=True)   # lot 182 : code INSEE (pages de commune)
     sold_on: Mapped[date] = mapped_column(Date, nullable=False)
     property_type: Mapped[str] = mapped_column(String(16), nullable=False)   # APPARTEMENT, MAISON
     surface: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -353,7 +353,9 @@ async def test_worker_loads_only_the_useful_departments(db_session):
 
     report = await worker.refresh_dvf(factory, NOW, fetch)
     # Lot 140 : les départements des villes de l'annuaire Immo100 (Rhône, Ille-et-Vilaine) sont aussi chargés.
-    assert report == {"loaded": ["35", "69"], "failed": 0}
+    # Lot 182 : + les départements bretons des pages « Prix au m² » ; 3 départements par passage au plus.
+    assert report == {"loaded": ["22", "29", "35"], "failed": 0}
+    assert (await worker.refresh_dvf(factory, NOW, fetch))["loaded"] == ["56", "69"]
     assert (await worker.refresh_dvf(factory, NOW, fetch))["loaded"] == []  # déjà chargé
 
 
