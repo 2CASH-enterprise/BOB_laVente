@@ -295,7 +295,7 @@ async def test_revoke_all_disconnects_every_device(client, db_session, unique_em
 @pytest.mark.asyncio
 async def test_password_reset_disconnects_every_device(client, db_session, unique_email, monkeypatch):
     sent = []
-    monkeypatch.setattr("app.api.auth.routes.send_email", lambda to, subject, body: sent.append(body) or True)
+    monkeypatch.setattr("app.api.auth.routes.send_email", lambda to, subject, body, **_kw: sent.append(body) or True)
     user = await _user(db_session, unique_email)
     raw = _cookie(await _login(client, unique_email))
     await _post(client, "/api/v1/auth/forgot-password", json={"email": unique_email})

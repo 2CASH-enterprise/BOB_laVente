@@ -94,6 +94,10 @@ async def home(db, tenant, user, now: datetime | None = None) -> dict:
     whatsapp = (await db.execute(select(WhatsAppAccount.id).where(WhatsAppAccount.tenant_id == tenant.id).limit(1))).first()
     first = (user.full_name or "").split()[0] if user is not None and (user.full_name or "").strip() else None
     support = re.sub(r"\D", "", get_settings().naomy_whatsapp_number or "")  # numéro AgenC'AI (aide)
+    from app.services import brand
+
+    if brand.of(tenant) == brand.IMMO100:  # lot 178 : jamais le numéro AgenC'AI dans l'espace Immo100
+        support = ""
     return {"first_name": first, "shop": tenant.name, "currency": tenant.currency or "XOF",
             "bob": bob_pause.status(tenant, now).as_dict(),
             "today": {"sales": sales, "revenue": _amount(revenue), "customers": int(served or 0)},

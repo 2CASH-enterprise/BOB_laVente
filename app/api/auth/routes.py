@@ -33,7 +33,7 @@ from app.schemas.auth import (
     TokenResponse,
     VerifyMfaRequest,
 )
-from app.services import sessions
+from app.services import platform, sessions
 from app.services.audit import log_audit_event
 from app.services.email_service import send_email
 from app.services.otp_service import generate_otp, hash_otp, verify_otp
@@ -223,6 +223,7 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    await _platform_check(request, db, user)  # lot 178 : après le bon mot de passe seulement (rien n'est révélé avant)
     if user.mfa_enabled:
         await _send_mfa_code(db, user)
         await log_audit_event(db, actor=str(user.id), action="LOGIN_MFA_CODE_SENT", tenant_id=user.tenant_id, ip_address=client_ip)
@@ -259,6 +260,7 @@ async def magic_login_exchange(request: Request, payload: dict, db: AsyncSession
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                             detail="Ce lien de connexion a expiré ou a déjà servi. Demandez-en un nouveau à Naomy, "
                                    "ou connectez-vous avec « Mot de passe oublié ».")
+    await _platform_check(request, db, user)  # lot 178
     from app.services import page_links
 
     scope = page_links.scope_of(purpose)  # lot 129 b : lien « une seule page » → session limitée à cette page
@@ -269,15 +271,33 @@ async def magic_login_exchange(request: Request, payload: dict, db: AsyncSession
                                                           scope=scope, minutes=page_links.SESSION_MINUTES if scope else None))
 
 
+async def _platform_check(request: Request, db: AsyncSession, user: User) -> None:
+    """Lot 178 — compte d'une plateforme utilisé sur l'autre : 403 avec l'adresse où se connecter, aucun jeton."""
+    from app.services import platform
+
+    error = platform.refusal(request, await db.get(Tenant, user.tenant_id))
+    if error is not None:
+        await log_audit_event(db, actor=str(user.id), action="LOGIN_WRONG_PLATFORM", tenant_id=user.tenant_id,
+                              ip_address=request.client.host if request.client else "unknown")
+        await db.commit()
+        raise error
+
+
 async def _send_mfa_code(db: AsyncSession, user: User) -> None:
+    from app.services import brand
+
     code = generate_otp()
     user.mfa_otp_code_hash = hash_otp(code)
     user.mfa_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+    tenant = await db.get(Tenant, user.tenant_id)
+    house = brand.house_of(tenant)  # lot 178 : code aux couleurs d'Immo100 pour une agence d'Immo100
+    name = "Immo100" if house else "Bob"
     send_email(
         to=user.email,
-        subject="Votre code de connexion Bob",
+        subject=f"Votre code de connexion {name}",
+        house=house,
         # Lot 40 : le code seul sur sa ligne s'affiche en grand dans l'email.
-        body=(f"Bonjour,\n\nVoici votre code de connexion à Bob :\n\n{code}\n\nIl expire dans 10 minutes. "
+        body=(f"Bonjour,\n\nVoici votre code de connexion à {'votre espace Immo100' if house else 'Bob'} :\n\n{code}\n\nIl expire dans 10 minutes. "
               "Si vous n'êtes pas à l'origine de cette tentative de connexion, ignorez cet email : votre compte reste protégé."),
     )
 
@@ -308,6 +328,7 @@ async def verify_mfa(payload: VerifyMfaRequest, request: Request, response: Resp
         await db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Code incorrect")
 
+    await _platform_check(request, db, user)  # lot 178
     user.mfa_otp_code_hash = None
     user.mfa_otp_expires_at = None
 
@@ -400,8 +421,11 @@ async def forgot_password(
     await log_audit_event(db, actor=str(user.id), action="PASSWORD_RESET_REQUESTED", tenant_id=user.tenant_id, ip_address=client_ip)
     await db.commit()  # le token doit être en base AVANT que l'email ne parte
 
-    subject, body = build_reset_email(user.full_name, build_reset_link(token))
-    background_tasks.add_task(send_email, to=user.email, subject=subject, body=body)
+    from app.services import brand
+
+    tenant = await db.get(Tenant, user.tenant_id)  # lot 178 : lien et habillage de la plateforme du compte
+    subject, body = build_reset_email(user.full_name, build_reset_link(token, tenant), brand.account_name(tenant))
+    background_tasks.add_task(send_email, to=user.email, subject=subject, body=body, house=brand.house_of(tenant))
     return ForgotPasswordResponse()
 
 
@@ -431,8 +455,11 @@ async def reset_password(
     await log_audit_event(db, actor=str(user.id), action="PASSWORD_RESET_COMPLETED", tenant_id=user.tenant_id, ip_address=client_ip)
     await db.commit()
 
-    subject, body = build_password_changed_email(user.full_name)
-    background_tasks.add_task(send_email, to=user.email, subject=subject, body=body)
+    from app.services import brand
+
+    tenant = await db.get(Tenant, user.tenant_id)
+    subject, body = build_password_changed_email(user.full_name, brand.account_name(tenant))
+    background_tasks.add_task(send_email, to=user.email, subject=subject, body=body, house=brand.house_of(tenant))
 
 
 # ---------------------------------------------------------------------------
@@ -459,6 +486,13 @@ async def refresh_session(
         await db.commit()
         # Réponse construite ici (pas d'exception) : sinon l'effacement du cookie serait perdu.
         failed = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": "Session expirée, reconnectez-vous."})
+        sessions.clear_cookie(failed)
+        return failed
+    wrong = platform.refusal(request, tenant)  # lot 178 : session ouverte sur l'autre plateforme → refermée
+    if wrong is not None:
+        session.revoked_at = datetime.now(timezone.utc)
+        await db.commit()
+        failed = JSONResponse(status_code=wrong.status_code, content={"detail": wrong.detail}, headers=wrong.headers)
         sessions.clear_cookie(failed)
         return failed
     if new_raw is not None:

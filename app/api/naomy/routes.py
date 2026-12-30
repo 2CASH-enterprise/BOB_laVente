@@ -488,6 +488,10 @@ async def naomy_connection_assistant(payload: AssistantSetting, current_user: Cu
     if connection is None:
         raise HTTPException(status_code=404, detail="Naomy n'est pas reliée à votre boutique.")
     if payload.enabled is not None:
+        from app.services import brand
+
+        if payload.enabled and brand.of(tenant) == brand.IMMO100:  # lot 178 : jamais le numéro AgenC'AI côté Immo100
+            raise HTTPException(status_code=403, detail=nb.IMMO100_REFUSAL)
         if payload.enabled and not get_settings().assistant_enabled:
             raise HTTPException(status_code=403, detail="L'assistant sur WhatsApp arrive bientôt.")
         if payload.enabled and not connection.assistant_enabled:

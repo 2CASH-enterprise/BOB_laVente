@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 IMMO100 = "IMMO100"
 REDIS_KEY = "bob:brand:immo100"
 CACHE_SECONDS = 60
-POWERED = "Assistant propulsé par Bob · AgenC'AI"
+POWERED = "Assistant propulsé par Bob"  # lot 178 : plus de mention d'AgenC'AI côté Immo100 (décision du 30/12)
 
 _cache: dict = {"at": 0.0, "emails": frozenset()}
 _override: set | None = None  # tests : liste imposée, sans Redis
@@ -37,6 +37,16 @@ def of(tenant) -> str | None:
     if tenant is None or not site():
         return None
     return IMMO100 if tenant.business_type == "REAL_ESTATE" and (tenant.country or "").upper() == "FR" else None
+
+
+def house_of(tenant) -> str | None:
+    """Lot 178 — habillage des e-mails envoyés à ce compte, sans dépendre de la liste Redis."""
+    return IMMO100 if of(tenant) == IMMO100 else None
+
+
+def account_name(tenant) -> str:
+    """Lot 178 — « espace Immo100 » ou « compte Bob » dans les e-mails de connexion."""
+    return "espace Immo100" if of(tenant) == IMMO100 else "compte Bob"
 
 
 def espace_base() -> str:

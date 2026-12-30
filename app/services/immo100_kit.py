@@ -605,7 +605,7 @@ def letter_sheet(agency: DirectoryAgency, qr: AgencyQrCode, today: date) -> str:
 <p style="margin:2mm 0 0;font-size:10.5pt">Scannez ce code avec votre téléphone, ou tapez <b>{e(short_label(qr))}</b> : la page vous montre ce que votre agence y gagne, puis « C'est mon agence ».</p></div></div>
 <p style="margin:7mm 0 0;font-size:10.5pt">Bien cordialement,<br><b>L'équipe Immo100</b></p>{social_line()}
 <div style="position:absolute;left:18mm;right:18mm;bottom:10mm;font-size:7.5pt;color:#586A64;border-top:0.3mm solid #D5E0DA;padding-top:2.5mm">
-Immo100 est édité par AgenC'AI. Pour corriger ou retirer votre fiche, ou ne plus recevoir de courrier d'Immo100 : contact@agenc-ai.com,
+Éditeur : {e(immo100.legal_url())}. Pour corriger ou retirer votre fiche, ou ne plus recevoir de courrier d'Immo100 : {e(immo100.contact_email())},
 ou « Signaler une erreur ou demander le retrait » sur votre fiche.</div></div>'''
 
 

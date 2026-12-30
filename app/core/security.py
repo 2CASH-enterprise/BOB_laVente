@@ -130,13 +130,16 @@ async def _check_account(request: Request, db, user: CurrentUser) -> None:
     from app.services import preregistration
 
     row = (await db.execute(
-        select(User.active, Tenant.prereg_at, Tenant.access_opened_at)
+        select(User.active, Tenant.prereg_at, Tenant.access_opened_at, Tenant.business_type, Tenant.country, Tenant.is_demo)
         .join(Tenant, Tenant.id == User.tenant_id)
         .where(User.id == user.user_id, User.tenant_id == user.tenant_id)
     )).first()
     if row is None or row.active is False:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Compte désactivé ou introuvable",
                             headers={"WWW-Authenticate": "Bearer"})
+    from app.services import platform  # lot 178 : un compte Immo100 ne sert que sur immo100.fr, et inversement
+
+    platform.check(request, row)
     if row.prereg_at is None or row.access_opened_at is not None:
         return
     if not preregistration.allowed(request.method, request.url.path):

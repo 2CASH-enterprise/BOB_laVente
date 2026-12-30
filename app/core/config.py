@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     immo100_search_monthly_cap: int = 1300  # lot 156 : relevé (décision du 25/12, 1 à 2 $ par mois)
     immo100_contacts_batch: int = 150
     immo100_notify_email: str = "contact@agenc-ai.com"
+    # Lot 178 — cloisonnement : adresse de contact affichée côté Immo100 (pages, e-mails, mentions) et adresse
+    # d'expédition des e-mails habillés Immo100. Vides : contact@agenc-ai.com et SMTP_FROM_EMAIL (comme avant).
+    # IMMO100_FROM_EMAIL ne se remplit qu'une fois le domaine immo100.fr autorisé chez le service d'envoi (SPF, DKIM).
+    immo100_contact_email: str = ""
+    immo100_from_email: str = ""
     # Lot 158 — réseaux sociaux d'Immo100 (liens « Suivre Immo100 ») ; vide = lien caché.
     immo100_facebook_url: str = "https://www.facebook.com/share/1CHpQM4Roh/"
     immo100_call_phone: str = ""  # lot 163 : numéro Immo100 affiché (ligne OVH), signé dans l'e-mail après un appel

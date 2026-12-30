@@ -235,7 +235,7 @@ def mail_text(tenant, count: int) -> tuple[str, str]:
             f"Instagram de {tenant.name}. Rien n'est publié sans votre accord : validez, modifiez ou refusez chaque "
             f"post dans votre espace agence.\n\nVoir les posts à valider : {url}\n\n"
             "Vous recevez au plus un e-mail par jour quand des posts attendent votre validation.\n\n"
-            "L'équipe Immo100 — AgenC'AI")
+            "L'équipe Immo100")
     return subject, body
 
 

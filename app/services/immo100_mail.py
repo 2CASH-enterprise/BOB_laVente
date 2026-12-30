@@ -132,7 +132,7 @@ def footer(agency, opt_out: str, privacy: str) -> str:
         [(link, f"Suivre Immo100 sur {label}") for label, link in immo100.social_links()]
     joined = " · ".join(f'<a href="{e(href)}" style="color:{STONE}">{e(label)}</a>' for href, label in links)
     return (f"Vous recevez ce message car votre agence figure dans l'annuaire Immo100 (données publiques Sirene) et que "
-            f"l'adresse {e(agency.contact_email or '')} est publiée sur son site.<br>{joined}<br>Immo100 est édité par AgenC'AI.")
+            f"l'adresse {e(agency.contact_email or '')} est publiée sur son site.<br>{joined}<br>Éditeur : <a href='{e(immo100.legal_url())}' style='color:{STONE}'>mentions légales</a>.")
 
 
 def shell(subject: str, preheader: str, content: str, foot: str) -> str:
@@ -213,5 +213,5 @@ def after_call(*, agency, subject: str, url: str, address: str, hello: str, intr
     links = [(opt_out, "Ne plus recevoir de message d'Immo100"), (privacy, "Confidentialité")]
     foot = (f"Vous recevez ce message à la suite de notre appel du {e(day)}, à l'adresse que vous nous avez donnée.<br>"
             + " · ".join(f'<a href="{e(h)}" style="color:{STONE}">{e(t)}</a>' for h, t in links)
-            + "<br>Immo100 est édité par AgenC'AI.")
+            + f'<br>Éditeur : <a href="{e(immo100.legal_url())}" style="color:{STONE}">mentions légales</a>.')
     return shell(subject, "Le lien promis pendant notre appel.", content, foot)

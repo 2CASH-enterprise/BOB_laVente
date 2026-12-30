@@ -243,7 +243,7 @@ def email_parts(agency: DirectoryAgency, *, first_name: str, line: str, sender: 
             f"{immo100_mail.steps_text()}\n\nVoir et revendiquer ma fiche : {url}\n\nUne question ? Répondez simplement "
             f"à ce message.\n\n{sender}\nÉquipe Immo100{' · ' + phone if phone else ''}\n\n—\nVous recevez ce message à la "
             f"suite de notre appel du {day}, à l'adresse que vous nous avez donnée.\nNe plus recevoir de message d'Immo100 : "
-            f"{immo100.opt_out_url(agency)}\nConfidentialité : {immo100_campaigns.privacy_url()}\nImmo100 est édité par AgenC'AI.")
+            f"{immo100.opt_out_url(agency)}\nConfidentialité : {immo100_campaigns.privacy_url()}\nÉditeur : {immo100.legal_url()}.")
     html = immo100_mail.after_call(agency=agency, subject=subject, url=url, address=address, hello=hello, intro=intro,
                                    sender=sender, phone=phone, day=day, opt_out=immo100.opt_out_url(agency),
                                    privacy=immo100_campaigns.privacy_url())

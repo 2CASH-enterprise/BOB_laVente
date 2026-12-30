@@ -20,7 +20,7 @@ def sent_emails(monkeypatch):
     """Capture les emails au lieu de les envoyer (les routes appellent send_email en tâche de fond)."""
     outbox: list[dict] = []
 
-    def fake_send_email(to: str, subject: str, body: str) -> bool:
+    def fake_send_email(to: str, subject: str, body: str, **_kw) -> bool:
         outbox.append({"to": to, "subject": subject, "body": body})
         return True
 

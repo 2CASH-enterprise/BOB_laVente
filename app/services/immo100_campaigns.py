@@ -246,7 +246,7 @@ def _footer(agency: DirectoryAgency) -> str:
             f"l'adresse {agency.contact_email} est publiée sur son site. Pour ne plus recevoir de message d'Immo100 : "
             f"{immo100.opt_out_url(agency)}\nConfidentialité : {privacy_url()}\n"
             + "".join(f"Suivre Immo100 sur {label} : {link}\n" for label, link in immo100.social_links())  # lot 158
-            + "Immo100 est édité par AgenC'AI.")
+            + f"Éditeur : {immo100.legal_url()}.")
 
 
 async def _quarter_data(db, agency: DirectoryAgency, now: datetime) -> dict:
@@ -335,7 +335,7 @@ def _smtp_send(to: str, subject: str, body: str, unsubscribe: str, html: str | N
     settings = get_settings()
     if not settings.smtp_host:
         raise SendError("SMTP non configuré")
-    msg = email_service.build_message(to, subject, body, reply_to=reply_to or settings.immo100_notify_email, house=brand.IMMO100,
+    msg = email_service.build_message(to, subject, body, reply_to=reply_to or immo100.contact_email(), house=brand.IMMO100,
                                       html=html, extra_headers={"List-Unsubscribe": f"<{unsubscribe}>"})
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
@@ -343,7 +343,7 @@ def _smtp_send(to: str, subject: str, body: str, unsubscribe: str, html: str | N
                 server.starttls()
             if settings.smtp_username:
                 server.login(settings.smtp_username, settings.smtp_password)
-            server.sendmail(settings.smtp_from_email, [to], msg.as_string())
+            server.sendmail(email_service.from_address(brand.IMMO100), [to], msg.as_string())
         return True
     except smtplib.SMTPRecipientsRefused:
         return False

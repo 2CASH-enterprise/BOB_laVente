@@ -240,7 +240,7 @@
 
   /* ---- Écrans de connexion ---- */
   .auth-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
-  #login-screen, #signup-screen, #mfa-screen, #forgot-screen, #reset-screen {
+  #login-screen, #signup-screen, #mfa-screen, #forgot-screen, #reset-screen, #platform-screen {
     width: 100%; max-width: 400px; margin: 80px auto; background: var(--panel); border: 1px solid var(--border);
     border-radius: 20px; padding: 36px 32px; box-shadow: var(--shadow-hover);
   }
@@ -255,7 +255,7 @@
   .segment-option:hover, .segment-option:focus-visible { border-color: var(--accent-light); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
   .segment-option strong { display: block; font-size: 16px; margin-bottom: 6px; }
   .segment-option span { display: block; font-size: 13px; color: var(--muted); line-height: 1.5; }
-  #login-screen h2, #signup-screen h2, #mfa-screen h2, #forgot-screen h2, #reset-screen h2 { color: var(--text); margin: 0 0 18px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; text-align: center; }
+  #login-screen h2, #signup-screen h2, #mfa-screen h2, #forgot-screen h2, #reset-screen h2, #platform-screen h2 { color: var(--text); margin: 0 0 18px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; text-align: center; }
   #login-screen input, #signup-screen input, #mfa-screen input, #forgot-screen input, #reset-screen input {
     width: 100%; height: 46px; padding: 0 14px; margin-bottom: 10px; background: var(--panel); border: 1px solid var(--border-strong);
     color: var(--text); border-radius: 10px; font-size: 15px; transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -372,7 +372,7 @@
   #signup-screen .pw-toggle:hover { background: var(--accent-soft); }
   .signup-note { font-size: 13px; color: var(--muted); margin: 0 0 12px; line-height: 1.5; }
   #signup-screen form.hidden, #signup-screen .signup-step.hidden { display: none; }
-  #login-screen a, #signup-screen a, #mfa-screen a, #forgot-screen a, #reset-screen a { font-weight: 700; }
+  #login-screen a, #signup-screen a, #mfa-screen a, #forgot-screen a, #reset-screen a, #platform-screen a { font-weight: 700; }
 
   /* ---- Conversations ---- */
   .msg { padding: 10px 14px; margin-bottom: 8px; border-radius: 14px; font-size: 14px; line-height: 1.5; max-width: 80%; white-space: pre-line; overflow-wrap: anywhere; }
@@ -775,7 +775,7 @@
 
   @media (max-width: 480px) {
     .grid { grid-template-columns: 1fr 1fr; }
-    #login-screen, #signup-screen, #mfa-screen, #forgot-screen, #reset-screen { margin: 40px 16px; padding: 28px 20px; width: auto; }
+    #login-screen, #signup-screen, #mfa-screen, #forgot-screen, #reset-screen, #platform-screen { margin: 40px 16px; padding: 28px 20px; width: auto; }
   }
   @media (max-width: 700px) { .cp-form { grid-template-columns: 1fr !important; } }
   /* ---- Lot 39 : infobulles, fenêtres et bannières aux couleurs de Bob ---- */
@@ -1013,7 +1013,7 @@
   </p>
   <div class="immo-login-extra">
     <span>Pas encore d'espace ? <a href="/" id="immo-annuaire-link" style="color: var(--accent); font-weight: 700;">Trouvez votre agence dans l'annuaire</a> et revendiquez sa fiche, c'est gratuit.</span>
-    <span style="font-size: 12px;">Immo100 est édité par AgenC'AI · Assistant propulsé par Bob</span>
+    <span style="font-size: 12px;">Assistant propulsé par Bob</span>
     <span style="font-size: 12px;"><a href="/mentions-legales/" style="color: var(--muted);">Mentions légales</a> · <a href="/cgu/" style="color: var(--muted);">Conditions d'utilisation</a> · <a href="/confidentialite/" style="color: var(--muted);">Confidentialité</a></span>
   </div>
 </div>
@@ -1087,6 +1087,15 @@
     <a id="signup-back" class="hidden" onclick="signupGo(signupState.step - 1)">← Retour</a>
     <span id="signup-login-link">Déjà un compte ? <a onclick="showLogin()" style="color: var(--accent); cursor: pointer;">Se connecter</a></span>
   </p>
+</div>
+
+<!-- Lot 178 : compte utilisé sur l'autre plateforme (Immo100 / AgenC'AI) : rien n'est ouvert ici. -->
+<div id="platform-screen" class="hidden" style="text-align: center;">
+  <div class="auth-brand" id="platform-brand"></div>
+  <h2 id="platform-title"></h2>
+  <p id="platform-text" style="font-size: 14px; color: var(--muted); margin-top: -4px;"></p>
+  <a id="platform-go" class="action" style="display: block; text-decoration: none; text-align: center;"></a>
+  <p id="platform-note" style="font-size: 12.5px; color: var(--muted); margin-top: 14px;"></p>
 </div>
 
 <div id="mfa-screen" class="hidden">
@@ -1167,7 +1176,7 @@
       <button data-tab="settings" data-label="Paramètres" onclick="showTab('settings')"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"/></svg></span>Paramètres</button>
     </nav>
     <div class="sidebar-foot">
-      <span class="immo-powered">Assistant propulsé par Bob · AgenC'AI</span>
+      <span class="immo-powered">Assistant propulsé par Bob</span>
       <button type="button" class="action secondary" id="simple-switch" style="width: 100%; margin-bottom: 10px;" onclick="trySimpleMode()">Passer au mode simple</button>
       <div class="theme-switch" role="group" aria-label="Apparence">
         <button type="button" data-theme-choice="light" aria-pressed="false" onclick="setTheme('light')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Clair</button>
@@ -2423,6 +2432,7 @@ function refreshSession() {
   if (!refreshing) {
     refreshing = fetch(API_BASE + "/api/v1/auth/refresh", { method: "POST", credentials: "same-origin" })
       .then(async (r) => {
+        if (platformRefused(r)) return false;  // lot 178
         if (!r.ok) return false;
         token = (await r.json()).access_token;
         localStorage.setItem("bob_token", token);
@@ -2438,6 +2448,7 @@ function api(path, options = {}, retried = false) {
   const original = Object.assign({}, options);
   options.headers = Object.assign({}, options.headers, token ? { Authorization: "Bearer " + token } : {});
   return fetch(API_BASE + path, options).then(async (r) => {
+    if (platformRefused(r)) throw new Error("Connectez-vous sur la bonne plateforme.");  // lot 178
     if (r.status === 401) {
       if (!retried && await refreshSession()) return api(path, original, true);
       logout();
@@ -2467,7 +2478,37 @@ function showSignup() {
   });
 }
 
-const AUTH_SCREENS = ["login-screen", "signup-screen", "mfa-screen", "forgot-screen", "reset-screen"];
+const AUTH_SCREENS = ["login-screen", "signup-screen", "mfa-screen", "forgot-screen", "reset-screen", "platform-screen"];
+
+// Lot 178 — le serveur refuse un compte utilisé sur l'autre plateforme (403 + X-Bob-Platform) : on ferme tout ici
+// et on montre où se connecter. Renvoie true si la réponse était ce refus.
+function platformRefused(r) {
+  const owner = r && r.status === 403 ? r.headers.get("X-Bob-Platform") : null;
+  if (owner !== "IMMO100" && owner !== "AGENCAI") return false;
+  localStorage.removeItem("bob_token");
+  token = null;
+  stopTaskCounts();
+  ["app", "simple-app", "segment-screen"].forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add("hidden"); });
+  const go = document.getElementById("platform-go");
+  if (owner === "IMMO100") {
+    document.getElementById("platform-title").textContent = "Votre espace agence est sur Immo100";
+    document.getElementById("platform-text").textContent = "Ce compte est celui d'une agence immobilière d'Immo100. Connectez-vous sur immo100.fr avec les mêmes identifiants.";
+    go.textContent = "Aller sur immo100.fr/espace";
+    go.href = r.headers.get("X-Bob-Platform-Url") || "https://immo100.fr/espace/dashboard/";
+    go.onclick = null;
+    document.getElementById("platform-note").textContent = "Vous n'êtes pas connecté ici : rien n'a été ouvert sur cette page.";
+  } else {
+    document.getElementById("platform-title").textContent = "Cet espace est réservé aux agences d'Immo100";
+    document.getElementById("platform-text").textContent = "Votre compte n'est pas un compte d'agence Immo100. Connectez-vous à l'adresse où vous l'avez créé.";
+    go.textContent = "Retour à la connexion";
+    go.removeAttribute("href");
+    go.onclick = () => showAuthScreen("login-screen");
+    document.getElementById("platform-note").textContent = "Une agence qui n'a pas encore d'espace : trouvez-la sur immo100.fr et cliquez sur « C'est mon agence ».";
+  }
+  document.getElementById("platform-brand").innerHTML = document.querySelector("#login-screen .auth-brand").innerHTML;
+  showAuthScreen("platform-screen");
+  return true;
+}
 
 function showAuthScreen(id) {
   AUTH_SCREENS.forEach((s) => document.getElementById(s).classList.toggle("hidden", s !== id));
@@ -2559,9 +2600,11 @@ async function login() {
     const remember = document.getElementById("login-remember").checked;
     const body = new URLSearchParams({ username: email, password, remember: String(remember) });
     const res = await fetch(API_BASE + "/api/v1/auth/login", { method: "POST", body, credentials: "same-origin" }).then((r) => {
+      if (platformRefused(r)) return null;  // lot 178
       if (!r.ok) throw new Error("Email ou mot de passe incorrect");
       return r.json();
     });
+    if (!res) return;
     if (res.mfa_required) {
       pendingMfaToken = res.mfa_pending_token;
       document.getElementById("login-screen").classList.add("hidden");
@@ -2753,6 +2796,7 @@ async function verifyMfa() {
       body: JSON.stringify({ mfa_pending_token: pendingMfaToken, code, remember: document.getElementById("login-remember").checked }),
       credentials: "same-origin",
     });
+    if (platformRefused(res)) return;  // lot 178
     if (!res.ok) {
       const err = await res.json();
       throw new Error(err.detail || "Code incorrect");
@@ -4473,11 +4517,7 @@ function applyBrand(t) {
   currentBrand = immo && onImmoHost() ? "IMMO100" : null;
   const on = currentBrand === "IMMO100";
   document.documentElement.classList.toggle("brand-immo100", on || onImmoHost());
-  if (immo && !onImmoHost() && t.brand_url) {
-    const move = document.getElementById("immo-move");
-    move.innerHTML = `<span>Votre espace agence est aussi sur <strong>immo100.fr/espace</strong>, aux couleurs d'Immo100. Vous pouvez continuer ici ou vous y connecter avec les mêmes identifiants.</span><a class="action" href="${esc(t.brand_url)}" style="text-decoration: none;">Ouvrir immo100.fr/espace</a>`;
-    move.classList.remove("hidden");
-  }
+  // Lot 178 : plus de bandeau « aussi sur immo100.fr » : le serveur refuse l'agence ici (écran platform-screen).
   if (!on) return;
   const site = (t.brand_url || "").replace(/\/espace\/dashboard\/?$/, "");
   // Lot 167 : Bricolage Grotesque et Instrument Sans sont dans ../fonts/polices.css (hébergées par AgenC'AI).
@@ -9877,6 +9917,7 @@ if (pendingResetToken) {
   fetch(API_BASE + "/api/v1/auth/magic", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: magicToken }),
   }).then(async (r) => {
+    if (platformRefused(r)) return;  // lot 178
     const data = await r.json().catch(() => ({}));
     if (!r.ok || !data.access_token) throw new Error(data.detail || "Ce lien de connexion a expiré ou a déjà servi.");
     token = data.access_token;

@@ -10,7 +10,7 @@ import re
 
 from app.services import immo100
 
-VERSION = "29 décembre 2026"
+VERSION = "30 décembre 2026"  # lot 178
 DRAFT = "Projet en cours de relecture juridique."
 PUBLISHER = "EI-N.BAKOUBA KALJOP"
 
@@ -18,7 +18,8 @@ PUBLISHER = "EI-N.BAKOUBA KALJOP"
 def _links() -> dict:
     return {"{mentions}": immo100.url("mentions-legales/"), "{cgu}": immo100.url("cgu/"),
             "{confidentialite}": immo100.url("confidentialite/"), "{classement}": immo100.url("classement/"),
-            "{cgu_agencai}": "https://agenc-ai.com/legal/cgu.html", "{signaler}": immo100.url("signaler/")}
+            "{cgu_agencai}": "https://agenc-ai.com/legal/cgu.html", "{signaler}": immo100.url("signaler/"),
+            "{contact}": immo100.contact_email()}  # lot 178
 
 
 MENTIONS = """### Éditeur
@@ -27,7 +28,7 @@ Le site immo100.fr, « Immo100, l'annuaire des agences immobilières », est éd
 - immatriculé au registre du commerce et des sociétés de Rennes sous le numéro 132 945 858
 - adresse : 1 square du Poitou, 35000 Rennes, France
 - téléphone : +33 7 44 17 74 30
-- e-mail : [contact@agenc-ai.com](mailto:contact@agenc-ai.com)
+- e-mail : [{contact}](mailto:{contact})
 
 Directeur de la publication : N. BAKOUBA KALJOP.
 
@@ -63,21 +64,21 @@ Les annonces sont publiées au nom et sous la responsabilité de chaque agence. 
 - Les autres marques citées appartiennent à leurs titulaires respectifs.
 
 ### Point de contact (règlement européen sur les services numériques)
-Les autorités des États membres, la Commission européenne et les utilisateurs du site peuvent joindre Immo100 directement à l'adresse [contact@agenc-ai.com](mailto:contact@agenc-ai.com), en français ou en anglais. Pour signaler un contenu illicite, utilisez de préférence la page [« Signaler un contenu »]({signaler}).
+Les autorités des États membres, la Commission européenne et les utilisateurs du site peuvent joindre Immo100 directement à l'adresse [{contact}](mailto:{contact}), en français ou en anglais. Pour signaler un contenu illicite, utilisez de préférence la page [« Signaler un contenu »]({signaler}).
 
 ### Données personnelles et cookies
 - Voir la [politique de confidentialité d'Immo100]({confidentialite}).
 - Le site n'utilise ni cookie publicitaire, ni outil de mesure d'audience, ni pixel de réseau social. Ses polices de caractères sont hébergées sur nos serveurs : aucune donnée n'est envoyée à Google ou à un autre tiers. Il garde seulement ce qui est nécessaire à son fonctionnement, par exemple la connexion à l'espace agence.
 
 ### Droit applicable
-Ce site et ses mentions légales sont soumis au droit français. Pour toute question : [contact@agenc-ai.com](mailto:contact@agenc-ai.com)."""
+Ce site et ses mentions légales sont soumis au droit français. Pour toute question : [{contact}](mailto:{contact})."""
 
 CGU = """### 1. Objet
 Ces conditions encadrent l'utilisation d'immo100.fr :
 - par les particuliers qui cherchent une agence ou un bien (partie A) ;
 - par les agences immobilières présentes dans l'annuaire (partie B).
 
-L'éditeur est AgenC'AI, dont l'identité figure dans les [mentions légales]({mentions}). Utiliser le site vaut acceptation de ces conditions. Une agence les accepte expressément en revendiquant sa fiche.
+L'éditeur d'Immo100 est identifié dans les [mentions légales]({mentions}). Utiliser le site vaut acceptation de ces conditions. Une agence les accepte expressément en revendiquant sa fiche.
 
 ### 2. Un service gratuit, sans intermédiation
 - L'utilisation d'Immo100 est gratuite pour les particuliers.
@@ -159,7 +160,7 @@ L'agence reçoit un e-mail qui en indique les motifs, au plus tard au moment de 
 
 Une personne de l'équipe peut aussi l'appeler au numéro que l'agence publie, jamais par un appel automatique. Chaque message permet de ne plus en recevoir.
 
-**B9. Réclamations.** Une agence peut adresser toute réclamation à [contact@agenc-ai.com](mailto:contact@agenc-ai.com). Immo100 y répond dans les meilleurs délais, en principe sous 15 jours ouvrés.
+**B9. Réclamations.** Une agence peut adresser toute réclamation à [{contact}](mailto:{contact}). Immo100 y répond dans les meilleurs délais, en principe sous 15 jours ouvrés.
 
 **B10. Modification des conditions.** Toute modification est annoncée par e-mail aux agences vérifiées au moins 15 jours avant d'entrer en vigueur. Une agence qui n'accepte pas la nouvelle version peut faire retirer sa fiche vérifiée avant cette date.
 
@@ -178,17 +179,17 @@ Une personne de l'équipe peut aussi l'appeler au numéro que l'agence publie, j
 - Immo100 ne fait aucune modération automatique des contenus et n'utilise aucun outil de détection automatique.
 
 ### 4. Droit applicable
-Ces conditions sont soumises au droit français. En cas de litige, une solution amiable est recherchée en priorité, en écrivant à [contact@agenc-ai.com](mailto:contact@agenc-ai.com)."""
+Ces conditions sont soumises au droit français. En cas de litige, une solution amiable est recherchée en priorité, en écrivant à [{contact}](mailto:{contact})."""
 
 PRIVACY = """### Qui est responsable
-Responsable du traitement : AgenC'AI, éditeur d'Immo100 (identité dans les [mentions légales]({mentions})). Contact pour toute question ou demande : [contact@agenc-ai.com](mailto:contact@agenc-ai.com).
+Responsable du traitement : l'éditeur d'Immo100 (identité dans les [mentions légales]({mentions})). Contact pour toute question ou demande : [{contact}](mailto:{contact}).
 
 ### Ce que nous traitons, pourquoi, sur quelle base, pour combien de temps
 | Traitement et données | But | Base légale | Durée |
 |---|---|---|---|
 | **Demande à une agence** : projet, message, prénom (facultatif), e-mail ou téléphone, date de votre accord | Transmettre votre demande à l'agence choisie ; vous envoyer une confirmation | Votre consentement (case du formulaire) | 6 mois, puis effacée |
 | **Demande d'estimation** : type de bien, quartier, surface, pièces, délai, message, prénom, e-mail ou téléphone, date de votre accord | La transmettre aux agences choisies (3 au plus) | Votre consentement | 6 mois, puis effacée |
-| **« Discuter avec Bob »** (fiche d'une agence qui l'a activé) : vos messages ; seulement si vous les donnez pour une visite ou un rappel, prénom, téléphone ou e-mail et date de votre accord | Répondre au nom de l'agence et lui transmettre la conversation | Votre demande, puis votre consentement (case du formulaire) | Traitée par l'agence, avec AgenC'AI comme sous-traitant ; conversation sans coordonnées ni rendez-vous effacée 30 jours après le dernier message |
+| **« Discuter avec Bob »** (fiche ou site d'une agence qui l'a activé) : vos messages ; seulement si vous les donnez pour une visite ou un rappel, prénom, téléphone ou e-mail et date de votre accord | Répondre au nom de l'agence et lui transmettre la conversation | Votre demande, puis votre consentement (case du formulaire) | Traitée par l'agence, avec l'éditeur d'Immo100 comme sous-traitant ; conversation sans coordonnées ni rendez-vous effacée 30 jours après le dernier message |
 | **Simulateur de prix** : type de bien et surface | Afficher un ordre de grandeur | Aucune : le calcul se fait dans votre navigateur | Rien n'est transmis ni enregistré |
 | **Recherche « Que cherchez-vous ? »** : le texte que vous écrivez | En tirer vos critères, par une lecture de Mistral AI | Intérêt légitime (répondre à votre recherche) | Non conservé (1 heure au plus en mémoire) |
 | **Alerte « nouveaux biens »** : e-mail, critères, dates d'accord, de confirmation et d'envoi | Vous envoyer les nouveaux biens qui correspondent | Votre consentement (case cochée, puis lien de confirmation) | 6 mois au plus ; effacée tout de suite si vous l'arrêtez, après 7 jours si elle n'est pas confirmée |
@@ -210,7 +211,7 @@ Les e-mails d'Immo100 ne contiennent aucun pixel de suivi.
 | Brevo (France) | Envoi des e-mails |
 | Mistral AI (France) | Lecture de votre recherche |
 | Brave Software (États-Unis) | Recherche du site des agences : seuls le nom et la ville de l'agence sont envoyés |
-| Hostinger | Messagerie de contact@agenc-ai.com |
+| Hostinger | Messagerie de {contact} |
 
 Les transferts hors de l'Union européenne sont encadrés par les garanties du RGPD. Nous ne vendons aucune donnée et ne faisons pas de publicité ciblée.
 
@@ -223,7 +224,7 @@ Immo100 n'utilise ni cookie publicitaire, ni outil de mesure d'audience, ni pixe
 Ces éléments ne demandent pas votre accord. Vous pouvez les effacer à tout moment dans les réglages de votre navigateur.
 
 ### Vos droits
-Vous pouvez à tout moment, en écrivant à [contact@agenc-ai.com](mailto:contact@agenc-ai.com) :
+Vous pouvez à tout moment, en écrivant à [{contact}](mailto:{contact}) :
 - accéder à vos données, les faire rectifier ou effacer ;
 - vous opposer à un traitement, en limiter l'usage ou demander leur portabilité ;
 - retirer votre consentement.

@@ -116,7 +116,7 @@ def render_html(subject: str, body: str, brand: str, for_customer: bool, house: 
         header = (f'<img src="{_e(logo)}" width="32" height="32" alt="" style="vertical-align: middle; border-radius: 8px; border: 0;">'
                   f'<span class="brand" style="font-size: 18px; font-weight: 800; color: #0A4F45; vertical-align: middle; margin-left: 8px;">Immo100</span>')
         default_footer = ("Immo100 · l'annuaire des agences immobilières · immo100.fr<br>"
-                          "Immo100 est édité par AgenC'AI. Assistant propulsé par Bob.")
+                          "Assistant propulsé par Bob.")
     else:
         logo = get_settings().public_base_url.rstrip("/") + "/dashboard/icon-192.png"
         header = (f'<img src="{_e(logo)}" width="32" height="32" alt="" style="vertical-align: middle; border-radius: 8px; border: 0;">'

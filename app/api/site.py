@@ -93,11 +93,22 @@ async def _whatsapp_link(db, tenant) -> str | None:
     return f"https://wa.me/{digits}" if digits else None
 
 
-def _privacy_url() -> str:
+def _privacy_url(tenant=None) -> str:
+    """Lot 178 : agence d'Immo100 → confidentialité d'Immo100 ; sinon celle d'AgenC'AI."""
     from urllib.parse import urlparse
 
+    from app.services import brand, immo100
+
+    if brand.of(tenant) == brand.IMMO100:
+        return immo100.url("confidentialite/")
     base = urlparse(get_settings().public_base_url)
     return f"{base.scheme}://{base.netloc}/legal/privacy.html#site"
+
+
+def _powered(tenant) -> str:
+    from app.services import brand
+
+    return brand.POWERED if brand.of(tenant) == brand.IMMO100 else "Assistant propulsé par Bob · AgenC'AI"
 
 
 @router.get("/{key}/config")
@@ -110,7 +121,7 @@ async def config(key: str, request: Request, db: AsyncSession = Depends(get_db))
     return JSONResponse({"name": tenant.name, "title": "Bob · l'assistant IA", "subtitle": f"de {tenant.name} · un conseiller "
                          "prend le relais", "greeting": site_chat.greeting(tenant), "color": widget.color,
                          "position": widget.position, "whatsapp": await _whatsapp_link(db, tenant),
-                         "privacy": _privacy_url()},
+                         "privacy": _privacy_url(tenant), "powered": _powered(tenant)},
                         headers=_cors(origin))
 
 
@@ -194,14 +205,18 @@ async def post_contact(key: str, payload: ContactIn, request: Request, db: Async
 
 
 # ------------------------------------------------------------------------------------------------ espace agence
-def _snippet(widget) -> str:
-    return f'<script src="{get_settings().public_base_url.rstrip("/")}/api/v1/site/bob.js" data-agence="{widget.key}" defer></script>'
+def _snippet(widget, tenant=None) -> str:
+    """Lot 178 : une agence d'Immo100 colle un script servi par immo100.fr/espace, jamais par agenc-ai.com."""
+    from app.services import brand
+
+    base = brand.espace_base() if brand.of(tenant) == brand.IMMO100 else get_settings().public_base_url.rstrip("/")
+    return f'<script src="{base}/api/v1/site/bob.js" data-agence="{widget.key}" defer></script>'
 
 
 async def _settings(db, tenant) -> dict:
     widget = await site_chat.ensure_widget(db, tenant)
     await db.commit()
-    return {"key": widget.key, "snippet": _snippet(widget), "color": widget.color, "position": widget.position,
+    return {"key": widget.key, "snippet": _snippet(widget, tenant), "color": widget.color, "position": widget.position,
             "origins": widget.origins or [], "seen_at": widget.seen_at.isoformat() if widget.seen_at else None,
             "seen_host": widget.seen_host, "enabled": channels.enabled(tenant, "SITE"),
             "included": "SITE" in channels.included(tenant)}
@@ -255,10 +270,14 @@ async def send_snippet(payload: SendIn, user: CurrentUser = Depends(get_current_
     widget = await site_chat.ensure_widget(db, tenant)
     await db.commit()
     hosts = ", ".join(widget.origins or []) or "(à indiquer dans l'espace de l'agence avant l'installation)"
+    from app.services import brand
+
+    house = brand.house_of(tenant)  # lot 178
     body = (f"Bonjour,\n\n{tenant.name} vous demande d'installer Bob, son assistant IA, sur son site.\n\n"
-            f"Collez cette ligne juste avant </body>, sur toutes les pages du site :\n\n{_snippet(widget)}\n\n"
+            f"Collez cette ligne juste avant </body>, sur toutes les pages du site :\n\n{_snippet(widget, tenant)}\n\n"
             f"La fenêtre ne s'ouvre que sur les sites autorisés par l'agence : {hosts}.\n"
-            f"Elle ne dépose aucun cookie et ne charge rien d'autre que ce script.\n\nL'équipe AgenC'AI")
-    if not send_email(to=to, subject=f"Installer Bob sur le site de {tenant.name}", body=body):
+            f"Elle ne dépose aucun cookie et ne charge rien d'autre que ce script.\n\n"
+            + ("L'équipe Immo100" if house else "L'équipe AgenC'AI"))
+    if not send_email(to=to, subject=f"Installer Bob sur le site de {tenant.name}", body=body, house=house):
         raise HTTPException(503, detail="E-mail non envoyé : réessayez dans un instant.")
     return {"ok": True, "message": f"Code envoyé à {to}."}

@@ -265,6 +265,9 @@ def add_event(session, tenant_id, kind: str, data: dict | None = None, product_i
                            created_at=datetime.now(timezone.utc)))
 
 
+IMMO100_REFUSAL = "Dans votre espace Immo100, Naomy s'active depuis la rubrique « Communication »."
+
+
 def pairing_refusal(tenant, scope: str = "complete") -> str | None:
     from app.core.config import get_settings
 
@@ -272,6 +275,10 @@ def pairing_refusal(tenant, scope: str = "complete") -> str | None:
         return "La connexion à Naomy sera bientôt disponible."
     if tenant.is_demo:
         return "La connexion à Naomy n'est pas disponible pour une démonstration."
+    from app.services import brand
+
+    if brand.of(tenant) == brand.IMMO100:  # lot 178 : dans l'espace Immo100, Naomy passe par « Communication » (lot 152)
+        return IMMO100_REFUSAL
     if scope not in SCOPES:
         return "Choix inconnu."
     if scope == "complete" and plan_code(tenant) not in PLANS_WITH_NAOMY:

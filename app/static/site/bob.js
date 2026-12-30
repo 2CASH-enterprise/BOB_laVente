@@ -88,7 +88,7 @@
     form.appendChild(input); form.appendChild(sendBtn);
     var lg = el("div", "lg"); lg.appendChild(document.createTextNode("Bob est une intelligence artificielle. "));
     var pv = el("a", null, "Vos données"); pv.href = cfg.privacy; pv.target = "_blank"; pv.rel = "noopener"; lg.appendChild(pv);
-    lg.appendChild(document.createTextNode(" · Assistant propulsé par Bob · AgenC'AI"));
+    lg.appendChild(document.createTextNode(" · " + (cfg.powered || "Assistant propulsé par Bob")));  // lot 178
     box.appendChild(hd); box.appendChild(list); box.appendChild(form); box.appendChild(lg);
     shadow.appendChild(box); shadow.appendChild(bubble);
     if (buttonMode) bubble.style.display = "none";

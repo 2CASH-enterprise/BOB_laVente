@@ -63,6 +63,16 @@ def site_root() -> str:
     return base[:-4] if base.endswith("/bob") else base
 
 
+def contact_email() -> str:
+    """Lot 178 — adresse de contact affichée côté Immo100 (IMMO100_CONTACT_EMAIL ; à défaut l'adresse historique)."""
+    return get_settings().immo100_contact_email.strip() or "contact@agenc-ai.com"
+
+
+def legal_url() -> str:
+    """Lot 178 — page des mentions légales d'Immo100 (l'éditeur n'est nommé que là)."""
+    return url("mentions-legales/")
+
+
 def own_site() -> str:
     """Le domaine propre d'Immo100 (lot 140 b), sans barre finale ; vide tant qu'il n'est pas en service."""
     return get_settings().immo100_site_url.strip().rstrip("/")
@@ -391,7 +401,7 @@ async def _send(**kwargs) -> bool:
 
 def _footer(agency: DirectoryAgency) -> str:
     return (f"Vous recevez ce message car l'adresse {agency.contact_email} est publiée sur le site de votre agence. "
-            f"Immo100 est édité par AgenC'AI. Pour ne plus recevoir de messages d'Immo100 : {opt_out_url(agency)}")
+            f"Éditeur : {legal_url()}. Pour ne plus recevoir de messages d'Immo100 : {opt_out_url(agency)}")
 
 
 def _manage_line(agency: DirectoryAgency) -> str:
@@ -415,7 +425,7 @@ def agency_request_email(agency: DirectoryAgency, req: DirectoryRequest) -> tupl
     body = (f"Bonjour,\n\nUn client a trouvé votre agence sur Immo100, l'annuaire des agences immobilières, et vous écrit :"
             f"\n\n" + "\n".join(lines) + f"\n\nMerci de lui répondre directement.{reply}\n\n"
             f"Cette demande vous est transmise gratuitement. Votre fiche Immo100 : {agency_url(agency)}\n"
-            f"{_manage_line(agency)}\n\nL'équipe Immo100 — AgenC'AI\n\n—\n{_footer(agency)}")
+            f"{_manage_line(agency)}\n\nL'équipe Immo100\n\n—\n{_footer(agency)}")
     return f"Immo100 : un client vous écrit ({PROJECTS[req.project].lower()})", body
 
 
@@ -428,7 +438,7 @@ def agency_notice_email(agency: DirectoryAgency, seller: bool) -> tuple[str, str
     body = (f"Bonjour,\n\nCe mois-ci, {what} via Immo100, l'annuaire des agences immobilières. Sa demande ne vous a pas "
             f"été transmise : {rule} Nous ne vous communiquons aucune information sur ce client.\n\n"
             f"Votre fiche Immo100 : {agency_url(agency)}\n{_manage_line(agency)}\n\n"
-            f"L'équipe Immo100 — AgenC'AI\n\n—\n{_footer(agency)}")
+            f"L'équipe Immo100\n\n—\n{_footer(agency)}")
     return "Immo100 : des clients cherchent votre agence", body
 
 
@@ -436,7 +446,7 @@ def client_confirmation_email(agency: DirectoryAgency, req: DirectoryRequest) ->
     body = (f"Bonjour,\n\nVotre demande a été transmise par e-mail à l'agence {agency.name} ({agency.commune or ''}). "
             f"Elle vous répondra directement.\n\nVotre message : {req.message}\n\n"
             f"Immo100 transmet votre demande sans rien facturer, ni à vous ni à l'agence. Vos coordonnées ne servent "
-            f"qu'à cette demande et sont effacées de nos serveurs après 6 mois.\n\nL'équipe Immo100 — AgenC'AI")
+            f"qu'à cette demande et sont effacées de nos serveurs après 6 mois.\n\nL'équipe Immo100")
     return f"Votre demande a été transmise à {agency.name}", body
 
 

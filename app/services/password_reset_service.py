@@ -33,16 +33,22 @@ def issue_reset_token(user: User) -> str:
     return token
 
 
-def build_reset_link(token: str) -> str:
+def build_reset_link(token: str, tenant=None) -> str:
+    """Lot 178 : le lien mène à la plateforme du compte (immo100.fr/espace pour une agence d'Immo100)."""
+    from app.services import brand
+
+    if tenant is not None:
+        return f"{brand.dashboard_url(tenant)}?reset_token={token}"
     base = get_settings().public_base_url.rstrip("/")
     return f"{base}/dashboard/?reset_token={token}"
 
 
-def build_reset_email(full_name: str, link: str) -> tuple[str, str]:
-    subject = "Réinitialisation de votre mot de passe Bob"
+def build_reset_email(full_name: str, link: str, account: str = "compte Bob") -> tuple[str, str]:
+    # Lot 178 : « espace Immo100 » pour une agence d'Immo100 (brand.account_name).
+    subject = "Réinitialisation de votre mot de passe " + ("Immo100" if "Immo100" in account else "Bob")
     body = (
         f"Bonjour {full_name},\n\n"
-        "Vous avez demandé à réinitialiser le mot de passe de votre compte Bob.\n\n"
+        f"Vous avez demandé à réinitialiser le mot de passe de votre {account}.\n\n"
         f"Choisir un nouveau mot de passe : {link}\n\n"
         f"Ce lien est valable {RESET_TOKEN_TTL_MINUTES} minutes et ne peut être utilisé qu'une seule fois.\n\n"
         "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email : "
@@ -51,11 +57,11 @@ def build_reset_email(full_name: str, link: str) -> tuple[str, str]:
     return subject, body
 
 
-def build_password_changed_email(full_name: str) -> tuple[str, str]:
-    subject = "Votre mot de passe Bob a été modifié"
+def build_password_changed_email(full_name: str, account: str = "compte Bob") -> tuple[str, str]:
+    subject = "Votre mot de passe " + ("Immo100" if "Immo100" in account else "Bob") + " a été modifié"
     body = (
         f"Bonjour {full_name},\n\n"
-        "Le mot de passe de votre compte Bob vient d'être modifié.\n\n"
+        f"Le mot de passe de votre {account} vient d'être modifié.\n\n"
         "Si vous êtes à l'origine de ce changement, aucune action n'est nécessaire.\n"
         "Sinon, contactez-nous immédiatement : quelqu'un a peut-être accès à votre boîte email."
     )

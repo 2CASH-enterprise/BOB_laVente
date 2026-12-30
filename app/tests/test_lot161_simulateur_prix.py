@@ -125,7 +125,7 @@ def test_legal_texts_and_contract():
     assert "ce n'est pas une estimation, et Immo100 n'en garantit pas l'exactitude" in immo100_legal.CGU
     assert "Les ventes ne sont jamais affichées une par une." in immo100_legal.MENTIONS
     assert "| **Simulateur de prix** : type de bien et surface |" in immo100_legal.PRIVACY
-    assert "Rien n'est transmis ni enregistré" in immo100_legal.PRIVACY and immo100_legal.VERSION == "29 décembre 2026"
+    assert "Rien n'est transmis ni enregistré" in immo100_legal.PRIVACY and immo100_legal.VERSION == "30 décembre 2026"
     doc = (Path(__file__).resolve().parents[2] / "docs" / "naomy" / "bob-naomy-openapi-v1.13.yaml").read_text(encoding="utf-8")
     assert "version: 1.13.0" in doc and "url_simulateur" in doc and "seuil_simulateur" in doc and "#estimer-maison" in doc
 

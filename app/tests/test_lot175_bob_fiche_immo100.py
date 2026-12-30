@@ -95,7 +95,7 @@ async def test_source_ignored_outside_immo100(client, db_session, mails):
 
 def test_ranking_privacy_and_script():
     assert "ne change pas son classement" in immo100_pages.ranking_page()
-    assert "« Discuter avec Bob »" in immo100_legal.PRIVACY and immo100_legal.VERSION == "29 décembre 2026"
+    assert "« Discuter avec Bob »" in immo100_legal.PRIVACY and immo100_legal.VERSION == "30 décembre 2026"
     assert "aucun cookie" in immo100_legal.PRIVACY
     js = (ROOT / "static/site/bob.js").read_text()
     assert 'data-mode") === "bouton"' in js and "[data-bob-open]" in js and 'bubble.style.display = "none"' in js

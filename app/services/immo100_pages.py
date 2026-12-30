@@ -359,7 +359,7 @@ def layout(*, title: str, description: str, canonical: str, body: str, jsonld: l
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
 {body}
-<footer class="end"><div class="wrap"><span>Immo100 est édité par AgenC'AI. Il ne vend pas de biens et ne touche aucune commission.</span>
+<footer class="end"><div class="wrap"><span>Immo100 ne vend pas de biens et ne touche aucune commission.</span>
 <span><a href="{e(immo100.url('classement/'))}">Comment nous classons les agences</a><a href="{e(immo100.url('mentions-legales/'))}">Mentions légales</a><a href="{e(immo100.url('cgu/'))}">Conditions d'utilisation</a><a href="{e(immo100.url('confidentialite/'))}">Confidentialité</a><a href="{e(report_url(canonical))}" rel="nofollow">Signaler un contenu</a>{social_footer()}</span></div></footer>
 </body>
 </html>"""
@@ -1220,7 +1220,7 @@ def ranking_page() -> str:
 <p>Avoir Bob, l'assistant IA qu'une agence peut ajouter à sa fiche, ne change pas son classement.</p>
 <p>Les fiches non revendiquées sont créées à partir des données publiques de l'Insee (base Sirene). Une agence peut demander la correction ou le retrait de sa fiche depuis celle-ci.</p>
 <p>Si une mise en avant payante était un jour proposée, elle porterait la mention « Sponsorisé ».</p>
-<p class="note">Immo100 est édité par AgenC'AI. Ces informations sont données en application de l'article L111-7 du Code de la consommation.</p></div></main></div>"""
+<p class="note">Ces informations sont données en application de l'article L111-7 du Code de la consommation.</p></div></main></div>"""
     return layout(title="Comment nous classons les agences · Immo100",
                   description="Les critères de classement des agences dans l'annuaire Immo100 : aucun critère payant.",
                   canonical=immo100.url("classement/"), body=body)

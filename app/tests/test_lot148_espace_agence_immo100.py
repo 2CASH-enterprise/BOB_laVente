@@ -93,7 +93,7 @@ def test_merchant_emails_are_signed_immo100(site, monkeypatch):
         email.header.decode_header(msg["From"])[0][0], bytes) else "Immo100" in msg["From"]
     assert "https://immo100.fr/espace/dashboard/?tab=leads" in parts["text/plain"]
     assert "agenc-ai.com/bob/dashboard" not in parts["text/html"]
-    assert "https://immo100.fr/static/icone-512.png" in parts["text/html"] and "Immo100 est édité par AgenC'AI" in parts["text/html"]
+    assert "https://immo100.fr/static/icone-512.png" in parts["text/html"] and "Immo100 est édité par AgenC'AI" not in parts["text/html"]  # lot 178
     other = email_service.build_message("boutique@exemple.fr", "Nouvelle demande", body)
     assert "Immo100" not in other["From"] and "agenc-ai.com/bob/dashboard/?tab=leads" in _parts(other)["text/plain"]
     # Un e-mail de l'agence à SON client reste au nom de l'agence, même vers une adresse de la liste.
@@ -172,8 +172,8 @@ async def test_agency_home(client, db_session, site):
 
 def test_dashboard_markup():
     for marker in ('classList.add("brand-immo100")', "html.brand-immo100 .sidebar", 'class="immo-brand"', "data-immo-icon",
-                   "Assistant propulsé par Bob · AgenC'AI", "Trouvez votre agence dans l'annuaire", "function applyBrand(t)",
-                   '"/api/v1/tenants/me/immo100/home"', "Votre espace agence est aussi sur", "Mon kit QR",
+                   "Assistant propulsé par Bob", "Trouvez votre agence dans l'annuaire", "function applyBrand(t)",
+                   '"/api/v1/tenants/me/immo100/home"', "Votre espace agence est sur Immo100", "Mon kit QR",  # lot 178 : refus, plus de bandeau
                    'products.dataset.label = "Mes biens"', "applyBrand(t);"):
         assert marker in HTML, marker
     assert 'id="login-signup-line"' in HTML  # « Créer un compte » masqué sur immo100.fr
@@ -223,4 +223,4 @@ def test_bob_keeps_its_own_dashboard_on_agencai():
     reste celui de Bob, et une agence française n'y voit que le bandeau qui l'invite sur immo100.fr."""
     fn = HTML[HTML.index("function applyBrand(t)"):HTML.index("// Lot 148 e : tant que WhatsApp")]
     assert 'currentBrand = immo && onImmoHost() ? "IMMO100" : null;' in fn
-    assert fn.index('getElementById("immo-move")') < fn.index("if (!on) return;")
+    assert 'getElementById("immo-move")' not in fn  # lot 178 : le serveur refuse l'agence sur agenc-ai.com

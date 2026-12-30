@@ -7,7 +7,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import CurrentUser, get_current_user, require_role
 from app.models.tenant import Tenant
-from app.services import channels
+from app.services import brand, channels
 
 router = APIRouter(prefix="/api/v1/tenants/me/channels", tags=["tenants"])
 
@@ -71,5 +71,6 @@ async def request_channel(payload: RequestIn, user: CurrentUser = Depends(get_cu
                         "À traiter dans le Super Admin, fiche de la boutique (Canaux de Bob).")
     except Exception:  # noqa: BLE001
         raise HTTPException(503, detail="Demande non envoyée : réessayez dans un instant.")
+    team = "Immo100" if brand.of(tenant) == brand.IMMO100 else "AgenC'AI"  # lot 178
     return {"message": "C'est noté : nous vous préviendrons dès le lancement." if soon
-            else "Demande envoyée : l'équipe AgenC'AI vous recontacte. Rien n'est facturé sans votre accord."}
+            else f"Demande envoyée : l'équipe {team} vous recontacte. Rien n'est facturé sans votre accord."}

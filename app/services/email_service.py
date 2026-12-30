@@ -111,7 +111,8 @@ def build_message(
     else:
         msg = alternative
     msg["Subject"] = subject
-    msg["From"] = formataddr((display_name, settings.smtp_from_email), charset="utf-8") if display_name else settings.smtp_from_email
+    sender = from_address(house)
+    msg["From"] = formataddr((display_name, sender), charset="utf-8") if display_name else sender
     msg["To"] = to
 
     clean_reply_to = _sanitize_reply_to(reply_to)
@@ -128,6 +129,13 @@ def build_message(
     return msg
 
 
+def from_address(house: str | None = None) -> str:
+    """Lot 178 — adresse d'expédition : celle d'Immo100 (IMMO100_FROM_EMAIL, si le domaine est prêt chez le service
+    d'envoi) pour un e-mail habillé Immo100, sinon l'adresse habituelle."""
+    settings = get_settings()
+    return (settings.immo100_from_email or settings.smtp_from_email) if house else settings.smtp_from_email
+
+
 def send_email(
     to: str,
     subject: str,
@@ -137,6 +145,7 @@ def send_email(
     extra_headers: dict[str, str] | None = None,
     html: str | None = None,
     invite: dict | None = None,
+    house: str | None = None,
 ) -> bool:
     settings = get_settings()
 
@@ -150,7 +159,7 @@ def send_email(
         return False
 
     msg = build_message(to, subject, body, from_name=from_name, reply_to=reply_to, extra_headers=extra_headers, html=html,
-                        invite=invite)
+                        invite=invite, house=house)
 
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as server:
@@ -159,7 +168,7 @@ def send_email(
             if settings.smtp_username:
                 server.login(settings.smtp_username, settings.smtp_password)
             # L'enveloppe SMTP utilise toujours l'adresse brute (jamais le nom affiché).
-            server.sendmail(settings.smtp_from_email, [to], msg.as_string())
+            server.sendmail(parseaddr(msg["From"])[1] or settings.smtp_from_email, [to], msg.as_string())
         monitoring.mark("smtp_ok")  # lot 67 : état du service
         return True
     except Exception:  # noqa: BLE001 — un échec d'envoi ne doit jamais faire planter l'appelant
