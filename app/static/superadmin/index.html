@@ -1689,9 +1689,9 @@ const CALL_TONES = { NO_ANSWER: "muted", CALLBACK: "demo", INTERESTED: "active",
 let callScriptFor = null, callStep = 0, callAnswers = {}, callObjection = null, callObjectionQuery = "";
 const CALL_SCRIPT_STEPS = ["Accroche", "Permission", "Découverte", "Présentation", "Conclusion"];
 const CALL_DISCOVERY = [
-  ["where", "Aujourd'hui, comment les particuliers du quartier vous trouvent-ils ?", [["portails", "Portails (SeLoger…)"], ["bouche", "Bouche-à-oreille"], ["site", "Site de l'agence"], ["nsp", "Ne sait pas"]]],
-  ["missed", "Combien d'appels ratez-vous pendant vos visites ?", [["many", "Beaucoup → Bob"], ["some", "Quelques-uns → Bob"], ["none", "Aucun"]]],
-  ["social", "Vous publiez vos biens sur les réseaux sociaux ?", [["no", "Non, pas le temps → Naomy"], ["yes", "Oui, déjà"]]]];
+  ["where", "Aujourd'hui, comment les vendeurs du quartier vous trouvent-ils ?", [["portails", "Portails (SeLoger…)"], ["bouche", "Bouche-à-oreille"], ["site", "Site de l'agence"], ["nsp", "Ne sait pas"]]],
+  ["missed", "Pendant vos visites, il vous arrive de manquer des appels ?", [["many", "Souvent → Bob"], ["some", "Parfois → Bob"], ["none", "Jamais"]]],
+  ["social", "Vous publiez vos biens sur Facebook ou Instagram ?", [["no", "Non, pas le temps → Naomy"], ["yes", "Oui, déjà"]]]];
 const CALL_OBJECTIONS = [
   ["Je suis déjà sur SeLoger", "Immo100 ne remplace pas SeLoger : c'est un annuaire d'agences, pas un site d'annonces. Votre fiche y est déjà. La revendiquer, c'est la garder exacte et recevoir les demandes, gratuitement."],
   ["Encore un annuaire", "Je comprends. Ici, aucune agence ne paie pour passer devant les autres, il n'y a pas de commission, et c'est gratuit. Ce qui compte, c'est d'être vérifiée."],
@@ -1708,13 +1708,16 @@ const CALL_OBJECTIONS = [
 const CALL_OBJECTION_NEXT = { 2: "Puis : envoyer le lien et noter « Rappeler ».", 6: "Puis : envoyer le lien ou noter « Rappeler ».", 10: "Puis : noter « Rappeler » avec la date.", 11: "Puis : cliquer « Ne plus appeler »." };
 
 function callPitch(c) {
+  // Lot 186 : présentation courte (constat, conséquence, solution), adaptée aux réponses de la découverte.
   const f = c.facts || {}, place = f.place || "votre quartier";
-  let t = `Votre agence est déjà sur Immo100, l'annuaire des agences de quartier. Mais aujourd'hui, votre fiche ne montre que les données publiques : pas de logo, pas de biens, pas d'horaires. Et surtout, tant qu'elle n'est pas revendiquée, les vendeurs du quartier qui cherchent une agence pour estimer leur bien ne peuvent pas vous choisir. `;
+  let t = `Votre fiche est déjà en ligne chez Immo100, mais elle ne montre que les informations publiques : pas de logo, pas d'horaires, pas de biens. Et tant qu'elle n'est pas revendiquée, un vendeur de ${place} qui cherche une agence pour faire estimer son bien ne peut pas vous envoyer sa demande. `;
   if (f.proof) t += `Plusieurs agences de ${place} l'ont déjà fait. `;
-  t += "En 3 minutes, on règle ça ensemble : votre fiche est complète, les demandes arrivent directement chez vous, et vous passez devant les agences qui ne l'ont pas fait. C'est gratuit, sans engagement : vous n'avez rien à perdre.";
-  if (["many", "some"].includes(callAnswers.missed)) t += " Et combien de clients vous appellent pendant une visite et ne rappellent jamais ? Bob, l'assistant IA de l'agence, décroche à votre place, à toute heure, et fixe la visite dans votre agenda.";
+  t += "En 3 minutes, on la complète ensemble : les demandes arrivent directement chez vous, et votre agence apparaît avant les fiches non vérifiées. C'est gratuit et sans engagement.";
+  if (callAnswers.where === "portails") t += " Ça ne remplace pas vos portails : c'est un annuaire d'agences, pas un site d'annonces.";
+  if (callAnswers.where === "bouche") t += " C'est le bouche-à-oreille en ligne : les voisins qui cherchent une agence près de chez eux vous trouvent.";
+  if (["many", "some"].includes(callAnswers.missed)) t += " Et pour les appels manqués pendant vos visites, Bob, l'assistant IA de l'agence, répond à votre place à toute heure et fixe le rendez-vous dans votre agenda.";
   if (callAnswers.social === "no") t += " Et pour vos réseaux sociaux : Naomy prépare des publications de vos biens pour Facebook et Instagram. Rien ne part sans votre accord.";
-  return t + " Je vous envoie le lien, on le fait maintenant ?";
+  return t + " Qu'en pensez-vous ?";
 }
 function callFactsHtml(f) {
   if (!f || !f.cards || !f.cards.length) return "";
@@ -1724,11 +1727,13 @@ function callFactsHtml(f) {
 function callScriptHtml(c) {
   const steps = CALL_SCRIPT_STEPS.map((l, i) => `<button class="call-stepper${i === callStep ? " now" : i < callStep ? " done" : ""}" onclick="callGo(${i})">${i < callStep ? "✓ " : ""}${i + 1}. ${l}</button>`).join("");
   let body = "";
-  if (callStep === 0) body = `<p class="call-line">« Bonjour, je suis ${esc(c.me_name)}, de l'équipe Immo100, l'annuaire des agences immobilières de ${esc((c.facts || {}).city || "votre ville")}. J'ai trouvé votre numéro sur votre site. Je vous appelle au sujet de la fiche de votre agence sur Immo100. »</p>`;
+  if (callStep === 0) body = `<p class="call-line">« Bonjour, je suis bien à l'agence ${esc(c.agency.name)} ? Je suis ${esc(c.me_name)}, de l'équipe Immo100, l'annuaire des agences immobilières de proximité. J'ai trouvé votre numéro sur votre site. Votre agence a déjà sa fiche sur Immo100, à ${esc((c.facts || {}).place || (c.facts || {}).city || "votre adresse")}, et je vous appelle à son sujet. »</p><p class="muted" style="margin: 6px 0 0;">Si c'est une assistante : demandez le gérant ou la gérante, et à quel moment le rappeler.</p>`;
   else if (callStep === 1) body = `<p class="call-line">« Vous avez deux minutes, ou je vous rappelle à un meilleur moment ? »</p><p class="muted" style="margin: 6px 0 0;">Si ce n'est pas le moment : notez « Rappeler » avec la date qu'on vous donne.</p>`;
-  else if (callStep === 2) body = `<p class="muted" style="margin: 0 0 4px;">Posez une question, cliquez la réponse : la présentation s'adapte.</p>` + CALL_DISCOVERY.map(([k, q, opts]) => `<div class="call-q"><strong>« ${q} »</strong><div class="row" style="margin-top: 6px;">${opts.map(([v, l]) => `<button class="btn small-btn" aria-pressed="${callAnswers[k] === v}" onclick="callAnswer(${jsArg(k)}, ${jsArg(v)})">${l}</button>`).join("")}</div></div>`).join("");
-  else if (callStep === 3) body = `<p class="call-line">« ${esc(callPitch(c))} »</p>`;
-  else body = `<p class="call-line">« Je vous envoie le lien maintenant, à l'adresse de votre site. On le fait ensemble, ça prend 3 minutes ? »</p>
+  else if (callStep === 2) body = `<p class="call-line">« Avant de vous en parler, deux ou trois questions rapides : »</p><p class="muted" style="margin: 0 0 4px;">Posez une question, cliquez la réponse : la présentation s'adapte.</p>` + CALL_DISCOVERY.map(([k, q, opts]) => `<div class="call-q"><strong>« ${q} »</strong><div class="row" style="margin-top: 6px;">${opts.map(([v, l]) => `<button class="btn small-btn" aria-pressed="${callAnswers[k] === v}" onclick="callAnswer(${jsArg(k)}, ${jsArg(v)})">${l}</button>`).join("")}</div></div>`).join("");
+  else if (callStep === 3) body = `<p class="call-line">« ${esc(callPitch(c))} »</p><p class="muted" style="margin: 6px 0 0;">Une objection ? Ouvrez-la dans le panneau « Objections ».</p>`;
+  else body = `<p class="muted" style="margin: 0 0 2px;">Si c'est oui :</p><p class="call-line" style="margin-top: 0;">« Parfait. Je vous envoie le lien maintenant, à l'adresse de votre site. Vous l'avez reçu ? On le fait ensemble, je reste en ligne. »</p>
+    <p class="muted" style="margin: 8px 0 2px;">Si l'agence hésite :</p><p class="call-line" style="margin-top: 0;">« Je vous l'envoie quand même, vous le ferez quand vous voudrez. Je vous rappelle jeudi pour voir si tout est bon ? »</p>
+    <p class="muted" style="margin: 8px 0 2px;">Pour finir :</p><p class="call-line" style="margin-top: 0;">« Merci, et bonne journée. »</p>
     <div class="row" style="margin-top: 10px;"><button class="btn primary" onclick="callConclude('online')">Revendiquer en restant en ligne</button><button class="btn" onclick="callConclude('email')">Envoyer le lien par e-mail</button><button class="btn" onclick="callConclude('demo')">Démonstration de Bob</button><button class="btn" onclick="callConclude('callback')">Rappeler le …</button></div>
     <p class="muted" style="font-size: 12.5px; margin: 8px 0 0;">« Revendiquer en restant en ligne » : le lien part à l'adresse de l'agence ; vous la guidez pendant qu'elle revendique elle-même (vous ne voyez jamais son code). « Démonstration de Bob » : issue « Intéressée par Bob », l'équipe la recontacte.</p>`;
   return `<div class="call-steppers">${steps}</div><div style="margin-top: 12px;"><strong>Étape ${callStep + 1} · ${CALL_SCRIPT_STEPS[callStep]}</strong>${body}</div>

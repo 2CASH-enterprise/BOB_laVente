@@ -121,10 +121,9 @@ async def test_training_stores_nothing(db_session):
 def test_script_texts():
     sa = (ROOT / "static/superadmin/index.html").read_text()
     for needle in ('const CALL_SCRIPT_STEPS = ["Accroche", "Permission", "Découverte", "Présentation", "Conclusion"]',
-                   "l'annuaire des agences de quartier", "les vendeurs du quartier qui cherchent une agence pour estimer",
-                   "vous passez devant les agences qui ne l'ont pas fait", "vous n'avez rien à perdre",
-                   "Je vous envoie le lien, on le fait maintenant ?", "Plusieurs agences de ${place} l'ont déjà fait.",
-                   "Bob, l'assistant IA de l'agence, décroche à votre place", "Naomy prépare des publications",
+                   "Votre fiche est déjà en ligne chez Immo100, mais", "ne peut pas vous envoyer sa demande",
+                   "votre agence apparaît avant les fiches non vérifiées", "Plusieurs agences de ${place} l'ont déjà fait.",
+                   "Bob, l'assistant IA de l'agence, répond à votre place", "Naomy prépare des publications",
                    "Revendiquer en restant en ligne", "Démonstration de Bob", "function openTraining", "Mode entraînement",
                    'k === "OPT_OUT" ? " danger" : ""'):
         assert needle in sa, needle

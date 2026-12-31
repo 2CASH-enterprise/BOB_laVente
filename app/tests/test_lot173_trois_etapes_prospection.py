@@ -79,7 +79,7 @@ async def test_bob_filter_through_the_api(client, db_session, monkeypatch):
 
 def test_call_sheet_script():
     sa = (ROOT / "static/superadmin/index.html").read_text()
-    for needle in ("const CALL_SCRIPT_STEPS", "Combien d'appels ratez-vous pendant vos visites ?",  # lot 176 : script en 5 temps
+    for needle in ("const CALL_SCRIPT_STEPS", "Pendant vos visites, il vous arrive de manquer des appels ?",  # lot 176 : script en 5 temps (texte du lot 186)
                    '["Bob remplace mes conseillers ?"', '["Combien ça coûte ?"',
                    '["bob", "Intéressées par Bob"]', "BOB: \"active\""):
         assert needle in sa, needle
